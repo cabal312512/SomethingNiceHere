@@ -1,0 +1,12 @@
+{
+  "name": "@snh/config",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/env.ts"
+  },
+  "dependencies": {
+    "@snh/contracts": "workspace:*",
+    "zod": "^4.6.5"
+  }
+}

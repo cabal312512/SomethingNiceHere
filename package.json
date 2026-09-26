@@ -1,0 +1,51 @@
+{
+  "name": "something-nice-here",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.19.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "pnpm --filter @snh/web build && pnpm --filter @snh/admin build && node scripts/assemble-admin.mjs && pnpm --filter @snh/api build",
+    "start": "node --env-file-if-exists=.env apps/api/dist/server.js",
+    "typecheck": "tsc --noEmit && pnpm --filter @snh/web check",
+    "lint": "eslint apps packages scripts tests",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate --config packages/database/drizzle.config.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/database.ts migrate",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/database.ts seed",
+    "db:setup": "node scripts/bundle-migrations.mjs && tsx --env-file-if-exists=.env scripts/database.ts setup",
+    "db:local": "node scripts/portable-postgres.mjs",
+    "db:stop": "node scripts/portable-postgres.mjs stop",
+    "db:import-local": "tsx --env-file-if-exists=.env scripts/import-local-data.ts",
+    "moderate": "node --env-file-if-exists=.env scripts/moderate.mjs",
+    "admin:account": "tsx scripts/admin-account.mjs",
+    "moderation:update": "tsx scripts/update-moderation.mjs",
+    "moderation:rescan": "tsx --env-file-if-exists=.env scripts/rescan-moderation.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.3",
+    "esbuild": "^0.28.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "prettier": "^3.0.0",
+    "prettier-plugin-astro": "^1.1.0",
+    "sharp": "^0.35.4",
+    "tsx": "^4.0.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.2"
+  }
+}

@@ -1,0 +1,5 @@
+# Replace with your domain; proxy only to the bound loopback port.
+example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8787
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@snh/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./admin": "./src/admin.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  }
+}

@@ -1,0 +1,228 @@
+import type { Locale, Origin } from '@snh/contracts';
+const zh = {
+  search: '搜索词条',
+  linkTo: '关联分类',
+  unclassified: '暂不归类',
+  keepSeparate: '单独保留',
+  add: '收进我的词条',
+  next: '下一页',
+  previous: '上一页',
+  more: '更多',
+  shuffle: '换一组',
+  noMatch: '没有找到，换个词试试',
+  custom: '我的词条',
+  termHint: '只收进你的小口袋，投稿审核后才会公开。',
+  termLimit: '每类最多 24 个，可以在小口袋整理。',
+  helpful: '这个方法有帮助',
+  helped: '收下这个小方法了',
+  problem: '此刻的小困扰',
+  origin: '我来自',
+  auto: '大致地区',
+  customOrigin: '自己填写',
+  hiddenOrigin: '不显示',
+  originPlaceholder: '比如：浙江，或者月球背面',
+  unknown: '暂未获取地区',
+  customMark: '自定义来源',
+  autoMark: '网络推测的大致地区',
+  save: '保存',
+  saved: '已保存',
+  data: '带走我的小口袋',
+  export: '导出备份',
+  import: '导入备份',
+  backupHint: '备份含找回钥匙，请自己保管。拿到文件的人可以管理你的投稿。',
+  restore: '找回原来的小口袋',
+  copy: '仅导入投稿副本',
+  restoreHint:
+    '切换到备份对应的小口袋。当前口袋的内容不会被删除；如有内容，请先导出当前口袋。',
+  copyHint:
+    '副本进入当前口袋，重新审核；已存在的相同投稿会跳过。互动记录只供备份查看，不会伪造或重放。',
+  imported: '已经导入',
+  restored: '原来的小口袋回来了',
+  invalidFile: '请选择有效的本站备份（最多 2 MB，副本导入最多 500 条）。',
+  invalidKey: '找不到这把钥匙。可检查是否在原网站，或仅导入投稿副本。',
+  revoke: '停用旧备份中的找回钥匙',
+  revokeWarning:
+    '旧备份将不能再找回身份，文件中的投稿仍可作为副本导入。已连接的浏览器不受影响。',
+  revoked: '旧钥匙已停用，请重新导出备份。',
+  count: '条投稿',
+  emptyTerms: '还没有自己的词条',
+  termsNote: '删词条不会删除使用它的投稿。',
+  exportFirst: '先导出当前口袋',
+};
+type UICopy = { [K in keyof typeof zh]: string };
+export const uiCopy: Record<Locale, UICopy> = {
+  zh,
+  en: {
+    linkTo: 'Related topic',
+    unclassified: 'Unclassified',
+    keepSeparate: 'Keep separate',
+    search: 'Search choices',
+    add: 'Keep in my choices',
+    next: 'Next page',
+    previous: 'Previous page',
+    more: 'More',
+    shuffle: 'Shuffle',
+    noMatch: 'No match. Try another word.',
+    custom: 'My choices',
+    termHint:
+      'Saved in your pocket. Public only with an approved contribution.',
+    termLimit: 'Up to 24 per category. Manage them in your pocket.',
+    helpful: 'This helps',
+    helped: 'A little idea to keep',
+    problem: 'A little thing on my mind',
+    origin: 'From',
+    auto: 'Approximate region',
+    customOrigin: 'Write my own',
+    hiddenOrigin: 'Keep private',
+    originPlaceholder: 'A region, or the far side of the moon',
+    unknown: 'Region unavailable',
+    customMark: 'Self-described location',
+    autoMark: 'Approximate network location',
+    save: 'Save',
+    saved: 'Saved',
+    data: 'Take my pocket along',
+    export: 'Export backup',
+    import: 'Import backup',
+    backupHint:
+      'Your backup includes a recovery key. Keep it private: anyone with this file can manage your posts.',
+    restore: 'Recover my original pocket',
+    copy: 'Import copies only',
+    restoreHint:
+      'Switch to the pocket in this backup. Your current posts stay on the server; export your current pocket first if it has anything in it.',
+    copyHint:
+      'Copies need review. Identical existing posts are skipped. Interaction history is archived for reference and is never replayed.',
+    imported: 'Imported',
+    restored: 'Your pocket is back',
+    invalidFile:
+      'Choose a valid backup (up to 2 MB; up to 500 posts for copying).',
+    invalidKey:
+      'Key not found. Check you are on the original site, or import copies instead.',
+    revoke: 'Disable old recovery keys',
+    revokeWarning:
+      'Old backups will no longer recover your identity. Their posts can still be imported as copies. Connected browsers keep working.',
+    revoked: 'Old keys disabled. Export a fresh backup.',
+    count: 'posts',
+    emptyTerms: 'No personal choices yet',
+    termsNote: 'Removing a choice does not delete posts that use it.',
+    exportFirst: 'Export current pocket first',
+  },
+  ja: {
+    linkTo: '関連する分類',
+    unclassified: '未分類',
+    keepSeparate: '個別に残す',
+    search: '言葉を探す',
+    add: '自分の言葉に追加',
+    next: '次のページ',
+    previous: '前のページ',
+    more: 'もっと',
+    shuffle: '入れ替える',
+    noMatch: '見つかりません。別の言葉でもう一度。',
+    custom: '自分の言葉',
+    termHint: '自分のポケットに保存。投稿が確認されてから公開されます。',
+    termLimit: '各種類24個まで。ポケットで整理できます。',
+    helpful: 'この方法、よさそう',
+    helped: '小さな方法を受け取りました',
+    problem: 'いまの小さな悩み',
+    origin: 'どこから',
+    auto: 'おおよその地域',
+    customOrigin: '自分で書く',
+    hiddenOrigin: '表示しない',
+    originPlaceholder: '地域名でも、月の裏側でも',
+    unknown: '地域は不明です',
+    customMark: '自分で書いた場所',
+    autoMark: '通信から推定した地域',
+    save: '保存',
+    saved: '保存しました',
+    data: 'ポケットを持っていく',
+    export: 'バックアップを書き出す',
+    import: 'バックアップを読み込む',
+    backupHint:
+      '復元用の鍵を含みます。ファイルを持つ人は投稿を管理できます。大切に保管してください。',
+    restore: '元のポケットを復元',
+    copy: '投稿のコピーだけ追加',
+    restoreHint:
+      'バックアップのポケットへ切り替えます。現在の投稿は消えません。先に現在のポケットを書き出してください。',
+    copyHint:
+      'コピーは再確認後に公開。重複は追加しません。交流履歴は参照用で、再実行しません。',
+    imported: '読み込みました',
+    restored: 'ポケットが戻りました',
+    invalidFile:
+      '有効なバックアップを選択してください（2 MBまで、コピーは500件まで）。',
+    invalidKey:
+      '鍵が見つかりません。元のサイトか確認するか、コピーだけ読み込んでください。',
+    revoke: '古い復元キーを無効にする',
+    revokeWarning:
+      '古い鍵では復元できなくなります。投稿のコピーは読み込めます。接続済みブラウザはそのまま使えます。',
+    revoked: '古い鍵を無効にしました。新しいバックアップを書き出してください。',
+    count: '件の投稿',
+    emptyTerms: '自分の言葉はまだありません',
+    termsNote: '言葉を消しても、投稿は消えません。',
+    exportFirst: '今のポケットを先に保存',
+  },
+  ko: {
+    linkTo: '연결할 분류',
+    unclassified: '미분류',
+    keepSeparate: '따로 보관',
+    search: '선택지 검색',
+    add: '내 선택지에 담기',
+    next: '다음 페이지',
+    previous: '이전 페이지',
+    more: '더 보기',
+    shuffle: '다른 모음',
+    noMatch: '다른 말로 찾아볼까요?',
+    custom: '내 선택지',
+    termHint: '내 주머니에만 저장돼요. 글이 승인된 뒤에만 공개돼요.',
+    termLimit: '종류마다 24개까지, 주머니에서 정리할 수 있어요.',
+    helpful: '이 방법이 도움이 돼요',
+    helped: '작은 방법을 담았어요',
+    problem: '지금의 작은 고민',
+    origin: '내가 온 곳',
+    auto: '대략적인 지역',
+    customOrigin: '직접 쓰기',
+    hiddenOrigin: '표시하지 않기',
+    originPlaceholder: '지역 이름이나 달의 뒷면도 좋아요',
+    unknown: '지역을 알 수 없어요',
+    customMark: '직접 쓴 위치',
+    autoMark: '네트워크로 추정한 지역',
+    save: '저장',
+    saved: '저장했어요',
+    data: '주머니 가져가기',
+    export: '백업 내보내기',
+    import: '백업 가져오기',
+    backupHint:
+      '백업에는 복구 키가 들어 있어요. 파일을 가진 사람은 글을 관리할 수 있으니 안전하게 보관해 주세요.',
+    restore: '원래 주머니 찾기',
+    copy: '글의 사본만 가져오기',
+    restoreHint:
+      '백업의 주머니로 바꿔요. 현재 글은 삭제되지 않아요. 먼저 현재 주머니를 내보내 주세요.',
+    copyHint:
+      '사본은 다시 확인해요. 같은 글은 건너뛰어요. 활동 기록은 참고용으로만 보관하고 다시 실행하지 않아요.',
+    imported: '가져왔어요',
+    restored: '주머니를 찾았어요',
+    invalidFile: '유효한 백업을 골라 주세요 (최대 2 MB, 사본은 500개까지).',
+    invalidKey:
+      '키를 찾지 못했어요. 원래 사이트인지 확인하거나 사본만 가져와 주세요.',
+    revoke: '이전 복구 키 사용 중지',
+    revokeWarning:
+      '이전 백업으로 신원을 찾을 수 없게 돼요. 글은 사본으로 가져올 수 있어요. 연결된 브라우저는 유지돼요.',
+    revoked: '이전 키를 껐어요. 새 백업을 내보내 주세요.',
+    count: '개의 글',
+    emptyTerms: '아직 내 선택지가 없어요',
+    termsNote: '선택지를 지워도 글은 사라지지 않아요.',
+    exportFirst: '현재 주머니 먼저 내보내기',
+  },
+};
+export function originLabel(origin: Origin | undefined, locale: Locale) {
+  if (!origin) return '';
+  if (origin.label) return origin.label;
+  let country = origin.country ?? '';
+  try {
+    if (country)
+      country =
+        new Intl.DisplayNames([locale], { type: 'region' }).of(country) ??
+        country;
+  } catch {
+    /* Validated server input; gracefully support older browsers. */
+  }
+  return [country, origin.region].filter(Boolean).join(' · ');
+}

@@ -1,0 +1,10 @@
+run = ["sh", "-c", "pnpm build && APP_ENV=production HOST=0.0.0.0 node apps/api/dist/server.js"]
+modules = ["nodejs-24"]
+
+[deployment]
+build = ["sh", "-c", "pnpm install --frozen-lockfile && pnpm build"]
+run = ["sh", "-c", "APP_ENV=production HOST=0.0.0.0 node apps/api/dist/server.js"]
+
+[[ports]]
+localPort = 8787
+externalPort = 80

@@ -1,0 +1,54 @@
+---
+import Site from '../components/Site';
+import { copy } from '../lib/i18n';
+import { localePath } from '@snh/shared';
+import type { Locale } from '@snh/contracts';
+import '../styles/global.css';
+import '../styles/experiences.css';
+import '../styles/refinements.css';
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copy[locale];
+---
+
+<!doctype html>
+<html lang={locale === 'zh' ? 'zh-CN' : locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#39a4e3" />
+    <meta
+      name="description"
+      content={t.coverDescription.replaceAll('\n', ' ')}
+    />
+    <title>Something Nice Here — {locale === 'zh' ? '这里，有一点好事' : locale === 'ja' ? 'ここに、小さないいこと' : locale === 'ko' ? '여기에, 작은 좋은 일' : 'A little place for good things'}</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {(['zh', 'en', 'ja', 'ko'] as const).map((lang) => (
+      <link
+        rel="alternate"
+        hreflang={lang === 'zh' ? 'zh-CN' : lang}
+        href={localePath(lang)}
+      />
+    ))}
+    <link rel="preload" href="/images/open-sky.webp" as="image" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">
+      {t.skip}
+    </a>
+    <Site locale={locale} client:load />
+    <noscript>
+      <div class="noscript">
+        {locale === 'zh'
+          ? '请开启 JavaScript 来打开这些小角落。'
+          : locale === 'ja'
+            ? '小さな広場を使うには JavaScript を有効にしてください。'
+            : locale === 'ko'
+              ? '작은 정원을 열려면 JavaScript를 켜 주세요.'
+              : 'Please enable JavaScript to open these little corners.'}
+      </div>
+    </noscript>
+  </body>
+</html>

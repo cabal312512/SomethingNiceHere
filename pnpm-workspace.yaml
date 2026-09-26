@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+storeDir: .pnpm-store
+cacheDir: .cache/pnpm
+stateDir: .cache/pnpm-state
+minimumReleaseAgeExclude:
+  - '@vitest/mocker@5.0.2'
+  - '@vitest/spy@5.0.2'
+  - framer-motion@13.4.4
+  - motion-dom@13.4.4
+  - motion@13.4.4
+  - vitest@5.0.2
+allowBuilds:
+  esbuild: true

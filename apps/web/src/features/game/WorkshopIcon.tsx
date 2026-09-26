@@ -1,0 +1,60 @@
+import type { Tool } from './core/game';
+export type WorkshopIconName =
+  | Tool
+  | 'tilt'
+  | 'sound'
+  | 'mute'
+  | 'clear'
+  | 'gravity'
+  | 'shape'
+  | 'random'
+  | 'automatic'
+  | 'center';
+const paths: Record<WorkshopIconName, string> = {
+  hand: 'M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-3 6-6 6h-2c-3 0-4-2-6-4l-3-4a1.5 1.5 0 0 1 2-2l3 3',
+  knife: 'm16 3 5 5-11 9-4-4L16 3ZM6 13l4 4-5 5-3-3 4-6Zm5-1 5-5',
+  hammer: 'm8 4 8-2 5 5-5 5-8-8Zm4 5L3 19l2 2 10-9',
+  bomb: 'M19 14a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM13 7c0-3 2-3 3-4m2-1v3m2 0-2 2M8 12c-1 1-1 3 0 4',
+  laser: 'm4 19 7-7m-4 9-4-4m12-7 6-6M14 3l1 4m6 5-4-1m-5 2 2-5 3 3-5 2Z',
+  vortex:
+    'M12 12c4 0 4-5 1-6-5-2-9 4-6 9 4 6 12 3 14-2M11 2C2 2-1 13 5 19m8 3c5 0 9-4 9-9',
+  megabomb:
+    'M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10Zm7 1-2 3M3 19l3-2',
+  storm: 'M3 8h12a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M5 16h5a3 3 0 1 1-3 3',
+  crusher: 'M4 4h16v7H4V4Zm6 7v10h4V11M2 15l3-1m17 1-3-1',
+  tilt: 'm9 3 9 3-5 15-9-3L9 3Zm0 12 2 1M3 4 1 8m20 8 2-4',
+  sound: 'M3 9h4l5-4v14l-5-4H3V9Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+  mute: 'M3 9h4l5-4v14l-5-4H3V9Zm13 0 6 6m0-6-6 6',
+  clear: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  gravity: 'M12 3v14m-5-5 5 5 5-5M5 21h14',
+  shape: 'M12 3 22 20H2L12 3Z',
+  random:
+    'M3 6h3c4 0 8 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-4-4 4 4-4 4',
+  automatic:
+    'M12 12c-2-3-4-5-6-5a5 5 0 0 0 0 10c3 0 4-3 6-5s4-5 6-5a5 5 0 0 1 0 10c-3 0-4-3-6-5Z',
+  center:
+    'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 1v4m0 14v4M1 12h4m14 0h4M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+};
+export function WorkshopIcon({
+  name,
+  size = 22,
+}: {
+  name: WorkshopIconName;
+  size?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}

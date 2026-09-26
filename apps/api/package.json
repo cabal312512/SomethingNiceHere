@@ -1,0 +1,23 @@
+{
+  "name": "@snh/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
+    "build": "node ../../scripts/build-api.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.1",
+    "@snh/contracts": "workspace:*",
+    "@snh/domain": "workspace:*",
+    "@snh/database": "workspace:*",
+    "@snh/config": "workspace:*",
+    "@snh/shared": "workspace:*",
+    "hono": "^4.13.9",
+    "@hono/node-server": "^2.1.1",
+    "@hono/zod-validator": "^0.7.0"
+  }
+}

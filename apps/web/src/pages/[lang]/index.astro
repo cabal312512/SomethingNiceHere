@@ -1,0 +1,12 @@
+---
+import Page from '../../layouts/Page.astro';
+export function getStaticPaths() {
+  return [
+    { params: { lang: 'en' }, props: { locale: 'en' as const } },
+    { params: { lang: 'ja' }, props: { locale: 'ja' as const } },
+    { params: { lang: 'ko' }, props: { locale: 'ko' as const } },
+  ];
+}
+---
+
+<Page locale={Astro.props.locale} />

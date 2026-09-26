@@ -1,0 +1,48 @@
+{
+  "source": "https://github.com/konsheng/Sensitive-lexicon",
+  "revision": "d967c30b053fa40b06c5a0dddf0be493f2dfae46",
+  "generatedAt": "2026-09-26T10:55:59.208Z",
+  "rules": 15979,
+  "files": [
+    {
+      "path": "Vocabulary/政治类型.txt",
+      "sha256": "0aa2ea38cb8164705068cab8f0ef060bc65b2bb8053bc07ff2b5bd96f928743e"
+    },
+    {
+      "path": "Vocabulary/反动词库.txt",
+      "sha256": "b1f24a2b856445f0d4f106a487f9fd1c114c17dac64853108539874ffc3c6714"
+    },
+    {
+      "path": "Vocabulary/GFW补充词库.txt",
+      "sha256": "fac55e314c39532c64b5aba8c3a7bc534ab87e3830f6c3861ad29e08d1d4ac96"
+    },
+    {
+      "path": "Vocabulary/网易前端过滤敏感词库.txt",
+      "sha256": "36f071c80440f3fccec32340324ad45ade6df6ab423b9a2641c9fcf8f0e5f95a"
+    },
+    {
+      "path": "Vocabulary/补充词库.txt",
+      "sha256": "4fa11b6a2f5e33f3227613a92c4579c37f12bd533090db0720f15025ae19ce65"
+    },
+    {
+      "path": "Vocabulary/暴恐词库.txt",
+      "sha256": "16221e4c76641b13513bb8e775840f08716b80dcd285f8cc78fb040314814631"
+    },
+    {
+      "path": "Vocabulary/涉枪涉爆.txt",
+      "sha256": "b0323790e2e91d6453c944022b90a10aa5110ecfd857c9ec0e84a478e5f9a8fe"
+    },
+    {
+      "path": "Vocabulary/色情词库.txt",
+      "sha256": "9e3a27bf849acb3a907278218cd883c33347edd9f55d7bb26cc4b84bf956bc99"
+    },
+    {
+      "path": "Vocabulary/色情类型.txt",
+      "sha256": "3e844e67b1f3dd50c21273beffa0c2f4c9f3b8fe3f7999353a0b5e6ff0cf94bc"
+    },
+    {
+      "path": "Vocabulary/广告类型.txt",
+      "sha256": "8f3d5451b8392c1a6b629d504e437b92ef1fdb3128581f6362a495d6fec41473"
+    }
+  ]
+}

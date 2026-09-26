@@ -1,0 +1,325 @@
+import type { Store } from './memory';
+import type { AdminRepository } from '@snh/domain/admin';
+import { auditEntry, nextAdminStatus } from '@snh/domain/admin';
+import { DomainError } from '@snh/domain';
+import {
+  siteConfigSchema,
+  type AdminReport,
+  type AdminQuery,
+} from '@snh/contracts/admin';
+import { contentItem, receiptItem, paginate, snapshot } from './admin-shared';
+
+export function createMemoryAdmin(
+  state: () => Store,
+  persist: () => Promise<void>,
+): AdminRepository {
+  const audits = () => (state().adminAudit ??= []);
+  const controls = () =>
+    (state().siteControls ??= {
+      version: 0,
+      config: siteConfigSchema.parse({}),
+    });
+  const reports = (): AdminReport[] =>
+    state().reports.flatMap((r) => {
+      const c = state().content.find((c) => c.id === r.contentId);
+      return c
+        ? [
+            {
+              contentId: r.contentId,
+              reporterRef: r.sessionId.slice(0, 8),
+              reason: r.reason,
+              createdAt: r.createdAt ?? 0,
+              resolution: r.resolution ?? 'open',
+              resolvedAt: r.resolvedAt ?? null,
+              title: c.title,
+              kind: c.kind,
+              status: c.status,
+              version: c.version ?? 0,
+            },
+          ]
+        : [];
+    });
+  const items = (q?: AdminQuery) => {
+    const allReports = reports();
+    let rows =
+      q?.target === 'receipt'
+        ? state()
+            .borrows.filter((b) => b.receipt)
+            .flatMap((b) => {
+              const parent = state().content.find((c) => c.id === b.contentId);
+              return parent ? [receiptItem(b, parent)] : [];
+            })
+        : state().content.map((c) =>
+            contentItem(
+              c,
+              allReports.filter(
+                (r) => r.contentId === c.id && r.resolution === 'open',
+              ).length,
+            ),
+          );
+    if (!q) return rows;
+    const text = q.q.toLocaleLowerCase();
+    rows = rows.filter(
+      (r) =>
+        (q.status === 'all' || r.status === q.status) &&
+        (!q.kind || r.kind === q.kind) &&
+        (!text ||
+          [r.id, r.title, r.body, r.bug]
+            .join('\n')
+            .toLocaleLowerCase()
+            .includes(text)) &&
+        (q.from === undefined || r.createdAt >= q.from) &&
+        (q.to === undefined || r.createdAt <= q.to) &&
+        (q.risk === 'all' || r.flags.length > 0) &&
+        (q.reported === 'all' ||
+          allReports.some(
+            (p) => p.contentId === r.id && p.resolution === q.reported,
+          )),
+    );
+    return rows.sort(
+      (a, b) =>
+        (q.sort === 'reports'
+          ? b.reports - a.reports
+          : q.sort === 'risk'
+            ? b.flags.length - a.flags.length
+            : 0) ||
+        (q.sort === 'oldest'
+          ? a.createdAt - b.createdAt
+          : b.createdAt - a.createdAt) ||
+        a.id.localeCompare(b.id),
+    );
+  };
+  const repo: AdminRepository = {
+    async session(hash) {
+      return state().adminSessions?.find((s) => s.tokenHash === hash);
+    },
+    async createSession(session) {
+      state().adminSessions = (state().adminSessions ?? []).filter(
+        (s) => s.expiresAt > Date.now(),
+      );
+      state().adminSessions!.push(session);
+      await persist();
+    },
+    async revokeSession(hash) {
+      state().adminSessions = state().adminSessions?.filter(
+        (s) => s.tokenHash !== hash,
+      );
+      await persist();
+    },
+    async revokeAll(id) {
+      state().adminSessions = state().adminSessions?.filter(
+        (s) => s.actor.id !== id,
+      );
+      await persist();
+    },
+    async audit(entry) {
+      audits().push(entry);
+      await persist();
+    },
+    async logs(q) {
+      return paginate(
+        audits()
+          .filter(
+            (a) =>
+              (!q.q ||
+                [a.actor, a.action, a.targetId, a.reason]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(q.q.toLowerCase())) &&
+              (q.from === undefined || a.createdAt >= q.from) &&
+              (q.to === undefined || a.createdAt <= q.to),
+          )
+          .sort((a, b) => b.createdAt - a.createdAt),
+        q,
+      );
+    },
+    async controls() {
+      return structuredClone(controls());
+    },
+    async setControls(actor, version, config, reason) {
+      const previous = controls();
+      if (previous.version !== version)
+        throw new DomainError('VERSION_CONFLICT', 409);
+      const next = { version: version + 1, config: structuredClone(config) };
+      audits().push(
+        auditEntry(
+          actor.username,
+          'controls.update',
+          'site',
+          '1',
+          previous,
+          next,
+          reason,
+        ),
+      );
+      state().siteControls = next;
+      await persist();
+      return structuredClone(next);
+    },
+    async items(q) {
+      return structuredClone(paginate(items(q), q));
+    },
+    async detail(target, id) {
+      const row =
+        target === 'content'
+          ? state().content.find((c) => c.id === id)
+          : state().borrows.find((b) => b.id === id && b.receipt);
+      if (!row) return undefined;
+      const parent =
+        'contentId' in row
+          ? state().content.find((c) => c.id === row.contentId)
+          : undefined;
+      const related = reports().filter((r) => r.contentId === id);
+      const item =
+        'contentId' in row
+          ? parent && receiptItem(row, parent)
+          : contentItem(
+              row,
+              related.filter((r) => r.resolution === 'open').length,
+            );
+      return item
+        ? structuredClone({
+            item,
+            reports: related,
+            history: audits()
+              .filter((a) => a.targetId === id)
+              .sort((a, b) => b.createdAt - a.createdAt)
+              .slice(0, 100),
+          })
+        : undefined;
+    },
+    async moderate(actor, changes, action, reason) {
+      if (
+        new Set(changes.map((c) => `${c.target}:${c.id}`)).size !==
+        changes.length
+      )
+        throw new DomainError('INVALID_INPUT', 400);
+      // Validate the entire batch before any mutation, matching PostgreSQL transactions.
+      const prepared = changes.map((c) => {
+        const row = (
+          c.target === 'content' ? state().content : state().borrows
+        ).find((r) => r.id === c.id);
+        if (!row) throw new DomainError('NOT_FOUND', 404);
+        if ((row.version ?? 0) !== c.version)
+          throw new DomainError('VERSION_CONFLICT', 409);
+        return {
+          row,
+          change: c,
+          status: nextAdminStatus(row.status, action),
+          before: snapshot(row),
+        };
+      });
+      for (const { row, change, status, before } of prepared) {
+        row.status = status;
+        row.version = change.version + 1;
+        audits().push(
+          auditEntry(
+            actor.username,
+            action,
+            change.target,
+            change.id,
+            before,
+            snapshot(row),
+            reason,
+          ),
+        );
+      }
+      await persist();
+    },
+    async reports(q) {
+      return paginate(
+        reports()
+          .filter(
+            (r) =>
+              (q.reported === 'all' || r.resolution === q.reported) &&
+              (!q.kind || r.kind === q.kind) &&
+              (q.status === 'all' || r.status === q.status) &&
+              (!q.q ||
+                [r.title, r.contentId, r.reason]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(q.q.toLowerCase())) &&
+              (q.from === undefined || r.createdAt >= q.from) &&
+              (q.to === undefined || r.createdAt <= q.to),
+          )
+          .sort((a, b) => b.createdAt - a.createdAt),
+        q,
+      );
+    },
+    async resolveReports(actor, input) {
+      const row = state().content.find((c) => c.id === input.id);
+      if (!row) throw new DomainError('NOT_FOUND', 404);
+      if ((row.version ?? 0) !== input.version)
+        throw new DomainError('VERSION_CONFLICT', 409);
+      const open = state().reports.filter(
+        (r) => r.contentId === input.id && r.resolution !== 'resolved',
+      );
+      if (!open.length) throw new DomainError('VERSION_CONFLICT', 409);
+      const before = { ...snapshot(row), openReports: open.length };
+      if (
+        input.action !== 'ignore' &&
+        !(input.action === 'hide' && row.status === 'hidden') &&
+        !(input.action === 'review' && row.status === 'pending')
+      )
+        row.status = nextAdminStatus(row.status, input.action);
+      row.version = input.version + 1;
+      for (const r of open) {
+        r.resolution = 'resolved';
+        r.resolvedAt = Date.now();
+      }
+      audits().push(
+        auditEntry(
+          actor.username,
+          `report.${input.action}`,
+          'content',
+          input.id,
+          before,
+          { ...snapshot(row), openReports: 0 },
+          input.reason,
+        ),
+      );
+      await persist();
+    },
+    async overview() {
+      const all = [
+        ...items(),
+        ...state()
+          .borrows.filter((b) => b.receipt)
+          .flatMap((b) => {
+            const p = state().content.find((c) => c.id === b.contentId);
+            return p ? [receiptItem(b, p)] : [];
+          }),
+      ];
+      const recent = audits().filter(
+        (a) => a.createdAt > Date.now() - 86400000,
+      );
+      return {
+        recentSubmissions: all.filter(
+          (c) => c.createdAt > Date.now() - 86400000 && !c.seed,
+        ).length,
+        pending: all.filter((c) => c.status === 'pending').length,
+        approved: recent.filter((a) => a.action === 'approve').length,
+        rejected: recent.filter(
+          (a) => a.action === 'reject' || a.action === 'report.reject',
+        ).length,
+        flagged: all.filter((c) => c.flags.length && c.status === 'pending')
+          .length,
+        openReports: reports().filter((r) => r.resolution === 'open').length,
+        modules: ['borrow', 'found', 'patch', 'letter'].map((kind) => ({
+          kind,
+          total: all.filter(
+            (c) =>
+              c.kind === kind &&
+              c.target === 'content' &&
+              c.status !== 'deleted',
+          ).length,
+          pending: all.filter((c) => c.kind === kind && c.status === 'pending')
+            .length,
+        })),
+        controls: await repo.controls(),
+        recent: audits().slice(-8).reverse(),
+      };
+    },
+  };
+  return repo;
+}

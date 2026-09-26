@@ -1,0 +1,377 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../apps/api/src/app';
+import { passwordHash, verifyPassword } from '../../apps/api/src/password';
+import { parseEnv } from '../../packages/config/src/env';
+import { MemoryRepository } from '../../packages/database/src/memory';
+import { createPostgresRepository } from '../../packages/database/src/postgres';
+import { seedContent } from '../../packages/database/src/seed';
+import {
+  adminQuerySchema,
+  siteConfigSchema,
+  type AdminActor,
+} from '../../packages/contracts/src/admin';
+import { contributionSchema } from '../../packages/contracts/src';
+import { GardenService } from '../../packages/domain/src';
+
+const origin = 'https://admin-test.example';
+const password = 'admin-test-password-only';
+let encoded: string;
+beforeAll(async () => {
+  encoded = await passwordHash(password);
+});
+const owner: AdminActor = {
+  id: 'owner',
+  username: 'test-owner',
+  role: 'owner',
+};
+type Auth = { cookie: string; csrf: string };
+describe('administrator security and lifecycle', () => {
+  let repo: MemoryRepository, app: ReturnType<typeof createApp>;
+  const config = () =>
+    parseEnv({
+      APP_ENV: 'production',
+      APP_ORIGIN: origin,
+      DATABASE_URL: 'postgres://unused',
+      SESSION_SECRET: 'test-secret-that-is-at-least-32-characters',
+      ADMIN_USERNAME: owner.username,
+      ADMIN_PASSWORD_HASH: encoded,
+    });
+  beforeEach(() => {
+    repo = new MemoryRepository();
+    repo.state.content = structuredClone(seedContent.slice(0, 3)).map(
+      (row) => ({ ...row, status: 'pending' }),
+    );
+    app = createApp({
+      repo,
+      config: config(),
+      clientAddress: () => crypto.randomUUID(),
+    });
+  });
+  const send = (path: string, body: unknown, auth?: Auth, method = 'POST') =>
+    app.request(`/api/admin${path}`, {
+      method,
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        ...(auth ? { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrf } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  async function login(): Promise<Auth> {
+    const response = await send('/login', {
+      username: owner.username,
+      password,
+    });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    return {
+      cookie: response.headers.get('set-cookie')!.split(';')[0]!,
+      csrf: data.csrf,
+    };
+  }
+  it('hashes with Argon2id and rejects incorrect credentials without exposing them', async () => {
+    expect(encoded.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
+    expect(await verifyPassword(password + 'wrong', encoded)).toBe(false);
+    const response = await send('/login', { username: 'unknown', password });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe('INVALID_CREDENTIALS');
+    expect(JSON.stringify(repo.state.adminAudit)).not.toContain(password);
+    expect(JSON.stringify(repo.state.adminAudit)).not.toContain('unknown');
+  });
+  it('protects every admin route; sessions use separate secure cookies and cannot bypass CSRF', async () => {
+    for (const path of [
+      '/overview',
+      '/items',
+      '/audit',
+      '/reports',
+      '/controls',
+      '/session',
+    ])
+      expect((await send(path, undefined, undefined, 'GET')).status).toBe(403);
+    const response = await send('/login', {
+      username: owner.username,
+      password,
+    });
+    const raw = response.headers.get('set-cookie')!;
+    expect(raw).toContain('__Host-snh_admin=');
+    expect(raw).toContain('Secure');
+    expect(raw).toContain('HttpOnly');
+    expect(raw).toContain('SameSite=Strict');
+    const auth = {
+      cookie: raw.split(';')[0]!,
+      csrf: (await response.json()).csrf,
+    };
+    expect(repo.state.adminSessions![0]!.tokenHash).not.toBe(
+      auth.cookie.split('=')[1],
+    );
+    expect((await send('/logout', {}, { ...auth, csrf: '' })).status).toBe(403);
+    expect(
+      (
+        await app.request('/api/admin/login', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://untrusted.example',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ username: owner.username, password }),
+        })
+      ).status,
+    ).toBe(403);
+    const anonymous = await app.request('/api/session');
+    expect(
+      (
+        await send(
+          '/overview',
+          undefined,
+          {
+            cookie: anonymous.headers.get('set-cookie')!.split(';')[0]!,
+            csrf: '',
+          },
+          'GET',
+        )
+      ).status,
+    ).toBe(403);
+    expect((await send('/logout', {}, auth)).status).toBe(200);
+    expect((await send('/overview', undefined, auth, 'GET')).status).toBe(403);
+  });
+  it('expires sessions, invalidates them on password changes, and revokes all devices', async () => {
+    const auth = await login();
+    repo.state.adminSessions![0]!.expiresAt = Date.now() - 1;
+    expect((await send('/overview', undefined, auth, 'GET')).status).toBe(403);
+    const a = await login(),
+      b = await login();
+    expect((await send('/sessions/revoke', {}, a)).status).toBe(200);
+    expect((await send('/overview', undefined, b, 'GET')).status).toBe(403);
+    const c = await login();
+    repo.state.adminSessions![0]!.credentialVersion = 'previous-password';
+    expect((await send('/overview', undefined, c, 'GET')).status).toBe(403);
+  });
+  it('makes review actions atomic, detects stale versions, and keeps soft-deleted content recoverable', async () => {
+    const auth = await login();
+    const a = repo.state.content[0]!,
+      b = repo.state.content[1]!;
+    const change = (id: string, version = 0) => ({
+      id,
+      version,
+      target: 'content',
+    });
+    expect(
+      (
+        await send(
+          '/moderate',
+          { items: [change(a.id), change(b.id, 99)], action: 'approve' },
+          auth,
+        )
+      ).status,
+    ).toBe(409);
+    expect(a.status).toBe('pending');
+    expect(
+      (
+        await send(
+          '/moderate',
+          { items: [change(a.id)], action: 'approve' },
+          auth,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await send(
+          '/moderate',
+          { items: [change(a.id)], action: 'reject' },
+          auth,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await send(
+          '/moderate',
+          { items: [change(a.id, 1)], action: 'delete' },
+          auth,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await repo.published(a.kind, a.locale)).some((c) => c.id === a.id),
+    ).toBe(false);
+    expect(
+      (
+        await send(
+          '/moderate',
+          { items: [change(a.id, 2)], action: 'restore' },
+          auth,
+        )
+      ).status,
+    ).toBe(200);
+    const detail = await repo.admin.detail('content', a.id);
+    expect(detail?.item.version).toBe(3);
+    expect(detail?.history).toHaveLength(3);
+  });
+  it('enforces site switches on the public API and checks the configuration version', async () => {
+    const auth = await login();
+    const settings = { version: 0, config: siteConfigSchema.parse({}) };
+    settings.config.modules.found.enabled = false;
+    expect((await send('/controls', settings, auth, 'PUT')).status).toBe(200);
+    expect((await send('/controls', settings, auth, 'PUT')).status).toBe(409);
+    expect(
+      (await app.request('/api/discover?kind=found&locale=zh')).status,
+    ).toBe(403);
+    const response = await app.request('/api/session');
+    const anon = {
+      cookie: response.headers.get('set-cookie')!.split(';')[0]!,
+      csrf: (await response.json()).csrf,
+    };
+    settings.config.modules.found.enabled = true;
+    settings.config.readOnly = true;
+    expect(
+      (await send('/controls', { ...settings, version: 1 }, auth, 'PUT'))
+        .status,
+    ).toBe(200);
+    const blocked = await app.request('/api/contributions', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        Cookie: anon.cookie,
+        'X-CSRF-Token': anon.csrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        kind: 'found',
+        locale: 'zh',
+        title: '测试投稿',
+        body: '只读时不允许新的内容。',
+      }),
+    });
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()).error.code).toBe('SUBMISSIONS_PAUSED');
+  });
+  it('rate-limits login before password hashing and keeps moderator permissions separate', async () => {
+    const auth = await login();
+    repo.state.adminSessions![0]!.actor.role = 'moderator';
+    expect((await send('/controls', undefined, auth, 'GET')).status).toBe(403);
+    app = createApp({
+      repo,
+      config: config(),
+      clientAddress: () => 'single-client',
+    });
+    for (let i = 0; i < 6; i++)
+      await send('/login', { username: owner.username, password: '' });
+    const limited = await send('/login', {
+      username: owner.username,
+      password,
+    });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('900');
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)(
+  'administrator PostgreSQL persistence',
+  () => {
+    const connection = createPostgresRepository(
+      process.env.TEST_DATABASE_URL ?? 'postgres://unused',
+    );
+    const repo = connection.repo;
+    const ids: string[] = [];
+    beforeAll(async () => {
+      await connection.initialize();
+    });
+    afterAll(async () => {
+      for (const id of ids) await repo.forget(id);
+      await connection.close();
+    });
+    async function identity() {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await repo.saveSession({
+        id,
+        tokenHash: crypto.randomUUID(),
+        createdAt: Date.now(),
+        expiresAt: 0,
+      });
+      return id;
+    }
+    it('serializes conflicting approvals, rolls back failed batches, and resolves reports without erasing their history', async () => {
+      const id = await identity(),
+        service = new GardenService(repo);
+      const post = await service.submit(
+        contributionSchema.parse({
+          kind: 'found',
+          locale: 'zh',
+          title: '管理员事务检查',
+          body: '这是用于验证数据库事务的临时内容。',
+        }),
+        id,
+      );
+      const change = { target: 'content' as const, id: post.id, version: 0 };
+      const results = await Promise.allSettled([
+        repo.admin.moderate(owner, [change], 'approve', 'test'),
+        repo.admin.moderate(owner, [change], 'reject', 'test'),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      let detail = (await repo.admin.detail('content', post.id))!;
+      expect(detail.item.version).toBe(1);
+      expect(detail.history).toHaveLength(1);
+      await expect(
+        repo.admin.moderate(
+          owner,
+          [
+            { ...change, version: 1 },
+            { target: 'content', id: crypto.randomUUID(), version: 0 },
+          ],
+          'delete',
+          'rollback',
+        ),
+      ).rejects.toThrow();
+      expect((await repo.content(post.id))?.version).toBe(1);
+      if (detail.item.status !== 'published')
+        await repo.admin.moderate(
+          owner,
+          [{ ...change, version: 1 }],
+          'restore',
+          '',
+        );
+      const beforeReports = (await repo.content(post.id))!.version!;
+      for (let i = 0; i < 3; i++)
+        await repo.report(post.id, await identity(), 'spam');
+      await expect(
+        repo.admin.resolveReports(owner, {
+          id: post.id,
+          version: beforeReports,
+          action: 'ignore',
+          reason: '',
+        }),
+      ).rejects.toThrow('VERSION_CONFLICT');
+      detail = (await repo.admin.detail('content', post.id))!;
+      expect(detail.item.status).toBe('hidden');
+      expect(detail.item.reports).toBe(3);
+      await repo.admin.resolveReports(owner, {
+        id: post.id,
+        version: detail.item.version,
+        action: 'restore',
+        reason: '测试完毕',
+      });
+      detail = (await repo.admin.detail('content', post.id))!;
+      expect(detail.item.status).toBe('published');
+      expect(detail.item.reports).toBe(0);
+      expect(detail.reports.every((r) => r.resolution === 'resolved')).toBe(
+        true,
+      );
+      expect(
+        (await repo.admin.items(adminQuerySchema.parse({ q: post.id }))).total,
+      ).toBe(1);
+      expect(
+        (
+          await repo.admin.reports(
+            adminQuerySchema.parse({ q: post.id, reported: 'resolved' }),
+          )
+        ).total,
+      ).toBe(3);
+      expect(
+        (await repo.admin.logs(adminQuerySchema.parse({ q: post.id }))).total,
+      ).toBeGreaterThan(1);
+      expect((await repo.admin.overview()).modules).toHaveLength(4);
+    });
+  },
+);

@@ -1,0 +1,239 @@
+import type {
+  BorrowRecord,
+  ContentRecord,
+  ContentStats,
+  Contribution,
+  Discover,
+  Feedback,
+  Kind,
+  Locale,
+  PublicContent,
+  ReportReason,
+  Session,
+  Status,
+  Profile,
+  Geo,
+  Credential,
+  Origin,
+} from '@snh/contracts';
+import {
+  contentTopics,
+  termMatch,
+  resolveTopics,
+  type TermLink,
+} from '@snh/contracts';
+import { assessContribution, reviewFlags } from './moderation';
+export {
+  reviewFlags,
+  assessText,
+  assessContribution,
+  moderationInfo,
+} from './moderation';
+
+export class DomainError extends Error {
+  constructor(
+    public code: string,
+    public status: 400 | 403 | 404 | 409 | 429 = 400,
+  ) {
+    super(code);
+  }
+}
+export interface Repository {
+  admin: import('./admin').AdminRepository;
+  session(hash: string): Promise<Session | undefined>;
+  saveSession(session: Session): Promise<void>;
+  profile(id: string): Promise<{ profile: Profile; geo: Geo }>;
+  updateProfile(id: string, profile: Profile): Promise<void>;
+  saveCredential(credential: Credential): Promise<void>;
+  recovery(hash: string): Promise<Session | undefined>;
+  revokeRecovery(id: string): Promise<void>;
+  interactions(id: string): Promise<BorrowRecord[]>;
+  importContent(
+    id: string,
+    profile: Profile,
+    rows: ContentRecord[],
+  ): Promise<number>;
+  published(kind: Kind, locale: Locale): Promise<ContentRecord[]>;
+  content(id: string): Promise<ContentRecord | undefined>;
+  insertContent(content: ContentRecord): Promise<void>;
+  own(sessionId: string): Promise<ContentRecord[]>;
+  removeContent(id: string, sessionId: string): Promise<boolean>;
+  feedback(
+    contentId: string,
+    sessionId: string,
+    input: Feedback,
+  ): Promise<void>;
+  stats(contentId: string): Promise<ContentStats>;
+  report(
+    contentId: string,
+    sessionId: string,
+    reason: ReportReason,
+  ): Promise<void>;
+  forget(sessionId: string): Promise<void>;
+  limit(key: string, max: number, expiresAt: number): Promise<boolean>;
+  reviewQueue(): Promise<{
+    content: ContentRecord[];
+    receipts: BorrowRecord[];
+  }>;
+  moderate(
+    id: string,
+    target: 'content' | 'receipt',
+    status: 'published' | 'rejected',
+  ): Promise<boolean>;
+}
+export function toPublic(row: ContentRecord): PublicContent {
+  const {
+    ownerId: _ownerId,
+    status: _status,
+    reviewFlags: _flags,
+    ...publicRow
+  } = row;
+  return publicRow;
+}
+export function matches(
+  row: ContentRecord,
+  query: Discover,
+  now: number,
+): boolean {
+  return matchScore(row, query, now) > 0;
+}
+export function matchScore(
+  row: ContentRecord,
+  query: Discover,
+  now: number,
+  links: TermLink[] = [],
+): number {
+  if (
+    row.status !== 'published' ||
+    row.locale !== query.locale ||
+    row.kind !== query.kind ||
+    row.availableAt > now
+  )
+    return 0;
+  if (query.kind === 'patch')
+    return termMatch('mood', row.moods, query.mood, row.topics?.mood, links);
+  if (query.kind === 'borrow') {
+    return row.minutes <= query.minutes &&
+      row.cost <= query.cost &&
+      (!row.outdoors || query.outdoors === 'yes')
+      ? termMatch('mood', row.moods, query.mood, row.topics?.mood, links)
+      : 0;
+  }
+  if (query.kind === 'found')
+    return termMatch(
+      'category',
+      [row.category],
+      query.category,
+      row.topics?.category,
+      links,
+    );
+  const conditions =
+    row.topics?.condition ?? resolveTopics('condition', row.condition);
+  if (
+    conditions.includes('late') &&
+    !(query.localHour >= 23 || query.localHour < 5)
+  )
+    return 0;
+  if (
+    conditions.includes('monday') &&
+    !(query.localDay === 1 && query.localHour >= 5 && query.localHour < 12)
+  )
+    return 0;
+  // A general letter can be delivered to anyone, after more specific matches.
+  if (conditions.includes('any')) return 20;
+  if (
+    conditions.some((id) => id === 'late' || id === 'monday') &&
+    resolveTopics('condition', query.condition, links).includes('any')
+  )
+    return 30;
+  return termMatch(
+    'condition',
+    [row.condition],
+    query.condition,
+    row.topics?.condition,
+    links,
+  );
+}
+export class GardenService {
+  constructor(
+    private repo: Repository,
+    private now = () => Date.now(),
+    private random = () => Math.random(),
+  ) {}
+  async discover(query: Discover, links: TermLink[] = []) {
+    const ranked = (await this.repo.published(query.kind, query.locale))
+      .map((row) => ({ row, score: matchScore(row, query, this.now(), links) }))
+      .filter(({ score }) => score > 0);
+    const best = Math.max(0, ...ranked.map(({ score }) => score));
+    // Exact spellings and synonyms are one pool. Lower-confidence spelling
+    // suggestions/general letters are used only when that pool is empty.
+    const candidates = ranked
+      .filter(({ score }) => (best >= 90 ? score >= 90 : score === best))
+      .map(({ row }) => row);
+    const fresh = candidates.filter((row) => row.id !== query.exclude);
+    const pool = fresh.length ? fresh : candidates;
+    const item = pool[Math.floor(this.random() * pool.length)];
+    if (!item) return null;
+    const result = toPublic(item);
+    if (item.ownerId) {
+      const { profile, geo } = await this.repo.profile(item.ownerId);
+      result.origin = publicOrigin(profile, geo);
+    }
+    return result;
+  }
+  async submit(input: Contribution, sessionId: string) {
+    const { website: _trap, delayDays, ...fields } = input;
+    const { profile } = await this.repo.profile(sessionId);
+    const item: ContentRecord = {
+      ...fields,
+      topics: contentTopics(fields, profile.termLinks),
+      id: crypto.randomUUID(),
+      ownerId: sessionId,
+      ...assessContribution(input),
+      seed: false,
+      createdAt: this.now(),
+      availableAt:
+        this.now() + (input.kind === 'letter' ? delayDays : 0) * 86_400_000,
+    };
+    await this.repo.insertContent(item);
+    return { id: item.id, status: item.status as Status };
+  }
+  async available(id: string, allowLetter = false) {
+    const row = await this.repo.content(id);
+    if (
+      !row ||
+      row.status !== 'published' ||
+      row.availableAt > this.now() ||
+      (!allowLetter && row.kind === 'letter')
+    )
+      throw new DomainError('NOT_FOUND', 404);
+    return row;
+  }
+  async feedback(id: string, sessionId: string, input: Feedback) {
+    const row = await this.available(id);
+    if (row.kind !== 'borrow' && row.kind !== 'patch')
+      throw new DomainError('NOT_BORROWABLE', 400);
+    if (
+      (row.kind === 'borrow' && input.action === 'helpful') ||
+      (row.kind === 'patch' && input.action !== 'helpful')
+    )
+      throw new DomainError('INVALID_INPUT', 400);
+    await this.repo.feedback(id, sessionId, input);
+    return this.repo.stats(id);
+  }
+  async report(id: string, sessionId: string, reason: ReportReason) {
+    await this.available(id, true);
+    await this.repo.report(id, sessionId, reason);
+  }
+}
+
+export function publicOrigin(profile: Profile, geo: Geo): Origin | undefined {
+  if (
+    profile.origin.mode === 'custom' &&
+    profile.origin.label &&
+    !reviewFlags(profile.origin.label).length
+  )
+    return { label: profile.origin.label, custom: true };
+  if (profile.origin.mode === 'auto' && (geo.country || geo.region)) return geo;
+  return undefined;
+}

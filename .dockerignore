@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+.pnpm-store
+.cache
+.data
+.env
+.env.*
+.git
+**/dist
+**/.astro
+test-results
+playwright-report
+AI写的提示词
+docs/previews
+pgsql
+backups
+.tools

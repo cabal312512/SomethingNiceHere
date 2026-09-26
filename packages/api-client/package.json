@@ -1,0 +1,15 @@
+{
+  "name": "@snh/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@snh/contracts": "workspace:*",
+    "hono": "^4.13.9"
+  },
+  "devDependencies": {
+    "@snh/api": "workspace:*"
+  }
+}

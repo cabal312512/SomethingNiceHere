@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '@snh/api-client';
+import type {
+  ContentStats,
+  Discover,
+  Kind,
+  Locale,
+  PublicContent,
+  ReportReason,
+} from '@snh/contracts';
+import { copy } from '../../lib/i18n';
+import { errorText } from '../../lib/errors';
+import { experienceCopy } from './experience-copy';
+
+export function useDiscovery(
+  kind: Kind,
+  locale: Locale,
+  notify: (text: string) => void,
+  canSubmit = true,
+  readOnly = false,
+) {
+  const t = copy[locale];
+  const [query, setQuery] = useState<Discover>({
+    kind,
+    locale,
+    mood: 'tired',
+    minutes: 10,
+    cost: 0,
+    outdoors: 'no',
+    category: 'pretty',
+    condition: 'any',
+    localHour: 12,
+    localDay: 1,
+  });
+  const [item, setItem] = useState<PublicContent | null>(null);
+  const [stats, setStats] = useState<ContentStats>({
+    borrowed: 0,
+    completed: 0,
+    receipts: [],
+  });
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [step, setStep] = useState<'new' | 'borrowed' | 'receipt' | 'done'>(
+    'new',
+  );
+  const [receipt, setReceipt] = useState('');
+  const [revision, setRevision] = useState(0);
+  const requests = useRef(0);
+
+  async function discover(
+    next = query,
+    exclude: string | null = item?.id ?? null,
+  ) {
+    const request = ++requests.current;
+    setBusy(true);
+    setError('');
+    try {
+      const time = new Date();
+      const result = await api.discover({
+        ...next,
+        localHour: time.getHours(),
+        localDay: time.getDay(),
+        exclude: exclude ?? undefined,
+      });
+      if (request !== requests.current) return;
+      setItem(result.item);
+      setStep('new');
+      setReceipt('');
+      setRevision((value) => value + 1);
+      setStats({ borrowed: 0, completed: 0, receipts: [] });
+      if (result.item && (kind === 'borrow' || kind === 'patch')) {
+        const data = await api.stats(result.item.id);
+        if (request === requests.current) setStats(data);
+      }
+    } catch (err) {
+      if (request === requests.current) setError(errorText(err, t));
+    } finally {
+      if (request === requests.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void discover();
+    return () => {
+      requests.current++;
+    };
+  }, []);
+
+  function choose(values: Partial<Discover>) {
+    const next = { ...query, ...values };
+    setQuery(next);
+    void discover(next, null);
+  }
+  async function feedback(action: 'borrow' | 'complete' | 'helpful') {
+    if (!item || busy) return;
+    if (!canSubmit) {
+      setError(t.submissionsPaused);
+      return;
+    }
+    const request = requests.current;
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api.feedback(item.id, {
+        action,
+        receipt: action !== 'borrow' ? receipt : '',
+      });
+      if (request !== requests.current) return;
+      setStats(data);
+      setStep(action === 'borrow' ? 'borrowed' : 'done');
+      if (action === 'complete') notify(t.receiptThanks);
+    } catch (err) {
+      if (request === requests.current) setError(errorText(err, t));
+    } finally {
+      if (request === requests.current) setBusy(false);
+    }
+  }
+  async function report(reason: ReportReason) {
+    if (!item || busy) return false;
+    if (readOnly) {
+      setError(t.submissionsPaused);
+      return false;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api.report(item.id, reason);
+      notify(t.reported);
+      return true;
+    } catch (err) {
+      setError(errorText(err, t));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    kind,
+    canSubmit,
+    readOnly,
+    locale,
+    t,
+    v: experienceCopy[locale],
+    query,
+    item,
+    stats,
+    busy,
+    error,
+    step,
+    receipt,
+    revision,
+    setReceipt,
+    setStep,
+    choose,
+    discover,
+    feedback,
+    report,
+  };
+}
+
+export type DiscoveryState = ReturnType<typeof useDiscovery>;
+export type ExperienceProps = {
+  state: DiscoveryState;
+  onCompose: () => void;
+  onReport: () => void;
+};

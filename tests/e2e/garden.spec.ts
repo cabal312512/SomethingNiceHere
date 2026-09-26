@@ -1,0 +1,398 @@
+import { test, expect } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+
+test('custom wording can be linked, found by a synonym and managed in the pocket', async ({
+  page,
+}) => {
+  await page.goto('/?place=garden&corner=borrow');
+  await page
+    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .click();
+  await page
+    .getByRole('textbox', { name: '搜索词条', exact: true })
+    .fill('电量见底');
+  await page
+    .getByRole('button', { name: '关联分类: 暂不归类', exact: true })
+    .click();
+  await page
+    .locator('.choice-popover')
+    .last()
+    .getByRole('option', { name: '有点累', exact: true })
+    .click();
+  await page.getByRole('button', { name: '收进我的词条', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '现在的我: 电量见底', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.result-body')).toBeVisible();
+  await page
+    .getByRole('button', { name: '现在的我: 电量见底', exact: true })
+    .click();
+  await page
+    .getByRole('textbox', { name: '搜索词条', exact: true })
+    .fill('今天很疲惫');
+  await expect(
+    page.getByRole('option', { name: '电量见底', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await page.getByText('我的词条', { exact: true }).click();
+  await expect(
+    page.getByRole('button', {
+      name: '关联分类: 电量见底: 有点累',
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test.afterEach(async ({ page, context }) => {
+  if (!(await context.cookies()).some((cookie) => cookie.name === 'snh_dev'))
+    return;
+  await page.evaluate(async () => {
+    const session = await fetch('/api/session');
+    if (!session.ok) return;
+    const { csrf } = await session.json();
+    await fetch('/api/me', {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': csrf },
+    });
+  });
+});
+
+test('entrance, garden focus and receipt work without a login screen', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    '有一点好事',
+  );
+  await mkdir('.cache/previews', { recursive: true });
+  await page.screenshot({
+    path: '.cache/previews/entrance-desktop.png',
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: '进来坐坐', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('慢慢来');
+  await page.screenshot({
+    path: '.cache/previews/garden-desktop.png',
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: '去看看 · 借我十分钟' }).click();
+  await expect(page.locator('.result-body')).not.toBeEmpty();
+  await page.getByRole('button', { name: '我去试试', exact: true }).click();
+  await expect(page.locator('.focus-timer')).toBeVisible();
+  await page.getByRole('button', { name: '暂停', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '继续', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: '我试过了，留张回执', exact: true })
+    .click();
+  await page
+    .getByLabel('几张小回执', { exact: true })
+    .fill('给老歌留了五分钟，感觉轻松了一点。');
+  await page
+    .getByRole('button', { name: '把这一点光还回来', exact: true })
+    .click();
+  await expect(page.locator('.success-note')).toContainText('谢谢你');
+  await page.screenshot({
+    path: '.cache/previews/borrow-desktop.png',
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: '回到小天地', exact: true }).click();
+  await expect(page.locator('.garden-grid')).not.toHaveClass(/has-focus/);
+  expect(errors).toEqual([]);
+});
+
+test('clean contributions publish automatically and can be removed by their owner', async ({
+  page,
+}) => {
+  await page.goto('/?place=garden');
+  await page.getByRole('button', { name: '去看看 · 今天捡到了什么' }).click();
+  await page.getByRole('button', { name: '留下一个', exact: true }).click();
+  await page.getByLabel('给它一个小标题').fill('E2E 今天的小发现');
+  await page
+    .getByLabel('把那一刻写下来')
+    .fill('树影刚好落在了杯子上，像一张小小的地图。');
+  await page.getByRole('button', { name: '轻轻放在这里', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '已经放好啦。' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.reload();
+  await page
+    .getByRole('button', { name: '我的小口袋', exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'E2E 今天的小发现' }),
+  ).toBeVisible();
+  await expect(page.locator('.status-label')).toContainText('已通过审核');
+  await page.getByRole('button', { name: '删除', exact: true }).click();
+  await page.getByRole('button', { name: '确认删除？', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'E2E 今天的小发现' }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+});
+
+test('all four corners, locale switching and lazy game work on a narrow screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?place=garden');
+  await page.getByRole('button', { name: '去看看 · 今天捡到了什么' }).click();
+  await expect(page.locator('.result-body')).not.toBeEmpty();
+  await page
+    .getByRole('button', { name: '放进哪间展厅: 今天很漂亮', exact: true })
+    .click();
+  await page.getByRole('textbox', { name: '搜索词条' }).fill('好吃');
+  await page.getByRole('option', { name: '好吃的东西', exact: true }).click();
+  await expect(page.locator('.result-body')).toContainText('苹果');
+  await page.getByRole('button', { name: '下个展厅', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '被温柔对待', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '去看看 · 快乐补丁' }).click();
+  await expect(page.locator('.bug-line')).toBeVisible();
+  await expect(page.locator('.patch-recipe')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: '拆开这个补丁', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('.patch-recipe .result-body')).not.toBeEmpty();
+  await page.getByRole('button', { name: '去看看 · 以后有人会遇见' }).click();
+  await expect(page.locator('.letter-sheet')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: '拆开这封信', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('.letter-salutation')).toBeVisible();
+  await page.getByRole('button', { name: '语言: 中文', exact: true }).click();
+  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.active-heading')).toContainText(
+    'Someday, someone',
+  );
+  await page
+    .getByRole('button', { name: 'Open this letter', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('.result-body')).toContainText(/[a-z]/i);
+  await page
+    .getByRole('button', { name: 'Language: English', exact: true })
+    .click();
+  await page.getByRole('option', { name: '日本語', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await page
+    .getByRole('button', { name: '小さな広場へ戻る', exact: true })
+    .click();
+  await expect(page.locator('.garden-grid')).not.toHaveClass(/has-focus/);
+  await page.evaluate(async () => {
+    let previous = '';
+    let stable = 0;
+    for (let frame = 0; frame < 180 && stable < 8; frame++) {
+      await new Promise(requestAnimationFrame);
+      const geometry = JSON.stringify(
+        Array.from(document.querySelectorAll('.corner')).map((element) => {
+          const box = element.getBoundingClientRect();
+          return [box.x, box.y, box.width, box.height].map(Math.round);
+        }),
+      );
+      stable = geometry === previous ? stable + 1 : 0;
+      previous = geometry;
+    }
+  });
+  await page.screenshot({
+    path: '.cache/previews/garden-mobile-ja.png',
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: /気持ちを、ふわりと/ }).click();
+  const playSpace = page.getByRole('application', { name: '自由に遊ぶ' });
+  await playSpace.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.workshop')).not.toBeVisible();
+});
+
+test('keyboard dialog focus and 200 percent text remain usable', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: '我的小口袋', exact: true }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: '进来坐坐', exact: true }).click();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test('glass choices search, page and keep personal terms without native menus', async ({
+  page,
+}) => {
+  await page.goto('/?place=garden&corner=borrow');
+  await page
+    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .click();
+  await expect(page.getByRole('option')).toHaveCount(6);
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await expect(
+    page.getByRole('option', { name: '有点焦虑', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('textbox', { name: '搜索词条' }).fill('慢慢等风');
+  await page.getByRole('button', { name: '收进我的词条', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '现在的我: 慢慢等风', exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .click();
+  await page.getByRole('textbox', { name: '搜索词条' }).fill('慢慢等风');
+  const option = page.getByRole('option', { name: '慢慢等风', exact: true });
+  await expect(option).toBeVisible();
+  await option.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('select')).toHaveCount(0);
+  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await page.locator('summary').filter({ hasText: '我的词条' }).click();
+  await page
+    .getByRole('button', { name: '删除: 慢慢等风', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '删除: 慢慢等风', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('pocket export recovers ownership after cookies are cleared', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/?place=garden&corner=found');
+  await page.getByRole('button', { name: '留下一个', exact: true }).click();
+  await page.getByLabel('给它一个小标题').fill('E2E 可以找回的小口袋');
+  await page
+    .getByLabel('把那一刻写下来')
+    .fill('换一个浏览器以后，这条投稿仍然应该属于原来的小口袋。');
+  await page.getByRole('button', { name: '轻轻放在这里', exact: true }).click();
+  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await page
+    .getByRole('button', { name: '我来自: 大致地区', exact: true })
+    .click();
+  await page.getByRole('option', { name: '自己填写', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: '自己填写', exact: true })
+    .fill('月球背面');
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.locator('summary').filter({ hasText: '带走我的小口袋' }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出备份', exact: true }).click();
+  const download = await downloading;
+  await mkdir('.cache/e2e', { recursive: true });
+  await download.saveAs('.cache/e2e/pocket-backup.json');
+  const data = JSON.parse(
+    await readFile('.cache/e2e/pocket-backup.json', 'utf8'),
+  );
+  expect(data.contributions).toHaveLength(1);
+  expect(data.profile.origin.label).toBe('月球背面');
+  expect(data.recoveryKey).toMatch(/^[a-f0-9]{64}$/);
+  await context.clearCookies();
+  await page.reload();
+  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
+  ).toHaveCount(0);
+  await page.locator('summary').filter({ hasText: '带走我的小口袋' }).click();
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles('.cache/e2e/pocket-backup.json');
+  await page
+    .getByRole('button', { name: '找回原来的小口袋', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: '自己填写', exact: true }),
+  ).toHaveValue('月球背面');
+});
+
+test('four languages and constrained viewports keep the outer canvas fixed', async ({
+  page,
+}) => {
+  await page.goto('/ko/?place=garden&corner=patch');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(page.locator('.bug-line')).toContainText(/[가-힣]/);
+  await page
+    .getByRole('button', { name: '패치 열기', exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: '이 방법이 도움이 돼요', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '작은 방법을 담았어요', exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator('.focus-timer')).toHaveCount(0);
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/?place=garden');
+    await expect(page.locator('.garden-grid')).toBeVisible();
+    for (const name of [
+      '借我十分钟',
+      '快乐补丁',
+      '今天捡到了什么',
+      '以后有人会遇见',
+    ]) {
+      if (
+        !(await page
+          .getByRole('button', { name: `去看看 · ${name}`, exact: true })
+          .isVisible())
+      ) {
+        await page
+          .getByRole('button', { name: '回到小天地', exact: true })
+          .click();
+      }
+      await page
+        .getByRole('button', { name: `去看看 · ${name}`, exact: true })
+        .click();
+      const fixed = await page.evaluate(async () => {
+        for (let i = 0; i < 12; i++) {
+          await new Promise(requestAnimationFrame);
+          if (
+            document.documentElement.scrollHeight > innerHeight ||
+            document.documentElement.scrollWidth > innerWidth ||
+            scrollY !== 0
+          )
+            return false;
+        }
+        return true;
+      });
+      expect(fixed).toBe(true);
+    }
+  }
+});

@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ALTER COLUMN "profile" SET DEFAULT '{"origin":{"mode":"auto","label":""},"termLinks":[],"terms":{"mood":[],"category":[],"condition":[]}}'::jsonb;

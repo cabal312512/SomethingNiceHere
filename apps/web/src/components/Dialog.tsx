@@ -1,0 +1,60 @@
+import { useEffect, useRef, useId, type ReactNode } from 'react';
+import { Icon } from './Icon';
+export function Dialog({
+  title,
+  closeLabel,
+  onClose,
+  children,
+  wide = false,
+}: {
+  title: string;
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const titleId = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const dialog = ref.current;
+    const previous = document.activeElement as HTMLElement | null;
+    dialog?.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      dialog?.close();
+      document.body.style.overflow = overflow;
+      previous?.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      className={`dialog ${wide ? 'dialog-wide' : ''}`}
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        close.current();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close.current();
+      }}
+    >
+      <div className="dialog-inner">
+        <div className="dialog-heading">
+          <h2 id={titleId}>{title}</h2>
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label={closeLabel}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
