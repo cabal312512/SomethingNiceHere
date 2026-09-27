@@ -17,6 +17,11 @@ export function contentItem(row: ContentRecord, reports = 0): AdminItem {
     availableAt: row.availableAt,
     ownerRef: row.ownerId?.slice(0, 8) ?? '',
     seed: row.seed,
+    provenance: {
+      origin: row.seed ? 'seed' : row.ownerId ? 'user' : 'unknown',
+      adminEdited: false,
+      editedAt: null,
+    },
     flags: row.reviewFlags ?? [],
     reports,
     metadata: {
@@ -49,6 +54,7 @@ export function receiptItem(
     availableAt: row.createdAt,
     ownerRef: row.sessionId.slice(0, 8),
     seed: false,
+    provenance: { origin: 'user', adminEdited: false, editedAt: null },
     flags: reviewFlags(row.receipt),
     reports: 0,
     metadata: { contentId: row.contentId, completed: row.completed },

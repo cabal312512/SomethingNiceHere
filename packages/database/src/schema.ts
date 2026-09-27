@@ -17,7 +17,11 @@ import type {
   Geo,
   Credential,
 } from '@snh/contracts';
-import type { AdminActor, SiteConfig } from '@snh/contracts/admin';
+import type {
+  AdminActor,
+  SiteConfig,
+  RecordProvenance,
+} from '@snh/contracts/admin';
 type Payload = Omit<
   ContentRecord,
   | 'id'
@@ -45,6 +49,10 @@ export const sessions = pgTable(
         terms: { mood: [], category: [], condition: [] },
       }),
     geo: jsonb('geo').$type<Geo>().notNull().default({}),
+    provenance: jsonb('provenance')
+      .$type<RecordProvenance>()
+      .notNull()
+      .default({ origin: 'user', adminEdited: false, editedAt: null }),
   },
   (t) => [
     uniqueIndex('session_token_unique').on(t.tokenHash),
@@ -77,6 +85,10 @@ export const content = pgTable(
     availableAt: bigint('available_at', { mode: 'number' }).notNull(),
     payload: jsonb('payload').$type<Payload>().notNull(),
     version: integer('version').notNull().default(0),
+    provenance: jsonb('provenance')
+      .$type<RecordProvenance>()
+      .notNull()
+      .default({ origin: 'user', adminEdited: false, editedAt: null }),
   },
   (t) => [
     index('discovery_idx').on(t.kind, t.locale, t.status, t.availableAt),
@@ -97,6 +109,10 @@ export const borrows = pgTable(
     completed: boolean('completed').notNull().default(false),
     receipt: text('receipt').notNull().default(''),
     reviewFlags: jsonb('review_flags').$type<string[]>().notNull().default([]),
+    provenance: jsonb('provenance')
+      .$type<RecordProvenance>()
+      .notNull()
+      .default({ origin: 'user', adminEdited: false, editedAt: null }),
     version: integer('version').notNull().default(0),
     status: text('status').$type<Status>().notNull().default('pending'),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
@@ -122,6 +138,10 @@ export const reports = pgTable(
       .notNull()
       .default('open'),
     resolvedAt: bigint('resolved_at', { mode: 'number' }),
+    provenance: jsonb('provenance')
+      .$type<RecordProvenance>()
+      .notNull()
+      .default({ origin: 'user', adminEdited: false, editedAt: null }),
   },
   (t) => [
     primaryKey({ columns: [t.contentId, t.sessionId] }),
@@ -162,6 +182,15 @@ export const siteControls = pgTable('site_controls', {
   id: integer('id').primaryKey(),
   config: jsonb('config').$type<SiteConfig>().notNull(),
   version: integer('version').notNull().default(0),
+  provenance: jsonb('provenance')
+    .$type<RecordProvenance>()
+    .notNull()
+    .default({ origin: 'system', adminEdited: false, editedAt: null }),
+});
+// One marker for the initial batch, never a tombstone for individual posts.
+export const seedBatches = pgTable('seed_batches', {
+  key: text('key').primaryKey(),
+  createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 });
 export const limits = pgTable(
   'rate_limits',

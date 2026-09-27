@@ -13,9 +13,22 @@ import type {
   SiteControls,
   SiteConfig,
   Page,
+  DatabaseCatalog,
+  DatabaseRows,
+  DatabaseQuery,
+  DatabaseMutation,
 } from '@snh/contracts/admin';
 import { DomainError } from './index';
 export interface AdminRepository {
+  database?: {
+    catalog(): Promise<DatabaseCatalog>;
+    rows(table: string, query: DatabaseQuery): Promise<DatabaseRows>;
+    mutate(
+      actor: AdminActor,
+      table: string,
+      input: DatabaseMutation,
+    ): Promise<void>;
+  };
   session(hash: string): Promise<AdminSession | undefined>;
   createSession(session: AdminSession): Promise<void>;
   revokeSession(hash: string): Promise<void>;
@@ -34,6 +47,7 @@ export interface AdminRepository {
     action: AdminAction,
     reason: string,
   ): Promise<void>;
+  purge(actor: AdminActor, items: AdminChange[]): Promise<void>;
   reports(query: AdminQuery): Promise<Page<AdminReport>>;
   resolveReports(actor: AdminActor, input: AdminReportAction): Promise<void>;
   controls(): Promise<SiteControls>;
@@ -90,7 +104,8 @@ export function nextAdminStatus(
 }
 export function canAdmin(
   actor: AdminActor,
-  permission: 'read' | 'moderate' | 'controls' | 'sessions',
+  permission:
+    'read' | 'moderate' | 'controls' | 'sessions' | 'database' | 'purge',
 ) {
   if (actor.role !== 'owner' && !['read', 'moderate'].includes(permission))
     throw new DomainError('FORBIDDEN', 403);

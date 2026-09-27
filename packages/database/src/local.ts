@@ -30,11 +30,18 @@ export class LocalRepository extends MemoryRepository {
         limits: {},
       };
     }
-    const knownIds = new Set(state.content.map((item) => item.id));
-    const additions = seedContent.filter((item) => !knownIds.has(item.id));
-    state.content.push(...structuredClone(additions));
+    const initializeSeed = !state.seededBatches?.includes('initial-v1');
+    if (initializeSeed) {
+      const knownIds = new Set(state.content.map((item) => item.id));
+      state.content.push(
+        ...structuredClone(
+          seedContent.filter((item) => !knownIds.has(item.id)),
+        ),
+      );
+      (state.seededBatches ??= []).push('initial-v1');
+    }
     const repository = new LocalRepository(path, state);
-    if (additions.length) await repository.persist();
+    if (initializeSeed) await repository.persist();
     return repository;
   }
   protected override async persist() {

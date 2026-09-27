@@ -19,9 +19,19 @@ import type {
 } from '@snh/contracts/admin';
 import { request, setCsrf, explain } from './api';
 import './style.css';
+import './plain.css';
+import Database from './Database';
+import { SourceBadges, StatusTag } from './DataBadges';
 
 type View =
-  'overview' | 'review' | 'content' | 'reports' | 'controls' | 'audit';
+  | 'overview'
+  | 'review'
+  | 'content'
+  | 'trash'
+  | 'reports'
+  | 'controls'
+  | 'audit'
+  | 'database';
 type Login = { actor: AdminActor; csrf: string; expiresAt: number };
 const names = {
   borrow: '借我十分钟',
@@ -61,6 +71,10 @@ const labels: Record<string, string> = {
   logout: '退出登录',
   'sessions.revoke': '撤销所有会话',
   'controls.update': '更新运营开关',
+  'database.insert': '数据库新增记录',
+  'database.update': '数据库编辑记录',
+  'database.delete': '数据库移入回收站',
+  'database.restore': '数据库恢复发布',
   'report.ignore': '忽略举报',
   'report.hide': '隐藏并处理举报',
   'report.reject': '拒绝并处理举报',
@@ -121,6 +135,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <circle cx="19" cy="18" r="2" />
       </>
     ),
+    trash: (
+      <>
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+      </>
+    ),
     reports: (
       <>
         <path d="m12 3 10 18H2L12 3Z" />
@@ -146,6 +165,12 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
       </>
     ),
     arrow: <path d="m9 5 7 7-7 7" />,
+    database: (
+      <>
+        <ellipse cx="12" cy="5" rx="8" ry="3" />
+        <path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" />
+      </>
+    ),
     close: <path d="m6 6 12 12M6 18 18 6" />,
     search: (
       <>
@@ -202,10 +227,20 @@ function useData<T>(path: string | null, revision = 0) {
   return state;
 }
 function Badge({ status }: { status: string }) {
+  return <StatusTag status={status} />;
+}
+function RecordSource({ row }: { row: AdminItem }) {
   return (
-    <span className={`badge ${status}`}>
-      {statuses[status as keyof typeof statuses] ?? status}
-    </span>
+    <SourceBadges
+      context={row.target}
+      provenance={
+        row.provenance ?? {
+          origin: row.seed ? 'seed' : row.ownerRef ? 'user' : 'unknown',
+          adminEdited: false,
+          editedAt: null,
+        }
+      }
+    />
   );
 }
 function Empty({
@@ -508,10 +543,12 @@ function FilterBar({
   filters,
   setFilters,
   report = false,
+  trash = false,
 }: {
   filters: Filters;
   setFilters: (v: Filters) => void;
   report?: boolean;
+  trash?: boolean;
 }) {
   const [search, setSearch] = useState(filters.q);
   const set = (key: keyof Filters, value: string) =>
@@ -549,6 +586,7 @@ function FilterBar({
       </select>
       <select
         aria-label="筛选状态"
+        disabled={trash}
         value={filters.status}
         onChange={(e) => set('status', e.target.value)}
       >
@@ -647,6 +685,7 @@ function Detail({
   busy,
   onAction,
   onReport,
+  onPurge,
   onClose,
   move,
 }: {
@@ -656,6 +695,7 @@ function Detail({
   busy: boolean;
   onAction: (action: AdminAction) => void;
   onReport?: (action: string) => void;
+  onPurge?: () => void;
   onClose: () => void;
   move: (step: number) => void;
 }) {
@@ -716,11 +756,8 @@ function Detail({
           <dd>{fullDate(row.availableAt)}</dd>
           <dt>来源</dt>
           <dd>
-            {row.seed
-              ? '初始内容'
-              : row.ownerRef
-                ? `匿名 · ${row.ownerRef}`
-                : '未记录'}
+            <RecordSource row={row} />
+            {row.ownerRef && <small> · 匿名 {row.ownerRef}</small>}
           </dd>
           <dt>记录版本</dt>
           <dd>{row.version}</dd>
@@ -774,7 +811,7 @@ function Detail({
         </label>
       </div>
       <div className="detail-actions">
-        {onReport && row.reports > 0 ? (
+        {onReport && row.reports > 0 && row.status !== 'deleted' ? (
           <>
             <button
               className="primary"
@@ -826,6 +863,11 @@ function Detail({
               </button>
             ))
         )}
+        {onPurge && row.status === 'deleted' && (
+          <button className="danger" disabled={busy} onClick={onPurge}>
+            彻底删除
+          </button>
+        )}
       </div>
     </aside>
   );
@@ -833,12 +875,17 @@ function Detail({
 function Records({
   review = false,
   report = false,
+  trash = false,
+  canPurge = false,
 }: {
   review?: boolean;
   report?: boolean;
+  trash?: boolean;
+  canPurge?: boolean;
 }) {
   const [filters, setFilters] = useState<Filters>(() => ({
     ...defaults(review),
+    ...(trash ? { status: 'deleted' } : {}),
     reported: report ? 'open' : 'all',
   }));
   const [revision, setRevision] = useState(0),
@@ -867,7 +914,7 @@ function Records({
   function changeFilters(next: Filters) {
     setSelected([]);
     setActive('');
-    setFilters(next);
+    setFilters(trash ? { ...next, status: 'deleted' } : next);
     setMessage('');
   }
   function move(step: number) {
@@ -904,7 +951,8 @@ function Records({
       setMessage(`${items.length} 条内容已${actions[action]}`);
       setSelected([]);
       setReason('');
-      if (review && items.some((i) => i.id === active))
+      if (trash) setActive('');
+      else if (review && items.some((i) => i.id === active))
         setActive(ids[ids.indexOf(active) + 1] ?? '');
       setRevision((r) => r + 1);
     } catch (error) {
@@ -912,6 +960,40 @@ function Records({
       setSelected([]);
       setRevision((r) => r + 1);
     } finally {
+      setBusy(false);
+    }
+  }
+  async function purge(items: AdminItem[]) {
+    if (busy || !items.length || !canPurge) return;
+    if (
+      !window.confirm(
+        `彻底删除这 ${items.length} 条记录？\n投稿及关联互动、回执、举报和操作快照将从当前数据库移除；单独删除回执会同时移除该条互动。此操作无法恢复。`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await request('/trash/purge', {
+        method: 'POST',
+        body: {
+          items: items.map(({ id, target, version }) => ({
+            id,
+            target,
+            version,
+          })),
+        },
+      });
+      setActive('');
+      setSelected([]);
+      setMessage(`已彻底删除 ${items.length} 条记录。`);
+      if (filters.page > 1 && items.length === rows.length)
+        setFilters((f) => ({ ...f, page: f.page - 1 }));
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setRevision((r) => r + 1);
       setBusy(false);
     }
   }
@@ -1030,6 +1112,7 @@ function Records({
           filters={filters}
           setFilters={changeFilters}
           report={report}
+          trash={trash}
         />
         {message && (
           <p className="success" role="status">
@@ -1043,21 +1126,31 @@ function Records({
         {!!selected.length && (
           <div className="batch-bar">
             <strong>已选 {selected.length} 条</strong>
-            {(['approve', 'reject', 'hide', 'delete'] as const).map(
-              (action) => (
-                <button
-                  key={action}
-                  disabled={
-                    busy ||
-                    !chosen.length ||
-                    chosen.some((r) => !allowed[action].includes(r.status))
-                  }
-                  className={action === 'delete' ? 'danger' : ''}
-                  onClick={() => void moderate(action, chosen)}
-                >
-                  {actions[action]}
-                </button>
-              ),
+            {(trash
+              ? (['restore'] as const)
+              : (['approve', 'reject', 'hide', 'delete'] as const)
+            ).map((action) => (
+              <button
+                key={action}
+                disabled={
+                  busy ||
+                  !chosen.length ||
+                  chosen.some((r) => !allowed[action].includes(r.status))
+                }
+                className={action === 'delete' ? 'danger' : ''}
+                onClick={() => void moderate(action, chosen)}
+              >
+                {actions[action]}
+              </button>
+            ))}
+            {trash && canPurge && (
+              <button
+                className="danger"
+                disabled={busy || !chosen.length}
+                onClick={() => void purge(chosen)}
+              >
+                彻底删除
+              </button>
             )}
             <button className="link" onClick={() => setSelected([])}>
               取消
@@ -1068,7 +1161,7 @@ function Records({
           {loading ? (
             <Loading />
           ) : data && !data.items.length ? (
-            <Empty />
+            <Empty>{trash ? '回收站是空的' : '暂时没有需要处理的内容'}</Empty>
           ) : report ? (
             <div className="report-list">
               {reports.data?.items.map((r, i) => (
@@ -1114,8 +1207,8 @@ function Records({
                       }
                     />
                   </th>
-                  <th>内容</th>
                   <th className="status-col">状态</th>
+                  <th>内容</th>
                   <th className="time-col">时间</th>
                 </tr>
               </thead>
@@ -1139,6 +1232,9 @@ function Records({
                         }
                       />
                     </td>
+                    <td className="status-col">
+                      <Badge status={row.status} />
+                    </td>
                     <td>
                       <button
                         className="record-title"
@@ -1151,14 +1247,11 @@ function Records({
                         <p>{row.body}</p>
                         <small>
                           {names[row.kind]} · {row.locale.toUpperCase()}
-                          {row.seed ? ' · 初始内容' : ''}
                           {row.reports > 0 ? ` · ${row.reports} 次举报` : ''}
                           {row.flags.length ? ' · 有风险提示' : ''}
                         </small>
+                        <RecordSource row={row} />
                       </button>
-                    </td>
-                    <td className="status-col">
-                      <Badge status={row.status} />
                     </td>
                     <td className="time-col">
                       <time>{date(row.createdAt)}</time>
@@ -1199,6 +1292,11 @@ function Records({
             setReason={setReason}
             busy={busy}
             onAction={(action) => void moderate(action, [detail.data!.item])}
+            onPurge={
+              trash && canPurge
+                ? () => void purge([detail.data!.item])
+                : undefined
+            }
             onReport={
               report ? (action) => void resolveReport(action) : undefined
             }
@@ -1568,8 +1666,12 @@ function App() {
     ['overview', '概览'],
     ['review', '审核工作台'],
     ['content', '内容库'],
+    ['trash', '回收站'],
     ['reports', '举报处理'],
     ['controls', '运营开关'],
+    ...(login.actor.role === 'owner'
+      ? [['database', '数据库'] as [View, string]]
+      : []),
     ['audit', '操作记录'],
   ];
   return (
@@ -1644,10 +1746,18 @@ function App() {
             <Records key="review" review />
           ) : view === 'content' ? (
             <Records key="content" />
+          ) : view === 'trash' ? (
+            <Records
+              key="trash"
+              trash
+              canPurge={login.actor.role === 'owner'}
+            />
           ) : view === 'reports' ? (
             <Records key="reports" report />
           ) : view === 'controls' ? (
             <Controls onRevoke={() => logout(true)} />
+          ) : view === 'database' ? (
+            <Database />
           ) : (
             <Audit />
           )}

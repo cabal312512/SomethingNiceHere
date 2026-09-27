@@ -27,6 +27,7 @@ import type {
 } from '@snh/contracts/admin';
 export type Store = {
   version: 1;
+  seededBatches?: string[];
   sessions: Session[];
   content: ContentRecord[];
   borrows: BorrowRecord[];

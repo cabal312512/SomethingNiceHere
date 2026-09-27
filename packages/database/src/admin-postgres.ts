@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { DomainError } from '@snh/domain';
 import {
   auditEntry,
+  canAdmin,
   nextAdminStatus,
   type AdminRepository,
 } from '@snh/domain/admin';
@@ -15,6 +16,8 @@ import {
 } from '@snh/contracts/admin';
 import * as s from './schema';
 import { snapshot } from './admin-shared';
+import { createDatabaseAdmin } from './database-admin';
+import { provenanceSql } from './provenance';
 
 // A common projection keeps server-side filtering/paging identical for posts and receipts.
 const posts = sql`select c.id, 'content' as target, c.kind, c.locale,
@@ -23,13 +26,15 @@ const posts = sql`select c.id, 'content' as target, c.kind, c.locale,
   coalesce(left(c.owner_id::text,8),'') as "ownerRef", coalesce((c.payload->>'seed')::boolean,false) as seed,
   coalesce(c.payload->'reviewFlags','[]'::jsonb) as flags,
   (select count(*)::int from reports r where r.content_id=c.id and r.resolution='open') as reports,
-  c.payload - array['title','body','bug','reviewFlags','seed'] as metadata from content c`;
+  c.payload - array['title','body','bug','reviewFlags','seed'] as metadata,
+  ${provenanceSql('public.content', 'c')} as provenance from content c`;
 const receipts = sql`select b.id, 'receipt' as target, c.kind, c.locale,
   c.payload->>'title' as title, b.receipt as body, '' as bug, b.status, b.version,
   b.created_at as "createdAt", b.created_at as "availableAt", left(b.session_id::text,8) as "ownerRef",
   false as seed, b.review_flags as flags, 0 as reports,
-  jsonb_build_object('contentId',b.content_id,'completed',b.completed) as metadata
-  from borrows b join content c on c.id=b.content_id where b.receipt<>''`;
+  jsonb_build_object('contentId',b.content_id,'completed',b.completed) as metadata,
+  ${provenanceSql('public.borrows', 'b')} as provenance
+  from borrows b join content c on c.id=b.content_id where b.receipt<>'' or b.status='deleted'`;
 const all = sql`${posts} union all ${receipts}`;
 const escaped = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 const item = (row: Record<string, unknown>): AdminItem =>
@@ -89,6 +94,7 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
       resolvedAt: row.resolvedAt == null ? null : Number(row.resolvedAt),
     }) as AdminReport;
   const repo: AdminRepository = {
+    database: createDatabaseAdmin(db),
     async session(hash) {
       const [row] = await db
         .select()
@@ -169,7 +175,14 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
         const next = { version: version + 1, config };
         await tx
           .update(s.siteControls)
-          .set(next)
+          .set({
+            ...next,
+            provenance: {
+              ...row.provenance,
+              adminEdited: true,
+              editedAt: Date.now(),
+            },
+          })
           .where(eq(s.siteControls.id, 1));
         await tx
           .insert(s.adminAudit)
@@ -270,6 +283,59 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
               ),
             );
         }
+      });
+    },
+    async purge(actor, changes) {
+      canAdmin(actor, 'purge');
+      if (
+        !changes.length ||
+        changes.length > 30 ||
+        new Set(changes.map((c) => `${c.target}:${c.id}`)).size !==
+          changes.length
+      )
+        throw new DomainError('INVALID_INPUT', 400);
+      await db.transaction(async (tx) => {
+        const ordered = [...changes].sort(
+          (a, b) =>
+            a.target.localeCompare(b.target) || a.id.localeCompare(b.id),
+        );
+        // Validate and lock the whole batch before removing anything.
+        for (const change of ordered) {
+          const table = change.target === 'content' ? s.content : s.borrows;
+          const [row] = await tx
+            .select()
+            .from(table)
+            .where(eq(table.id, change.id))
+            .for('update');
+          if (!row) throw new DomainError('NOT_FOUND', 404);
+          if (row.version !== change.version)
+            throw new DomainError('VERSION_CONFLICT', 409);
+          if (row.status !== 'deleted')
+            throw new DomainError('INVALID_TRANSITION', 409);
+        }
+        const erased = new Set(changes.map((c) => c.id));
+        for (const change of ordered.filter((c) => c.target === 'content')) {
+          const children = await tx
+            .select({ id: s.borrows.id })
+            .from(s.borrows)
+            .where(eq(s.borrows.contentId, change.id))
+            .for('update');
+          for (const row of children) erased.add(row.id);
+          await tx.delete(s.content).where(eq(s.content.id, change.id));
+          // Foreign keys remove the associated interactions and reports.
+        }
+        for (const change of ordered.filter((c) => c.target === 'receipt'))
+          await tx.delete(s.borrows).where(eq(s.borrows.id, change.id));
+        // Include database-editor snapshots and composite report identifiers.
+        // A purge deliberately leaves no audit copy of the erased records.
+        const ids = sql.join(
+          [...erased].map((id) => sql`${id}`),
+          sql`, `,
+        );
+        await tx.execute(sql`delete from admin_audit a where exists (
+          select 1 from unnest(array[${ids}]::text[]) erased(id)
+          where strpos(concat_ws(' ',a.target_id,a.before::text,a.after::text,a.reason),erased.id)>0
+        )`);
       });
     },
     async reports(q) {

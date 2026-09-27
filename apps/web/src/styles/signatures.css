@@ -1,0 +1,188 @@
+/* The optical layer moves; the reading layer stays on the pixel grid. */
+.corner,
+.has-focus .corner.is-active {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  transform-style: flat;
+}
+.corner::after {
+  display: none;
+}
+.glass-shell {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid #ffffffa6;
+  border-radius: inherit;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(8px) saturate(1.2);
+  pointer-events: none;
+  z-index: -1;
+}
+.glass-shell::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1px solid #ffffff38;
+  border-radius: inherit;
+}
+.glass-shell .glass-reflection {
+  z-index: auto;
+}
+.corner-open {
+  transform-style: flat;
+}
+.corner-label {
+  transform: none;
+}
+.brand .brand-mark {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.signature-mark {
+  width: 49px;
+  height: 53px;
+  overflow: visible;
+  filter: drop-shadow(0 4px 5px #17678730);
+}
+.game-button .play-mark {
+  width: 31px;
+  height: 31px;
+}
+.entrance .enter-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  min-width: 0;
+  width: 112px;
+  height: 82px;
+  padding: 0;
+  margin-top: 36px;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: #fff;
+  border-radius: 50%;
+}
+.portal-shell {
+  position: absolute;
+  inset: 9px 11px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #efffffd9;
+  background: linear-gradient(
+    155deg,
+    #ffffff9e,
+    #b9ffed26 47%,
+    #63c9df40 68%,
+    #ffffff94
+  );
+  backdrop-filter: blur(8px) saturate(1.2);
+  box-shadow:
+    inset 0 2px 2px #fff,
+    inset 0 -3px 4px #c5fffcb3,
+    0 7px 0 -3px #318bab60,
+    0 16px 24px -6px #105e8e60;
+  transition:
+    transform 0.45s var(--ease),
+    box-shadow 0.45s,
+    background 0.45s;
+}
+.portal-shell::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #ffffff57;
+  border-radius: inherit;
+}
+.portal-shell svg {
+  width: 38px;
+  height: 38px;
+  z-index: 1;
+  transition: transform 0.4s var(--ease);
+}
+.portal-lens {
+  position: absolute;
+  inset: 9px 17px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #e7fff46b, #ffffff03 70%);
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    0 1px 1px #276d9520;
+}
+.portal-orbit {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #d8fffb8c;
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  transition:
+    transform 0.7s var(--ease),
+    border-color 0.4s;
+}
+.portal-orbit::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f4ffff;
+  box-shadow: 0 0 9px 2px #beffefb3;
+  animation: portal-glimmer 4s ease-in-out infinite;
+}
+.enter-button:is(:hover, :focus-visible) .portal-shell {
+  transform: translateY(-3px);
+  background: linear-gradient(
+    155deg,
+    #ffffffc4,
+    #b9ffed4d 47%,
+    #63c9df40 68%,
+    #ffffffb8
+  );
+  box-shadow:
+    inset 0 2px 2px #fff,
+    inset 0 -3px 5px #c5fffc,
+    0 9px 0 -3px #318bab50,
+    0 21px 28px -7px #105e8e70;
+}
+.enter-button:is(:hover, :focus-visible) .portal-orbit {
+  transform: rotate(12deg) scale(1.04);
+  border-color: #efffff;
+}
+.enter-button:is(:hover, :focus-visible) svg {
+  transform: translateX(3px);
+}
+@keyframes portal-glimmer {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (max-width: 600px) {
+  .signature-mark {
+    width: 42px;
+    height: 46px;
+  }
+  .entrance .enter-button {
+    margin-top: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-shell,
+  .portal-orbit,
+  .portal-shell svg {
+    transition: none;
+  }
+  .portal-orbit::after {
+    animation: none;
+  }
+}

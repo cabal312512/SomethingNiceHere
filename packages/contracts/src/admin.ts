@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export * from './database-admin';
 // Kept separate so the public web does not import administrator contracts.
 const kinds = z.enum(['borrow', 'found', 'patch', 'letter']);
 export const adminStatuses = [
@@ -76,6 +77,9 @@ export const adminModerateSchema = z
     reason: z.string().trim().max(300).default(''),
   })
   .strict();
+export const adminPurgeSchema = z
+  .object({ items: z.array(adminChangeSchema).min(1).max(30) })
+  .strict();
 export const adminReportsSchema = z
   .object({
     id: z.string().uuid(),
@@ -117,6 +121,7 @@ export type AuditEntry = {
   createdAt: number;
 };
 export type AdminItem = {
+  provenance?: import('./database-admin').RecordProvenance;
   id: string;
   target: 'content' | 'receipt';
   kind: z.infer<typeof kinds>;

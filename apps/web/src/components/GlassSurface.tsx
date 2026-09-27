@@ -51,7 +51,6 @@ export function GlassSurface({
         opacity: { duration: 0.35 },
         y: { duration: 0.38, delay: index * 0.035 },
       }}
-      style={surfaceStyle}
       onPointerMove={(event) => {
         if (reduced || focused || resting || event.pointerType !== 'mouse')
           return;
@@ -70,7 +69,13 @@ export function GlassSurface({
         lightY.set('0%');
       }}
     >
-      <div className="glass-reflection" aria-hidden="true" />
+      <motion.div
+        className="glass-shell"
+        style={surfaceStyle}
+        aria-hidden="true"
+      >
+        <div className="glass-reflection" />
+      </motion.div>
       {children}
     </motion.section>
   );

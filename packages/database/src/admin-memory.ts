@@ -1,6 +1,6 @@
 import type { Store } from './memory';
 import type { AdminRepository } from '@snh/domain/admin';
-import { auditEntry, nextAdminStatus } from '@snh/domain/admin';
+import { auditEntry, nextAdminStatus, canAdmin } from '@snh/domain/admin';
 import { DomainError } from '@snh/domain';
 import {
   siteConfigSchema,
@@ -44,7 +44,7 @@ export function createMemoryAdmin(
     let rows =
       q?.target === 'receipt'
         ? state()
-            .borrows.filter((b) => b.receipt)
+            .borrows.filter((b) => b.receipt || b.status === 'deleted')
             .flatMap((b) => {
               const parent = state().content.find((c) => c.id === b.contentId);
               return parent ? [receiptItem(b, parent)] : [];
@@ -163,7 +163,9 @@ export function createMemoryAdmin(
       const row =
         target === 'content'
           ? state().content.find((c) => c.id === id)
-          : state().borrows.find((b) => b.id === id && b.receipt);
+          : state().borrows.find(
+              (b) => b.id === id && (b.receipt || b.status === 'deleted'),
+            );
       if (!row) return undefined;
       const parent =
         'contentId' in row
@@ -224,6 +226,39 @@ export function createMemoryAdmin(
           ),
         );
       }
+      await persist();
+    },
+    async purge(actor, changes) {
+      canAdmin(actor, 'purge');
+      if (
+        !changes.length ||
+        changes.length > 30 ||
+        new Set(changes.map((c) => `${c.target}:${c.id}`)).size !==
+          changes.length
+      )
+        throw new DomainError('INVALID_INPUT', 400);
+      for (const change of changes) {
+        const row = (
+          change.target === 'content' ? state().content : state().borrows
+        ).find((r) => r.id === change.id);
+        if (!row) throw new DomainError('NOT_FOUND', 404);
+        if ((row.version ?? 0) !== change.version)
+          throw new DomainError('VERSION_CONFLICT', 409);
+        if (row.status !== 'deleted')
+          throw new DomainError('INVALID_TRANSITION', 409);
+      }
+      const posts = new Set(
+        changes.filter((c) => c.target === 'content').map((c) => c.id),
+      );
+      const erased = new Set(changes.map((c) => c.id));
+      for (const row of state().borrows)
+        if (posts.has(row.contentId)) erased.add(row.id);
+      state().content = state().content.filter((c) => !posts.has(c.id));
+      state().borrows = state().borrows.filter((b) => !erased.has(b.id));
+      state().reports = state().reports.filter((r) => !posts.has(r.contentId));
+      state().adminAudit = audits().filter(
+        (a) => ![...erased].some((id) => JSON.stringify(a).includes(id)),
+      );
       await persist();
     },
     async reports(q) {

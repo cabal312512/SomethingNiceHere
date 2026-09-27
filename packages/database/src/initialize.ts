@@ -27,7 +27,10 @@ export async function initializeDatabase(
       for (const statement of migration.statements) await tx.unsafe(statement);
       await tx`INSERT INTO drizzle.__drizzle_migrations (hash,created_at) VALUES (${migration.hash},${migration.timestamp})`;
     }
-    if (seeds.length) {
+    const batch = seeds.length
+      ? await tx`INSERT INTO seed_batches (key,created_at) VALUES ('initial-v1',${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`
+      : [];
+    if (batch.length) {
       const rows = seeds.map((row) => ({
         id: row.id,
         owner_id: row.ownerId ?? null,
@@ -37,8 +40,15 @@ export async function initializeDatabase(
         created_at: row.createdAt,
         available_at: row.availableAt,
         payload: JSON.stringify(row.payload),
+        provenance: JSON.stringify(
+          row.provenance ?? {
+            origin: row.payload.seed ? 'seed' : 'user',
+            adminEdited: false,
+            editedAt: null,
+          },
+        ),
       }));
-      await tx`INSERT INTO content ${tx(rows, 'id', 'owner_id', 'kind', 'locale', 'status', 'created_at', 'available_at', 'payload')} ON CONFLICT DO NOTHING`;
+      await tx`INSERT INTO content ${tx(rows, 'id', 'owner_id', 'kind', 'locale', 'status', 'created_at', 'available_at', 'payload', 'provenance')} ON CONFLICT DO NOTHING`;
     }
   });
   return { seedCount: seedContent.length };

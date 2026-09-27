@@ -18,6 +18,10 @@ export const messages: Record<string, string> = {
   FORBIDDEN: '当前账户没有此权限。',
   INVALID_INPUT: '请检查填写的内容。',
   NOT_FOUND: '这条内容已不存在。',
+  READ_ONLY_TABLE: '这张表由系统维护，不允许此操作。',
+  PROTECTED_FIELD: '包含受保护的字段，修改已拒绝。',
+  DATABASE_UNAVAILABLE: '当前没有连接 PostgreSQL 数据库。',
+  CONTENT_REQUIRES_REVIEW: '资料中含有需要审核的内容，未保存。',
 };
 export function explain(error: unknown) {
   return error instanceof AdminError

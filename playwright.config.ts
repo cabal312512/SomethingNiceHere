@@ -28,7 +28,8 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev',
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    // An existing development server may point to the owner's real database.
+    reuseExistingServer: false,
     timeout: 60000,
     env: {
       APP_ENV: 'test',

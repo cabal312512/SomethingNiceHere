@@ -24,6 +24,7 @@ import { seedContent } from './seed';
 import { createPostgresAdmin } from './admin-postgres';
 const fromRow = ({
   payload,
+  provenance: _provenance,
   ...row
 }: typeof schema.content.$inferSelect): ContentRecord => ({
   ...payload,
@@ -49,6 +50,15 @@ export const toRow = ({
   availableAt,
   version,
   payload,
+  provenance: {
+    origin: payload.seed
+      ? ('seed' as const)
+      : ownerId
+        ? ('user' as const)
+        : ('unknown' as const),
+    adminEdited: false,
+    editedAt: null,
+  },
 });
 export function createPostgresRepository(url: string, max = 5) {
   const client = postgres(url, {

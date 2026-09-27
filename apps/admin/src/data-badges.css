@@ -1,0 +1,116 @@
+.source-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+.data-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1px solid #b8bec4;
+  border-radius: 3px !important;
+  background: #f0f1f3;
+  color: #4b535d;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.data-tag small {
+  color: inherit;
+  font-size: 10px;
+}
+.data-tag.source-seed,
+.data-tag.source-system,
+.data-tag.source-unknown,
+.data-tag.source-test {
+  background: #eeeff1;
+  border-color: #c4c8cd;
+  color: #535b65;
+}
+.data-tag.source-admin {
+  background: #fff6c9;
+  border-color: #dfc967;
+  color: #735800;
+}
+.data-tag.source-user,
+.data-tag.status-published,
+.data-tag.status-resolved {
+  background: #e4f3e8;
+  border-color: #a1c8ad;
+  color: #25603a;
+}
+.data-tag.source-edited {
+  background: #ffeddc;
+  border-color: #e4b283;
+  color: #924705;
+}
+.data-tag.status-pending,
+.data-tag.status-open {
+  background: #fff4ce;
+  border-color: #dec77b;
+  color: #765907;
+}
+.data-tag.status-rejected,
+.data-tag.status-deleted {
+  background: #fbe7e7;
+  border-color: #dea9a9;
+  color: #993737;
+}
+.data-tag.status-hidden {
+  background: #eceaf4;
+  border-color: #c0b9d4;
+  color: #625177;
+}
+.source-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 8px;
+  font-size: 11px;
+  color: #555;
+}
+.record-title .source-tags {
+  margin-top: 4px;
+}
+.db-grid .source-tags {
+  min-width: 70px;
+  max-width: 145px;
+}
+.db-row-view dt .data-tag {
+  margin-left: 6px;
+}
+.db-editor .deletion-preview {
+  border: 1px solid #bbb;
+  background: #fafafa;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.deletion-preview pre {
+  margin: 8px 0;
+  font: inherit;
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: auto;
+}
+.db-editor .delete-submit {
+  background: #963b36;
+  border-color: #963b36;
+  color: white;
+}
+.db-editor .delete-submit:hover:not(:disabled) {
+  background: #7b2d28;
+  border-color: #7b2d28;
+}
+.db-time {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.db-time small {
+  display: block;
+}

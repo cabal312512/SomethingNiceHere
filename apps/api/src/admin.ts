@@ -9,8 +9,11 @@ import {
   adminLoginSchema,
   adminQuerySchema,
   adminModerateSchema,
+  adminPurgeSchema,
   adminReportsSchema,
   adminControlsSchema,
+  databaseQuerySchema,
+  databaseMutationSchema,
   type AdminActor,
 } from '@snh/contracts/admin';
 import { hash, sign, verify, randomToken, type ApiEnv } from './security';
@@ -203,6 +206,41 @@ export function createAdminApp(
         return c.json({ ok: true });
       })
       .get('/overview', async (c) => c.json(await repo.admin.overview()))
+      .get('/database', async (c) => {
+        canAdmin(c.get('admin'), 'database');
+        return c.json(
+          repo.admin.database
+            ? await repo.admin.database.catalog()
+            : {
+                available: false,
+                updatedAt: Date.now(),
+                tables: [],
+                relations: [],
+              },
+        );
+      })
+      .get('/database/:table', async (c) => {
+        canAdmin(c.get('admin'), 'database');
+        if (!repo.admin.database)
+          throw new DomainError('DATABASE_UNAVAILABLE', 409);
+        return c.json(
+          await repo.admin.database.rows(
+            c.req.param('table'),
+            databaseQuerySchema.parse(c.req.query()),
+          ),
+        );
+      })
+      .post('/database/:table', async (c) => {
+        canAdmin(c.get('admin'), 'database');
+        if (!repo.admin.database)
+          throw new DomainError('DATABASE_UNAVAILABLE', 409);
+        await repo.admin.database.mutate(
+          c.get('admin'),
+          c.req.param('table'),
+          databaseMutationSchema.parse(await c.req.json()),
+        );
+        return c.json({ ok: true });
+      })
       .get('/items', async (c) =>
         c.json(await repo.admin.items(query(c.req.query()))),
       )
@@ -223,6 +261,12 @@ export function createAdminApp(
           await c.req.json(),
         );
         await repo.admin.moderate(c.get('admin'), items, action, reason);
+        return c.json({ ok: true });
+      })
+      .post('/trash/purge', async (c) => {
+        canAdmin(c.get('admin'), 'purge');
+        const { items } = adminPurgeSchema.parse(await c.req.json());
+        await repo.admin.purge(c.get('admin'), items);
         return c.json({ ok: true });
       })
       .get('/reports', async (c) =>

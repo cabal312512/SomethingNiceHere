@@ -60,5 +60,29 @@ export const migrations = [
       "CREATE INDEX \"admin_content_status_time_idx\" ON \"content\" USING btree (\"status\",\"created_at\");",
       "CREATE INDEX \"report_resolution_time_idx\" ON \"reports\" USING btree (\"resolution\",\"created_at\");"
     ]
+  },
+  {
+    "timestamp": 1790487446398,
+    "hash": "4f327d60cdd3d8827107fe5b5bbfb18faa72701f6fee1fdf972a05e8a1742645",
+    "statements": [
+      "ALTER TABLE \"borrows\" ADD COLUMN \"provenance\" jsonb DEFAULT '{\"origin\":\"user\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL;",
+      "ALTER TABLE \"content\" ADD COLUMN \"provenance\" jsonb DEFAULT '{\"origin\":\"user\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL;",
+      "ALTER TABLE \"reports\" ADD COLUMN \"provenance\" jsonb DEFAULT '{\"origin\":\"user\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL;",
+      "ALTER TABLE \"sessions\" ADD COLUMN \"provenance\" jsonb DEFAULT '{\"origin\":\"user\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL;",
+      "ALTER TABLE \"site_controls\" ADD COLUMN \"provenance\" jsonb DEFAULT '{\"origin\":\"system\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL;",
+      "-- One-time import of historical provenance. Future reads and writes use only the row.\nUPDATE content c SET provenance = jsonb_build_object(\n  'origin', CASE WHEN coalesce((c.payload->>'seed')::boolean,false) THEN 'seed'\n    WHEN EXISTS (SELECT 1 FROM admin_audit a WHERE a.target='public.content' AND a.target_id=c.id::text AND a.action='database.insert') THEN 'admin'\n    WHEN c.owner_id IS NOT NULL THEN 'user' ELSE 'unknown' END,\n  'adminEdited', EXISTS (SELECT 1 FROM admin_audit a WHERE a.target='public.content' AND a.target_id=c.id::text AND a.action='database.update'),\n  'editedAt', (SELECT max(a.created_at) FROM admin_audit a WHERE a.target='public.content' AND a.target_id=c.id::text AND a.action='database.update'));",
+      "UPDATE borrows b SET provenance = jsonb_build_object('origin','user',\n  'adminEdited', EXISTS (SELECT 1 FROM admin_audit a WHERE a.target='public.borrows' AND a.target_id=b.id::text AND a.action='database.update'),\n  'editedAt', (SELECT max(a.created_at) FROM admin_audit a WHERE a.target='public.borrows' AND a.target_id=b.id::text AND a.action='database.update'));",
+      "UPDATE sessions s SET provenance = jsonb_build_object('origin','user',\n  'adminEdited', EXISTS (SELECT 1 FROM admin_audit a WHERE a.target='public.sessions' AND a.target_id=s.id::text AND a.action='database.update'),\n  'editedAt', (SELECT max(a.created_at) FROM admin_audit a WHERE a.target='public.sessions' AND a.target_id=s.id::text AND a.action='database.update'));",
+      "UPDATE reports r SET provenance = jsonb_build_object('origin','user',\n  'adminEdited', EXISTS (SELECT 1 FROM admin_audit a WHERE a.target='public.reports' AND a.\"after\"->>'content_id'=r.content_id::text AND a.\"after\"->>'session_id'=r.session_id::text AND a.action='database.update'),\n  'editedAt', (SELECT max(a.created_at) FROM admin_audit a WHERE a.target='public.reports' AND a.\"after\"->>'content_id'=r.content_id::text AND a.\"after\"->>'session_id'=r.session_id::text AND a.action='database.update'));",
+      "UPDATE site_controls s SET provenance = jsonb_build_object('origin','system',\n  'adminEdited', EXISTS (SELECT 1 FROM admin_audit a WHERE a.target_id=s.id::text AND ((a.target='public.site_controls' AND a.action='database.update') OR (a.target='site' AND a.action='controls.update'))),\n  'editedAt', (SELECT max(a.created_at) FROM admin_audit a WHERE a.target_id=s.id::text AND ((a.target='public.site_controls' AND a.action='database.update') OR (a.target='site' AND a.action='controls.update'))));"
+    ]
+  },
+  {
+    "timestamp": 1790488715066,
+    "hash": "94849665a35023195107e2f7fa7dd9935d7d8cf61c6b251749e6a82c15094eed",
+    "statements": [
+      "CREATE TABLE \"seed_batches\" (\n\t\"key\" text PRIMARY KEY NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+      "-- Recover receipts cleared by the previous database delete action, only when\n-- that deletion is still the current version. Later edits are never overwritten.\nUPDATE borrows b SET receipt = a.before->>'receipt', version = b.version + 1\nFROM admin_audit a\nWHERE a.action = 'database.delete' AND a.target = 'public.borrows'\n  AND a.target_id = b.id::text AND b.status = 'deleted' AND b.receipt = ''\n  AND coalesce(a.before->>'receipt', '') <> ''\n  AND (a.before->>'version')::integer + 1 = b.version;"
+    ]
   }
 ];

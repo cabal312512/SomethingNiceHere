@@ -86,6 +86,8 @@ describe('administrator security and lifecycle', () => {
       '/reports',
       '/controls',
       '/session',
+      '/database',
+      '/database/public.content',
     ])
       expect((await send(path, undefined, undefined, 'GET')).status).toBe(403);
     const response = await send('/login', {
@@ -207,6 +209,28 @@ describe('administrator security and lifecycle', () => {
     const detail = await repo.admin.detail('content', a.id);
     expect(detail?.item.version).toBe(3);
     expect(detail?.history).toHaveLength(3);
+  });
+  it('requires owner authentication and deleted status for permanent removal, and leaves no item history', async () => {
+    const auth = await login();
+    const id = repo.state.content[0]!.id;
+    const items = [{ id, version: 0, target: 'content' }];
+    expect((await send('/trash/purge', { items })).status).toBe(403);
+    expect((await send('/trash/purge', { items }, auth)).status).toBe(409);
+    expect(
+      (await send('/moderate', { items, action: 'delete' }, auth)).status,
+    ).toBe(200);
+    items[0]!.version = 1;
+    repo.state.adminSessions![0]!.actor.role = 'moderator';
+    expect((await send('/trash/purge', { items }, auth)).status).toBe(403);
+    repo.state.adminSessions![0]!.actor.role = 'owner';
+    expect(
+      (await send('/trash/purge', { items }, { ...auth, csrf: '' })).status,
+    ).toBe(403);
+    expect((await send('/trash/purge', { items }, auth)).status).toBe(200);
+    expect(await repo.admin.detail('content', id)).toBeUndefined();
+    expect(
+      repo.state.adminAudit!.some((a) => JSON.stringify(a).includes(id)),
+    ).toBe(false);
   });
   it('enforces site switches on the public API and checks the configuration version', async () => {
     const auth = await login();

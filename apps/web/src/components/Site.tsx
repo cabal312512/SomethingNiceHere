@@ -15,6 +15,7 @@ import { Icon } from './Icon';
 import { Dialog } from './Dialog';
 import { ChunkBoundary } from './ChunkBoundary';
 import { GlassSurface } from './GlassSurface';
+import { BrandMark, PlayMark } from './SignatureMarks';
 import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
 import { useSiteControls } from '../lib/site-controls';
@@ -193,7 +194,7 @@ export default function Site({ locale }: { locale: Locale }) {
             aria-label={`${t.home} · Something Nice Here`}
           >
             <span className="brand-mark">
-              <Icon name="spark" size={27} />
+              <BrandMark />
             </span>
             <span>
               Something
@@ -226,7 +227,7 @@ export default function Site({ locale }: { locale: Locale }) {
               aria-pressed={playing}
               onClick={() => navigate(true, null, !playing)}
             >
-              <Icon name="wave" size={21} />
+              <PlayMark />
             </button>
             <button
               className="icon-button pocket-button"
@@ -300,13 +301,22 @@ export default function Site({ locale }: { locale: Locale }) {
                   </h1>
                   <motion.button
                     className="enter-button"
-                    whileHover={reduced ? {} : { scale: 1.045, y: -3 }}
-                    whileTap={{ scale: 0.98 }}
+                    aria-label={t.enter}
+                    whileTap={reduced ? {} : { scale: 0.96 }}
                     onClick={() => navigate(true)}
                   >
-                    <span>{t.enter}</span>
-                    <span className="enter-arrow">
-                      <Icon name="arrow" size={22} />
+                    <span className="portal-orbit" aria-hidden="true" />
+                    <span className="portal-shell" aria-hidden="true">
+                      <span className="portal-lens" />
+                      <svg viewBox="0 0 40 40" fill="none">
+                        <path
+                          d="M11 20h17m-7-7 7 7-7 7"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
                     </span>
                   </motion.button>
                 </div>

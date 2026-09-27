@@ -12,8 +12,8 @@ it('persists concurrent writes and reloads data without losing future letters', 
   try {
     const path = resolve(directory, 'garden.json');
     const repo = await LocalRepository.open(path);
-    // Updating the editorial collection must not undo existing moderation.
-    repo.state.content.pop();
+    // Reopening must not resurrect removed seeds or undo existing moderation.
+    const removed = repo.state.content.pop()!;
     repo.state.content[0]!.status = 'rejected';
     const old = {
       id: crypto.randomUUID(),
@@ -36,7 +36,8 @@ it('persists concurrent writes and reloads data without losing future letters', 
       ),
     ]);
     const again = await LocalRepository.open(path);
-    expect(again.state.content).toHaveLength(seedContent.length + 6);
+    expect(again.state.content).toHaveLength(seedContent.length + 5);
+    expect(await again.content(removed.id)).toBeUndefined();
     expect((await again.content(seedContent[0]!.id))?.status).toBe('rejected');
     expect(await again.content(future.id)).toBeDefined();
   } finally {

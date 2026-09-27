@@ -5,6 +5,9 @@ import { loadEnvFile } from 'node:process';
 import { ensurePortablePostgres } from './portable-postgres.mjs';
 await import('./bundle-migrations.mjs');
 if (existsSync('.env')) loadEnvFile('.env');
+// Browser tests must never inherit the owner's database from the local .env.
+if (process.env.APP_ENV === 'test' && process.env.DATA_DIR)
+  delete process.env.DATABASE_URL;
 if (!process.env.DATABASE_URL && !process.env.DATA_DIR) {
   const localDatabase = await ensurePortablePostgres();
   if (localDatabase) process.env.DATABASE_URL = localDatabase;
@@ -35,7 +38,6 @@ const processes = [
       '--watch',
       '--import',
       'tsx',
-      '--env-file-if-exists=.env',
       'apps/api/src/server.ts',
     ],
     { cwd: root, env, stdio: 'inherit', windowsHide: true },
