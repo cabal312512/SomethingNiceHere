@@ -172,9 +172,6 @@ body {
   padding: 3px;
   flex-shrink: 0;
 }
-.site-readonly .source-note .quiet-menu {
-  visibility: hidden;
-}
 .pocket-secret {
   display: grid;
   place-items: center;

@@ -1,0 +1,282 @@
+/* The glass frame never scrolls; long forms scroll inside its padded body. */
+.dialog {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.dialog-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  min-height: 0;
+}
+.dialog-heading {
+  flex: 0 0 auto;
+}
+.dialog-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px 8px 8px;
+  margin: -5px -8px -8px;
+  scrollbar-gutter: stable;
+}
+.dialog-body,
+.ticket-main,
+.reading-body,
+.receipt-form textarea {
+  scrollbar-width: auto;
+}
+:is(
+  .dialog-body,
+  .ticket-main,
+  .reading-body,
+  .receipt-form textarea
+)::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Leave space around the navigation lens for both hover growth and its shadow. */
+.museum-stage .gallery-prev {
+  left: 8px;
+}
+.museum-stage .gallery-next {
+  right: 8px;
+}
+.gallery-side:hover {
+  transform: scale(1.06);
+}
+
+/* Only the decorative back sheet tilts; the reading/form layout stays level. */
+.ticket-stage {
+  padding-inline: 18px;
+}
+.ticket-stack {
+  flex: 0 1 auto;
+  padding: 22px 0 24px;
+}
+.ticket-shadow {
+  inset: 14px -9px 15px -7px;
+  transform: rotate(2.7deg);
+  transform-origin: 46% 54%;
+  border-radius: 29px 23px 31px 25px;
+  background: linear-gradient(155deg, #efffff45, #a8f1e32b 65%, #edffff61);
+  box-shadow:
+    inset 0 1px 1px #ffffffb3,
+    0 10px 25px #286a8a12;
+}
+.borrow-ticket {
+  flex: 0 1 auto;
+  max-height: 100%;
+}
+.ticket-main {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 4px;
+  margin: -4px;
+}
+.borrow-ticket .experience-actions {
+  overflow: visible;
+  max-height: none;
+}
+.borrow-ticket .ticket-tear {
+  margin-inline: 0;
+}
+.ticket-tear::before,
+.ticket-tear::after {
+  display: none;
+}
+.borrow-ticket[data-step='receipt'] .ticket-main {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.borrow-ticket[data-step='receipt'] .ticket-top {
+  display: none;
+}
+.borrow-ticket[data-step='receipt'] .reading-body {
+  overflow: visible;
+}
+.borrow-ticket[data-step='receipt'] .experience-actions {
+  margin-top: 10px;
+}
+.borrow-ticket[data-step='receipt'] .ticket-tear {
+  margin-block: 10px;
+}
+.borrow-ticket[data-step='receipt'] .real-counts {
+  margin-top: 8px;
+}
+.receipt-form {
+  padding: 8px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+.receipt-form textarea {
+  display: block;
+  height: clamp(72px, 18cqh, 100px);
+  min-height: 72px;
+  max-height: 140px;
+  resize: vertical;
+}
+.receipt-form textarea:focus-visible {
+  outline: none;
+  border-color: #ffffffed;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 0 0 3px #55c8d454,
+    0 0 12px #c7ffff66;
+}
+.receipt-form .form-actions {
+  margin-top: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.borrow-ticket .source-note {
+  margin-top: 8px;
+}
+
+/* A small floating note: origin first, date below, report tucked at the foot. */
+.source-popover {
+  position: fixed;
+  z-index: 300;
+  width: min(178px, calc(100vw - 24px));
+  padding: 10px 11px 4px;
+  border: 1px solid #ffffffa6;
+  border-radius: 15px 15px 17px 15px;
+  color: #28566b;
+  background: linear-gradient(145deg, #f0ffff85, #d9f8f15c 85%);
+  backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow:
+    inset 0 1px 0 #ffffffe0,
+    inset 0 -1px 0 #ffffff40,
+    0 8px 24px #1b597c20;
+  outline: none;
+  animation: source-note-in 0.16s ease-out;
+}
+.source-popover::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 17px;
+  width: 36px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, white, transparent);
+  pointer-events: none;
+}
+.source-popover::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffffd9;
+  box-shadow: -6px 3px 0 -1px #ffffff8c;
+  pointer-events: none;
+}
+.source-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.source-location-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  height: 22px;
+  border: 1px solid #ffffffce;
+  border-radius: 50%;
+  color: #4c969e;
+  background: #ffffff66;
+  box-shadow: inset 0 1px 2px white;
+}
+.source-location-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.source-location > div {
+  min-width: 0;
+}
+.source-caption {
+  display: block;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #577e89;
+  letter-spacing: 0.06em;
+}
+.source-location strong {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.source-date {
+  margin: 6px 0 0 29px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.source-report-row {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid #5b969419;
+  margin-top: 6px;
+  padding-top: 1px;
+}
+.source-popover .quiet-report {
+  position: static;
+  min-height: 24px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  box-shadow: none;
+  color: #63838c;
+  font-size: 10px;
+}
+.source-popover .quiet-report:hover,
+.source-popover .quiet-report:focus-visible {
+  background: #ffffff99;
+  color: #355d70;
+}
+@keyframes source-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--source-lift, -4px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .source-popover {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .ticket-shadow {
+    inset: 15px -6px 16px -5px;
+    transform: rotate(2deg);
+  }
+  .ticket-stage {
+    padding-inline: 13px;
+  }
+  .museum-stage .gallery-prev {
+    left: 4px;
+  }
+  .museum-stage .gallery-next {
+    right: 4px;
+  }
+}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { uiCopy, originLabel } from '../../lib/ui-copy';
@@ -266,43 +267,180 @@ export function SourceNote({
   onReport,
 }: Pick<ExperienceProps, 'state' | 'onReport'>) {
   const [menu, setMenu] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const u = uiCopy[state.locale];
   const origin = originLabel(state.item?.origin, state.locale);
+  useEffect(() => setMenu(false), [state.item?.id]);
   return (
     <div className="source-note">
-      <span
-        className="contributor-origin"
-        title={state.item?.origin?.custom ? u.customMark : u.autoMark}
-      >
-        {origin && (
-          <>
-            <Icon name="globe" size={13} />
-            {origin}
-          </>
-        )}
-      </span>
+      {origin && (
+        <span
+          className="contributor-origin"
+          title={state.item?.origin?.custom ? u.customMark : u.autoMark}
+        >
+          <Icon name="globe" size={13} />
+          {origin}
+        </span>
+      )}
       <div className="quiet-menu">
         <button
+          ref={trigger}
           type="button"
           className="quiet-more"
           aria-label={u.more}
           aria-expanded={menu}
+          aria-controls={menu ? id : undefined}
+          aria-haspopup="dialog"
           onClick={() => setMenu(!menu)}
         >
           ···
         </button>
-        {menu && (
-          <button
-            className="quiet-report"
-            onClick={() => {
-              setMenu(false);
-              onReport();
-            }}
+        {menu &&
+          state.item &&
+          createPortal(
+            <SourceDetails
+              id={id}
+              state={state}
+              trigger={trigger}
+              onClose={() => setMenu(false)}
+              onReport={onReport}
+            />,
+            document.body,
+          )}
+      </div>
+    </div>
+  );
+}
+
+function SourceDetails({
+  id,
+  state,
+  trigger,
+  onClose,
+  onReport,
+}: {
+  id: string;
+  state: DiscoveryState;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onReport: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const u = uiCopy[state.locale];
+  const item = state.item!;
+  const origin = originLabel(item.origin, state.locale);
+  const posted = new Date(item.createdAt);
+  const validDate = Number.isFinite(posted.getTime()) && item.createdAt > 0;
+  useLayoutEffect(() => {
+    const panel = ref.current!;
+    const anchor = trigger.current!;
+    const r = anchor.getBoundingClientRect();
+    const { width, height } = panel.getBoundingClientRect();
+    const below = r.bottom + 8;
+    const above = r.top - height - 8;
+    const openBelow =
+      below + height <= innerHeight - 12 ||
+      (above < 12 && innerHeight - r.bottom >= r.top);
+    panel.style.left = `${Math.max(12, Math.min(r.right - width, innerWidth - width - 12))}px`;
+    panel.style.top = `${Math.max(12, Math.min(openBelow ? below : above, innerHeight - height - 12))}px`;
+    panel.style.setProperty('--source-lift', openBelow ? '-4px' : '4px');
+    panel.dataset.placement = openBelow ? 'bottom' : 'top';
+    panel.focus({ preventScroll: true });
+    function outside(event: Event) {
+      const target = event.target as Node;
+      if (!panel.contains(target) && !anchor.contains(target)) close.current();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      close.current();
+      anchor.focus({ preventScroll: true });
+    }
+    const dismiss = () => close.current();
+    const onScroll = () => {
+      const current = anchor.getBoundingClientRect();
+      if (
+        Math.abs(current.top - r.top) > 1 ||
+        Math.abs(current.left - r.left) > 1
+      )
+        dismiss();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape, true);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape, true);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [trigger]);
+  return (
+    <div
+      ref={ref}
+      id={id}
+      className="source-popover"
+      role="dialog"
+      aria-label={u.postDetails}
+      tabIndex={-1}
+      onClick={onClose}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div className="source-location">
+        <span className="source-location-mark" aria-hidden="true">
+          <Icon name="globe" size={20} />
+        </span>
+        <div>
+          <span className="source-caption">{u.postFrom}</span>
+          <strong
+            title={
+              origin
+                ? item.origin?.custom
+                  ? u.customMark
+                  : u.autoMark
+                : undefined
+            }
           >
+            {origin || u.originUnshared}
+          </strong>
+        </div>
+      </div>
+      {item.kind !== 'letter' && (
+        <div className="source-date">
+          <span className="source-caption">{u.postedAt}</span>
+          {validDate ? (
+            <time dateTime={posted.toISOString()}>
+              {new Intl.DateTimeFormat(
+                state.locale === 'zh' ? 'zh-CN' : state.locale,
+                {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false,
+                },
+              ).format(posted)}
+            </time>
+          ) : (
+            <span>—</span>
+          )}
+        </div>
+      )}
+      {!state.readOnly && (
+        <div className="source-report-row">
+          <button type="button" className="quiet-report" onClick={onReport}>
             {state.t.report}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

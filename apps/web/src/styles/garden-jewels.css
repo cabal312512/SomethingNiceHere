@@ -1,0 +1,798 @@
+/* Small optical objects, with a separate, still layer for readable type. */
+.header-end {
+  gap: 14px;
+}
+.header-end .header-tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  padding: 5px;
+  border: 1px solid #eeffffbc;
+  border-radius: 17px 19px 17px 19px;
+  color: #256c86;
+  background: linear-gradient(145deg, #ffffff73, #c7fff024 52%, #e2ffff63);
+  backdrop-filter: blur(8px) saturate(1.15);
+  box-shadow:
+    inset 0 1.5px 1px #fff,
+    inset 0 -2px 2px #b7fff178,
+    0 4px 0 -1px #207ba035,
+    0 7px 14px #12668722;
+  transition:
+    box-shadow 0.25s,
+    background 0.25s;
+}
+.header-tool::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #ffffff42;
+  border-radius: 13px 15px 13px 15px;
+  pointer-events: none;
+}
+.header-tool::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  width: 15px;
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #fff9, transparent);
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+.header-end
+  .header-tool:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded='true'],
+    [aria-pressed='true']
+  ) {
+  background: linear-gradient(145deg, #ffffffa3, #bffff340 55%, #e4ffff8c);
+  box-shadow:
+    inset 0 2px 2px #fff,
+    inset 0 -3px 3px #c8fff8c4,
+    0 5px 0 -1px #207ba035,
+    0 10px 20px #12668730;
+}
+.header-tool:focus-visible {
+  outline: 2px solid #e8ffff;
+  outline-offset: 4px;
+}
+.header-tool:active {
+  box-shadow:
+    inset 0 1px 3px #549db04d,
+    0 2px 0 #207ba024;
+}
+.header-tool > svg {
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+}
+.header-end .language-button {
+  border-radius: 50%;
+}
+.language-button::before {
+  border-radius: 50%;
+}
+.language-meridian {
+  transform: none;
+}
+.language-orbit {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transform: rotate(-28deg);
+  transition: transform 0.65s var(--ease);
+}
+.language-button:is(:hover, :focus-visible) .language-orbit {
+  transform: rotate(-8deg);
+}
+.header-end .language-button {
+  padding: 0;
+}
+.language-button > svg {
+  display: block;
+  margin: 0;
+}
+.header-tool .play-mark > path {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.5s var(--ease);
+}
+.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(1) {
+  transform: translate(-1px, 1px) rotate(-12deg);
+}
+.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(2) {
+  transform: translate(1px, 1px) rotate(14deg);
+}
+.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(3) {
+  transform: translateY(-2px) rotate(-8deg);
+}
+.pocket-keepsake {
+  transform-origin: 18px 20px;
+  transition: transform 0.55s var(--ease);
+}
+.pocket-button:is(:hover, :focus-visible) .pocket-keepsake {
+  transform: translateY(-3px) rotate(8deg);
+}
+
+.language-menu {
+  position: fixed;
+  inset: auto;
+  width: 158px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 6px;
+  overflow: visible;
+  border: 1px solid #ffffffb8;
+  border-radius: 19px;
+  color: #285f70;
+  background: linear-gradient(135deg, #efffff91, #d2fff258);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #ffffff87,
+    0 12px 32px #1464832e;
+  animation: language-unfold 0.18s ease-out;
+}
+.language-menu::backdrop {
+  background: transparent;
+}
+.language-menu::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 22px;
+  width: 35px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, white, transparent);
+}
+.language-menu a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.language-menu a:is(:hover, :focus-visible) {
+  outline: none;
+  border-color: #ffffffb8;
+  background: #ffffff61;
+}
+.language-menu a[aria-current] {
+  background: #ffffff38;
+}
+.language-pearl {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #ffffff99;
+  background: #ffffff40;
+}
+[aria-current] > .language-pearl {
+  background: #4ebcac;
+  box-shadow:
+    inset 0 1px 1px #effffb,
+    0 0 0 3px #ffffff57;
+}
+@keyframes language-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Consistent typography without an extra badge or frame. */
+.corner:not(.is-resting) .corner-label {
+  width: 100%;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  align-items: center;
+}
+.corner-caption {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.corner .corner-label h2,
+.active-heading h2 {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+.corner:not(.is-resting) .corner-label h2 {
+  font-size: clamp(20px, 1.65vw, 24px);
+  letter-spacing: 0.035em;
+  line-height: 1.5;
+  color: #20566f;
+  text-shadow: 0 1px 0 #ffffffc7;
+  text-wrap: balance;
+}
+.corner-borrow:not(.is-resting) .corner-label h2 {
+  font-size: clamp(26px, 2.15vw, 31px);
+}
+.corner-patch:not(.is-resting) .corner-label h2 {
+  font-size: clamp(18px, 1.5vw, 22px);
+}
+/* The arrow is a cut glass key, not a miniature copy of the entrance. */
+.corner .circle-arrow {
+  position: relative;
+  width: 39px;
+  height: 33px;
+  border: 1px solid #eeffffbd;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #ffffffa1, #e0fff038 65%, #c4fbf287);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #dbfff98c,
+    0 3px 0 -1px #2a7b9433;
+  transition:
+    background 0.25s,
+    box-shadow 0.25s,
+    transform 0.3s var(--ease);
+}
+.circle-arrow::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, white, transparent);
+}
+.circle-arrow::after {
+  display: none;
+}
+.corner-found .circle-arrow {
+  border-radius: 15px 5px 15px 5px;
+}
+.corner-borrow .circle-arrow {
+  border-radius: 8px 14px 14px 8px;
+}
+.corner-letter .circle-arrow {
+  border-radius: 6px 13px 6px 13px;
+}
+.corner .circle-arrow > svg {
+  width: 19px;
+  height: 19px;
+  transition: transform 0.3s var(--ease);
+}
+.corner-open:is(:hover, :focus-visible) .circle-arrow {
+  transform: translateX(2px);
+  background: linear-gradient(140deg, #ffffffd4, #e0fff052 65%, #c4fbf2c2);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 4px 0 -1px #2a7b9433,
+    0 7px 10px #23677817;
+}
+.corner-open:is(:hover, :focus-visible) .circle-arrow > svg {
+  transform: translateX(1px);
+}
+.is-resting .circle-arrow {
+  width: 28px;
+  height: 25px;
+}
+.is-resting .circle-arrow > svg {
+  width: 16px;
+  height: 16px;
+}
+/* Borrow: fine engraved indices and light held inside a clean glass dial. */
+.clock-engraving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #438fa080;
+  stroke-width: 1;
+  pointer-events: none;
+}
+.clock-rim::before {
+  display: none;
+}
+.clock-orb-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: rotate(38deg);
+}
+.clock-orb-track .clock-glint {
+  position: absolute;
+  left: 50%;
+  top: 6.5%;
+  right: auto;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #d5fff3;
+  box-shadow:
+    0 0 9px #c8fff7b3,
+    0 0 3px #fff;
+  transition:
+    background 0.4s,
+    box-shadow 0.4s;
+}
+.is-resting .clock-orb-track .clock-glint {
+  width: 5px;
+  height: 5px;
+}
+.clock-orb-dust,
+.clock-dust-orbit,
+.clock-orb-tail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.clock-orb-dust {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.clock-dust-orbit i {
+  position: absolute;
+  left: 50%;
+  top: 6.5%;
+  width: var(--dust-size);
+  height: var(--dust-size);
+  background: #c5ffce;
+  border-radius: 1px;
+  box-shadow:
+    0 0 3px #effff0,
+    0 0 7px #3dff8e,
+    0 0 12px #72ffb5b3;
+  animation: clock-dust-drift 1.35s ease-out infinite;
+  animation-delay: var(--dust-delay);
+  animation-play-state: paused;
+}
+@keyframes clock-dust-drift {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(calc(-50% - 4px), calc(-50% + var(--dust-drift) * 0.2))
+      scale(1) rotate(25deg);
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(calc(-50% - 25px), calc(-50% + var(--dust-drift)))
+      scale(0.15) rotate(95deg);
+    opacity: 0;
+  }
+}
+.corner-open:is(:hover, :focus-visible) .clock-glint {
+  background: #adffca;
+  box-shadow:
+    0 0 5px #effff5,
+    0 0 12px #77ffac,
+    0 0 20px #70efb875;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .corner-open:is(:hover, :focus-visible) .clock-orb-dust {
+    opacity: 1;
+  }
+  .corner-open:is(:hover, :focus-visible) .clock-dust-orbit i {
+    animation-play-state: running;
+  }
+}
+.is-resting .clock-orb-dust {
+  display: none;
+}
+
+/* Found: the original pair of glass lenses, with a quiet opening gesture. */
+.discovery-motif {
+  pointer-events: none;
+}
+.discovery-motif .lens {
+  transition:
+    transform 0.75s var(--ease),
+    box-shadow 0.55s;
+}
+.discovery-motif .lens-front > svg {
+  transform-origin: center;
+  transition:
+    transform 0.8s var(--ease),
+    color 0.55s;
+}
+.leaf-tint {
+  transition: stop-opacity 0.55s;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .leaf-tint-light {
+  stop-opacity: 0.65;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .leaf-tint-green {
+  stop-opacity: 0.66;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .leaf-tint-deep {
+  stop-opacity: 0.42;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .lens-front > svg {
+  color: #218874;
+}
+.found-extra-spark {
+  position: absolute;
+  display: grid;
+  color: #f1fff6;
+  filter: drop-shadow(0 0 4px #d8fff6a3);
+  opacity: 0;
+  transform: translate(34px, 8px) scale(0.15) rotate(-35deg);
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.25, 1.35),
+    opacity 0.3s;
+}
+.found-extra-spark-one {
+  left: -30px;
+  top: 65px;
+  --spark-tilt: -18deg;
+}
+.found-extra-spark-two {
+  left: -57px;
+  top: 120px;
+  --spark-tilt: 23deg;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .found-extra-spark {
+  opacity: 1;
+  transform: rotate(var(--spark-tilt));
+  transition-delay: 0.1s;
+}
+.corner-found .corner-open:is(:hover, :focus-visible) .found-extra-spark-two {
+  transition-delay: 0.2s;
+}
+.discovery-motif .glass-spark {
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.8s var(--ease),
+    opacity 0.55s;
+  opacity: 0.82;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .corner-found .corner-open:is(:hover, :focus-visible) .lens-back {
+    transform: translate(-10px, 4px) rotate(-28deg);
+  }
+  .corner-found .corner-open:is(:hover, :focus-visible) .lens-front {
+    transform: translate(5px, -5px) rotate(5deg);
+    box-shadow:
+      inset 0 2px 2px white,
+      inset -5px -6px 10px #8bdded26,
+      0 20px 26px -14px #0d648a61;
+  }
+  .corner-found .corner-open:is(:hover, :focus-visible) .lens-front > svg {
+    transform: translate(-1px, -2px) rotate(-7deg);
+  }
+  .corner-found .corner-open:is(:hover, :focus-visible) .glass-spark {
+    transform: translate(-3px, -4px) rotate(18deg) scale(1.16);
+    opacity: 1;
+  }
+}
+
+/* Patch: polished layers with fine inset highlights, without protruding tabs. */
+.patch-layer,
+.patch-front,
+.patch-front > svg {
+  transition: transform 0.65s var(--ease);
+}
+.patch-front {
+  background: linear-gradient(135deg, #f4ffffa6, #bbebfa40 57%, #dcfff578);
+}
+.patch-inlay {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+}
+.patch-inlay::before,
+.patch-inlay::after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: #ffffffb8;
+  border-style: solid;
+  transition: opacity 0.5s;
+}
+.patch-inlay::before {
+  left: 0;
+  top: 0;
+  border-width: 1px 0 0 1px;
+  border-radius: 13px 0 0;
+}
+.patch-inlay::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 1px 1px 0;
+  border-radius: 0 0 13px;
+  opacity: 0.6;
+}
+.clock-motif {
+  background: linear-gradient(140deg, #efffff99, #baf6f82e 48%, #efffff6b);
+}
+.clock-rim {
+  box-shadow:
+    inset 0 1px 2px #efffffb8,
+    inset 0 -1px 4px #8bd7e529;
+}
+.clock-face::before {
+  display: none;
+}
+
+/* Letter: a folded note, perforated postage and three soft postal strokes. */
+.mail-note {
+  position: absolute;
+  left: 24px;
+  top: 5px;
+  width: 78px;
+  height: 70px;
+  border: 1px solid #ffffffcf;
+  border-radius: 5px;
+  background: linear-gradient(140deg, #efffffd4, #d4fff46b);
+  transform: rotate(-6deg);
+  box-shadow: inset 0 1px 0 white;
+  padding: 12px;
+  transition: transform 0.65s var(--ease);
+}
+.mail-note i {
+  display: block;
+  height: 1px;
+  background: #76b6b666;
+  margin: 5px 0;
+}
+.mail-note i:last-child {
+  width: 60%;
+}
+.mail-front,
+.mail-back {
+  transition: transform 0.65s var(--ease);
+}
+.mail-stamp {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 17px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px dashed #eefffebc;
+  background: #bdf3e473;
+  box-shadow: inset 0 1px 1px white;
+}
+.mail-stamp svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 1.4;
+}
+.mail-postmark {
+  position: absolute;
+  right: -3px;
+  top: 11px;
+  width: 28px;
+  transform: rotate(12deg);
+  opacity: 0.65;
+  transition: transform 0.7s var(--ease);
+}
+.mail-postmark i {
+  display: block;
+  height: 4px;
+  margin: 2px 0;
+  border-top: 1px solid #edfff3;
+  border-radius: 50%;
+}
+.is-resting .clock-engraving {
+  display: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .corner-open:is(:hover, :focus-visible) .patch-inlay::after {
+    opacity: 1;
+  }
+  .corner-open:is(:hover, :focus-visible) .patch-layer {
+    transform: translate(5px, 4px) rotate(20deg);
+  }
+  .corner-open:is(:hover, :focus-visible) .patch-front {
+    transform: translate(-2px, -4px) rotate(-14deg);
+  }
+  .corner-open:is(:hover, :focus-visible) .mail-note {
+    transform: translateY(-14px) rotate(2deg);
+  }
+  .corner-open:is(:hover, :focus-visible) .mail-front {
+    transform: translateY(3px) rotate(-6deg);
+  }
+  .corner-open:is(:hover, :focus-visible) .mail-back {
+    transform: translate(4px, 1px) rotate(15deg);
+  }
+  .corner-open:is(:hover, :focus-visible) .mail-postmark {
+    transform: translate(4px, -3px) rotate(6deg);
+  }
+}
+@media (max-width: 1100px) and (min-width: 761px) {
+  .corner:not(.is-resting) .corner-open {
+    padding: 24px;
+  }
+  .corner:not(.is-resting) .corner-label {
+    gap: 12px;
+  }
+  .corner .circle-arrow {
+    width: 33px;
+    height: 29px;
+  }
+  .is-resting .circle-arrow {
+    width: 27px;
+    height: 25px;
+  }
+}
+@media (max-width: 760px) {
+  .discovery-motif .glass-spark {
+    left: 58px;
+  }
+  .found-extra-spark-one {
+    left: 22px;
+  }
+  .found-extra-spark-two {
+    left: 0;
+  }
+  .corner-found:not(.is-resting) .discovery-glass {
+    position: absolute;
+    right: -23px;
+    top: 50%;
+    width: 350px;
+    height: 142px;
+    max-width: none;
+    transform: translateY(-50%);
+  }
+  .corner-found:not(.is-resting)
+    .corner-open:is(:hover, :focus-visible)
+    .found-pane-back {
+    transform: translate(-10px, -2px) rotate(8deg);
+  }
+  .corner:not(.is-resting) .corner-label h2 {
+    font-size: 19px;
+  }
+  .corner-borrow:not(.is-resting) .corner-label {
+    width: 46%;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .corner-borrow:not(.is-resting) .corner-label h2 {
+    font-size: 26px;
+  }
+  .corner-letter:not(.is-resting) .corner-label {
+    width: 52%;
+  }
+  .corner .circle-arrow {
+    width: 32px;
+    height: 29px;
+  }
+  .corner:not(.is-resting) .circle-arrow {
+    display: grid;
+  }
+}
+@media (max-width: 600px) {
+  .header-end {
+    gap: 10px;
+  }
+  .header-end .header-tool {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    padding: 3px;
+    border-radius: 14px 16px 14px 16px;
+  }
+  .header-end .language-button {
+    border-radius: 50%;
+    padding: 0;
+  }
+  .header-tool > svg,
+  .game-button .play-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .corner:not(.is-resting) .corner-open {
+    padding: 20px;
+  }
+  .corner:not(.is-resting) .corner-label {
+    gap: 10px;
+  }
+  .corner:not(.is-resting) .corner-label h2 {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .corner-borrow:not(.is-resting) .corner-label h2 {
+    font-size: 22px;
+  }
+  .corner-letter:not(.is-resting) .corner-label h2 {
+    font-size: 18px;
+  }
+  .corner:not(.is-resting) .corner-label {
+    align-items: flex-end;
+  }
+  .corner-borrow:not(.is-resting) .corner-label {
+    width: 49%;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .corner-letter:not(.is-resting) .corner-label {
+    width: 61%;
+  }
+  .corner .circle-arrow {
+    width: 28px;
+    height: 26px;
+  }
+  .corner .circle-arrow > svg {
+    width: 16px;
+    height: 16px;
+  }
+  .corner-caption {
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .site-header {
+    padding-inline: 14px;
+  }
+  .header-end {
+    gap: 8px;
+  }
+  .brand {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .corner:not(.is-resting) .corner-open {
+    padding: 16px;
+  }
+  .corner:not(.is-resting) .corner-label h2 {
+    font-size: 14px;
+  }
+  .corner-borrow:not(.is-resting) .corner-label h2 {
+    font-size: 19px;
+  }
+  .corner-letter:not(.is-resting) .corner-label h2 {
+    font-size: 16px;
+  }
+  .corner:not(.is-resting) .corner-label {
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock-dust-orbit i {
+    animation: none;
+  }
+  .clock-orb-track {
+    animation: none;
+  }
+  .language-menu {
+    animation: none;
+  }
+  .header-tool,
+  .header-tool *,
+  .corner-open *,
+  .corner-open *::before,
+  .corner-open *::after {
+    transition: none !important;
+  }
+}

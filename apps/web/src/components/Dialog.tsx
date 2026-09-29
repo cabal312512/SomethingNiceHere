@@ -53,7 +53,7 @@ export function Dialog({
             <Icon name="close" />
           </button>
         </div>
-        {children}
+        <div className="dialog-body">{children}</div>
       </div>
     </dialog>
   );

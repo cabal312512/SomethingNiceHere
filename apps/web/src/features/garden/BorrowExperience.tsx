@@ -106,6 +106,7 @@ export function BorrowExperience({
             <motion.div
               key={item?.id ?? 'empty'}
               className="borrow-ticket"
+              data-step={state.step}
               initial={{
                 opacity: 0,
                 rotateY: reduced ? 0 : -8,
@@ -121,24 +122,26 @@ export function BorrowExperience({
             >
               {item ? (
                 <>
-                  <div className="ticket-top">
-                    <Icon name="sun" size={24} />
-                    <span>
-                      {item.minutes}
-                      <small> {t.timeUnit}</small>
-                    </span>
+                  <div className="ticket-main">
+                    <div className="ticket-top">
+                      <Icon name="sun" size={24} />
+                      <span>
+                        {item.minutes}
+                        <small> {t.timeUnit}</small>
+                      </span>
+                    </div>
+                    <div
+                      className="reading-body"
+                      tabIndex={0}
+                      aria-label={item.title}
+                    >
+                      <h3>{item.title}</h3>
+                      <p className="result-body">{item.body}</p>
+                    </div>
+                    <div className="ticket-tear" aria-hidden="true" />
+                    <ItemFacts state={state} />
+                    <BorrowActions state={state} timer />
                   </div>
-                  <div
-                    className="reading-body"
-                    tabIndex={0}
-                    aria-label={item.title}
-                  >
-                    <h3>{item.title}</h3>
-                    <p className="result-body">{item.body}</p>
-                  </div>
-                  <div className="ticket-tear" aria-hidden="true" />
-                  <ItemFacts state={state} />
-                  <BorrowActions state={state} timer />
                   <SourceNote state={state} onReport={onReport} />
                 </>
               ) : (

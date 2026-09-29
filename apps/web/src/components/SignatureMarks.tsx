@@ -100,3 +100,90 @@ export function PlayMark() {
     </svg>
   );
 }
+
+export function LanguageMark() {
+  return (
+    <svg
+      className="language-mark"
+      viewBox="0 0 36 36"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle
+        cx="18"
+        cy="18"
+        r="10.5"
+        fill="#d8fff438"
+        stroke="#efffff"
+        strokeWidth="1.2"
+      />
+      <g
+        className="language-meridian"
+        stroke="currentColor"
+        strokeWidth="1.05"
+        strokeLinecap="round"
+      >
+        <ellipse cx="18" cy="18" rx="4.7" ry="10.5" />
+        <path d="M8 18h20M10 12c5 3 11 3 16 0M10 24c5-3 11-3 16 0" />
+      </g>
+      <g className="language-orbit">
+        <ellipse
+          cx="18"
+          cy="18"
+          rx="15"
+          ry="6.5"
+          stroke="#eaffff"
+          strokeWidth=".8"
+        />
+        <circle cx="33" cy="18" r="1.7" fill="#f1fff8" />
+      </g>
+      <path
+        d="M11 10.5l3-2"
+        stroke="white"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function PocketMark() {
+  return (
+    <svg
+      className="pocket-mark"
+      viewBox="0 0 36 36"
+      fill="none"
+      aria-hidden="true"
+    >
+      <g className="pocket-keepsake">
+        <path
+          d="M17 19C10 15 11 8 14 6c7 2 9 8 3 13Z"
+          fill="#a4e9d1"
+          stroke="#effff9"
+          strokeWidth=".9"
+        />
+        <path
+          d="M18 18C16 10 23 6 27 8c0 7-4 11-9 10Z"
+          fill="#e6fff1"
+          stroke="#7fbab4"
+          strokeWidth=".8"
+        />
+      </g>
+      <path
+        d="M7 14Q18 18 29 14l-1 10c-.8 5-7 8-10 8S8.8 29 8 24Z"
+        fill="#d8fff573"
+        stroke="#efffff"
+        strokeWidth="1.3"
+      />
+      <path
+        d="M11 19v4c.5 3 4 6 7 6s6.5-3 7-6v-4"
+        stroke="#368894"
+        strokeOpacity=".6"
+        strokeDasharray="1.5 2"
+        strokeLinecap="round"
+      />
+      <path d="M7 14q11 4 22 0" stroke="white" strokeWidth="1.8" />
+      <circle cx="18" cy="21" r="1.6" fill="#efffff" />
+    </svg>
+  );
+}

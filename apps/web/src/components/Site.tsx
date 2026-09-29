@@ -10,12 +10,13 @@ import {
 import type { Kind, Locale } from '@snh/contracts';
 import { localePath } from '@snh/shared';
 import { copy, kinds } from '../lib/i18n';
-import { GlassChoice } from './GlassChoice';
+import { LanguageMenu } from './LanguageMenu';
+import { CornerMotif } from './CornerMotif';
 import { Icon } from './Icon';
 import { Dialog } from './Dialog';
 import { ChunkBoundary } from './ChunkBoundary';
 import { GlassSurface } from './GlassSurface';
-import { BrandMark, PlayMark } from './SignatureMarks';
+import { BrandMark, PlayMark, PocketMark } from './SignatureMarks';
 import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
 import { useSiteControls } from '../lib/site-controls';
@@ -28,51 +29,6 @@ const icons = {
   patch: 'patch',
   letter: 'letter',
 } as const;
-function Motif({ kind }: { kind: Kind }) {
-  if (kind === 'borrow')
-    return (
-      <div className="clock-motif" aria-hidden="true">
-        <div className="clock-rim" />
-        <div className="clock-face">
-          <span>10</span>
-          <small>min</small>
-        </div>
-        <span className="clock-glint" />
-      </div>
-    );
-  if (kind === 'found')
-    return (
-      <div className="discovery-motif" aria-hidden="true">
-        <span className="lens lens-back" />
-        <span className="lens lens-front">
-          <Icon name="leaf" size={52} />
-        </span>
-        <span className="glass-spark">
-          <Icon name="spark" size={22} />
-        </span>
-      </div>
-    );
-  if (kind === 'patch')
-    return (
-      <div className="patch-motif" aria-hidden="true">
-        <span className="patch-layer" />
-        <span className="patch-front">
-          <Icon name="plus" size={54} />
-        </span>
-      </div>
-    );
-  return (
-    <div className="mail-motif" aria-hidden="true">
-      <span className="mail-back" />
-      <span className="mail-front">
-        <Icon name="letter" size={69} />
-      </span>
-      <span className="mail-spark">
-        <Icon name="spark" size={21} />
-      </span>
-    </div>
-  );
-}
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
@@ -203,25 +159,9 @@ export default function Site({ locale }: { locale: Locale }) {
             </span>
           </a>
           <div className="header-end">
-            <div className="language-switch">
-              <GlassChoice
-                compact
-                locale={locale}
-                label={t.language}
-                value={locale}
-                options={[
-                  { value: 'zh', label: '中文' },
-                  { value: 'en', label: 'English' },
-                  { value: 'ja', label: '日本語' },
-                  { value: 'ko', label: '한국어' },
-                ]}
-                onChange={(lang) => {
-                  location.href = localePath(lang as Locale) + query;
-                }}
-              />
-            </div>
+            <LanguageMenu locale={locale} label={t.language} query={query} />
             <button
-              className="icon-button game-button"
+              className="icon-button header-tool game-button"
               aria-label={t.game}
               title={t.game}
               aria-pressed={playing}
@@ -230,12 +170,12 @@ export default function Site({ locale }: { locale: Locale }) {
               <PlayMark />
             </button>
             <button
-              className="icon-button pocket-button"
+              className="icon-button header-tool pocket-button"
               aria-label={t.my}
               title={t.my}
               onClick={() => setDialog('pocket')}
             >
-              <Icon name="pocket" size={21} />
+              <PocketMark />
             </button>
           </div>
         </header>
@@ -394,10 +334,12 @@ export default function Site({ locale }: { locale: Locale }) {
                             onClick={() => navigate(true, kind)}
                             aria-label={`${t.open} · ${t[kind]}`}
                           >
-                            <Motif kind={kind} />
+                            <CornerMotif kind={kind} />
                             <div className="corner-label">
-                              <h2>{t[kind]}</h2>
-                              <span className="circle-arrow">
+                              <span className="corner-caption">
+                                <h2>{t[kind]}</h2>
+                              </span>
+                              <span className="circle-arrow" aria-hidden="true">
                                 <Icon name="arrow" size={21} />
                               </span>
                             </div>
