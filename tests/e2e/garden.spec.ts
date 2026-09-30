@@ -171,8 +171,11 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .first()
     .click();
   await expect(page.locator('.letter-salutation')).toBeVisible();
-  await page.getByRole('button', { name: '语言: 中文', exact: true }).click();
-  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await page.getByRole('button', { name: '语言', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('link', { name: 'English', exact: true })
+    .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('.active-heading')).toContainText(
     'Someday, someone',
@@ -182,10 +185,11 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .first()
     .click();
   await expect(page.locator('.result-body')).toContainText(/[a-z]/i);
+  await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Language: English', exact: true })
+    .getByRole('dialog')
+    .getByRole('link', { name: '日本語', exact: true })
     .click();
-  await page.getByRole('option', { name: '日本語', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   await page
     .getByRole('button', { name: '小さな広場へ戻る', exact: true })

@@ -75,8 +75,9 @@
   max-height: 100%;
 }
 .ticket-main {
-  display: block;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   overscroll-behavior: contain;
   flex: 0 1 auto;
   min-height: 0;
@@ -278,5 +279,20 @@
   }
   .museum-stage .gallery-next {
     right: 4px;
+  }
+}
+/* Keep room for the text and actions on short phone/landscape screens. */
+@media (max-height: 650px) {
+  .ticket-stack {
+    padding-block: 7px;
+  }
+  .ticket-shadow {
+    inset-block: 5px;
+  }
+  .borrow-ticket .experience-actions {
+    margin-top: 8px;
+  }
+  .borrow-ticket .source-note {
+    margin-top: 3px;
   }
 }
