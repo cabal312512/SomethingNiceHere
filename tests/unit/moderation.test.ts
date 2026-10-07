@@ -71,7 +71,7 @@ describe('automatic moderation', () => {
       }).status,
     ).toBe('pending');
   });
-  it('publishes clean posts/receipts but withholds flagged replacements and scheduled letters', async () => {
+  it('publishes clean posts/receipts but withholds flagged receipts and scheduled letters', async () => {
     const repo = new MemoryRepository(),
       service = new GardenService(repo);
     repo.state.content = structuredClone(seedContent);
@@ -107,12 +107,14 @@ describe('automatic moderation', () => {
       action: 'complete',
       receipt: '今天确实轻松了一点。',
     });
-    expect((await repo.stats(post.id)).receipts).toHaveLength(1);
+    const publishedReceipts = (await repo.stats(post.id)).receipts;
+    expect(publishedReceipts).toHaveLength(1);
+    expect(publishedReceipts[0]!.body).toBe('今天确实轻松了一点。');
     await service.feedback(post.id, person, {
       action: 'complete',
       receipt: topic,
     });
-    expect((await repo.stats(post.id)).receipts).toHaveLength(0);
+    expect((await repo.stats(post.id)).receipts).toEqual(publishedReceipts);
     expect(
       (
         await repo.admin.items({
