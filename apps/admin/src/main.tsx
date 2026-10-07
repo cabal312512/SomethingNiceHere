@@ -1,3 +1,4 @@
+import { reviewLabels } from './review-labels';
 import {
   useEffect,
   useRef,
@@ -20,7 +21,8 @@ import type {
 import { request, setCsrf, explain } from './api';
 import './style.css';
 import './plain.css';
-import Database from './Database';
+import Database, { type DatabaseFocus } from './Database';
+import Tags from './Tags';
 import { SourceBadges, StatusTag } from './DataBadges';
 
 type View =
@@ -31,7 +33,8 @@ type View =
   | 'reports'
   | 'controls'
   | 'audit'
-  | 'database';
+  | 'database'
+  | 'tags';
 type Login = { actor: AdminActor; csrf: string; expiresAt: number };
 const names = {
   borrow: '借我十分钟',
@@ -82,17 +85,7 @@ const labels: Record<string, string> = {
   'report.review': '转待审并处理举报',
   ...actions,
 };
-const flags: Record<string, string> = {
-  'sensitive-topic': '敏感话题',
-  'sensitive-keyword': '词库命中，需人工确认',
-  sexual: '色情相关',
-  violence: '暴力或违禁内容',
-  promotion: '疑似推广',
-  link: '含链接',
-  'possible-contact': '疑似联系方式',
-  repetition: '重复字符',
-  imported: '导入内容',
-};
+const flags = reviewLabels;
 const date = (value: number) =>
   value
     ? new Intl.DateTimeFormat('zh-CN', {
@@ -233,6 +226,14 @@ function RecordSource({ row }: { row: AdminItem }) {
   return (
     <SourceBadges
       context={row.target}
+      identity={
+        row.provenance?.origin === 'user' || row.ownerRef
+          ? {
+              kind: row.authorUsername ? 'account' : 'anonymous',
+              username: row.authorUsername,
+            }
+          : undefined
+      }
       provenance={
         row.provenance ?? {
           origin: row.seed ? 'seed' : row.ownerRef ? 'user' : 'unknown',
@@ -242,6 +243,9 @@ function RecordSource({ row }: { row: AdminItem }) {
       }
     />
   );
+}
+function authorLabel(ref: string, username?: string) {
+  return username ? `账号 ${username} · 身份 ${ref}` : `匿名 ${ref}`;
 }
 function Empty({
   children = '暂时没有需要处理的内容',
@@ -686,6 +690,7 @@ function Detail({
   onAction,
   onReport,
   onPurge,
+  onDatabase,
   onClose,
   move,
 }: {
@@ -696,6 +701,7 @@ function Detail({
   onAction: (action: AdminAction) => void;
   onReport?: (action: string) => void;
   onPurge?: () => void;
+  onDatabase?: (row: AdminItem) => void;
   onClose: () => void;
   move: (step: number) => void;
 }) {
@@ -736,6 +742,11 @@ function Detail({
           <span>
             {names[row.kind]} · {row.locale.toUpperCase()}
           </span>
+          {onDatabase && (
+            <button disabled={busy} onClick={() => onDatabase(row)}>
+              查看数据库
+            </button>
+          )}
         </div>
         <h2>{row.title}</h2>
         {row.bug && <blockquote>{row.bug}</blockquote>}
@@ -757,7 +768,9 @@ function Detail({
           <dt>来源</dt>
           <dd>
             <RecordSource row={row} />
-            {row.ownerRef && <small> · 匿名 {row.ownerRef}</small>}
+            {row.ownerRef && (
+              <small> · {authorLabel(row.ownerRef, row.authorUsername)}</small>
+            )}
           </dd>
           <dt>记录版本</dt>
           <dd>{row.version}</dd>
@@ -779,7 +792,8 @@ function Detail({
               <strong>{r.reason}</strong>
               <span>
                 {r.resolution === 'open' ? '未处理' : '已处理'} ·{' '}
-                {date(r.createdAt)} · 匿名 {r.reporterRef}
+                {date(r.createdAt)} ·{' '}
+                {authorLabel(r.reporterRef, r.reporterUsername)}
               </span>
             </div>
           ))}
@@ -877,11 +891,13 @@ function Records({
   report = false,
   trash = false,
   canPurge = false,
+  onDatabase,
 }: {
   review?: boolean;
   report?: boolean;
   trash?: boolean;
   canPurge?: boolean;
+  onDatabase?: (row: AdminItem) => void;
 }) {
   const [filters, setFilters] = useState<Filters>(() => ({
     ...defaults(review),
@@ -1180,8 +1196,8 @@ function Records({
                     <strong>{r.title}</strong>
                     <p>{r.reason}</p>
                     <small>
-                      {names[r.kind]} · {date(r.createdAt)} · 匿名{' '}
-                      {r.reporterRef}
+                      {names[r.kind]} · {date(r.createdAt)} ·{' '}
+                      {authorLabel(r.reporterRef, r.reporterUsername)}
                     </small>
                   </div>
                   <Badge status={r.status} />
@@ -1249,9 +1265,20 @@ function Records({
                           {names[row.kind]} · {row.locale.toUpperCase()}
                           {row.reports > 0 ? ` · ${row.reports} 次举报` : ''}
                           {row.flags.length ? ' · 有风险提示' : ''}
+                          {row.ownerRef &&
+                            ` · ${authorLabel(row.ownerRef, row.authorUsername)}`}
                         </small>
                         <RecordSource row={row} />
                       </button>
+                      {onDatabase && (
+                        <button
+                          className="record-database-link"
+                          disabled={busy}
+                          onClick={() => onDatabase(row)}
+                        >
+                          查看数据库
+                        </button>
+                      )}
                     </td>
                     <td className="time-col">
                       <time>{date(row.createdAt)}</time>
@@ -1300,6 +1327,7 @@ function Records({
             onReport={
               report ? (action) => void resolveReport(action) : undefined
             }
+            onDatabase={onDatabase}
             onClose={() => setActive('')}
             move={move}
           />
@@ -1605,6 +1633,18 @@ function App() {
     [view, setView] = useState<View>('overview'),
     [error, setError] = useState(''),
     [exitBusy, setExitBusy] = useState(false);
+  const [databaseFocus, setDatabaseFocus] = useState<DatabaseFocus>();
+  function openDatabaseRecord(focus: DatabaseFocus) {
+    setDatabaseFocus(focus);
+    setView('database');
+    setError('');
+  }
+  function openDatabase(row: AdminItem) {
+    openDatabaseRecord({
+      table: row.target === 'receipt' ? 'public.receipts' : 'public.content',
+      id: row.id,
+    });
+  }
   function accept(result: Login) {
     setCsrf(result.csrf);
     setLogin(result);
@@ -1662,10 +1702,12 @@ function App() {
       </main>
     );
   if (login === null) return <LoginScreen onLogin={accept} />;
+  const onDatabase = login.actor.role === 'owner' ? openDatabase : undefined;
   const menu: [View, string][] = [
     ['overview', '概览'],
     ['review', '审核工作台'],
     ['content', '内容库'],
+    ['tags', '标签管理'],
     ['trash', '回收站'],
     ['reports', '举报处理'],
     ['controls', '运营开关'],
@@ -1702,6 +1744,7 @@ function App() {
               aria-label={label}
               onClick={() => {
                 setView(id);
+                if (id === 'database') setDatabaseFocus(undefined);
                 setError('');
               }}
             >
@@ -1743,21 +1786,33 @@ function App() {
           {view === 'overview' ? (
             <Overview navigate={setView} />
           ) : view === 'review' ? (
-            <Records key="review" review />
+            <Records key="review" review onDatabase={onDatabase} />
           ) : view === 'content' ? (
-            <Records key="content" />
+            <Records key="content" onDatabase={onDatabase} />
           ) : view === 'trash' ? (
             <Records
               key="trash"
               trash
               canPurge={login.actor.role === 'owner'}
+              onDatabase={onDatabase}
             />
           ) : view === 'reports' ? (
-            <Records key="reports" report />
+            <Records key="reports" report onDatabase={onDatabase} />
           ) : view === 'controls' ? (
             <Controls onRevoke={() => logout(true)} />
           ) : view === 'database' ? (
-            <Database />
+            <Database
+              key={databaseFocus?.id ?? 'browse'}
+              focus={databaseFocus}
+            />
+          ) : view === 'tags' ? (
+            <Tags
+              onDatabase={
+                login.actor.role === 'owner'
+                  ? (id) => openDatabaseRecord({ table: 'public.tags', id })
+                  : undefined
+              }
+            />
           ) : (
             <Audit />
           )}

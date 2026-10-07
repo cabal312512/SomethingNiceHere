@@ -40,8 +40,10 @@ export class LocalRepository extends MemoryRepository {
       );
       (state.seededBatches ??= []).push('initial-v1');
     }
+    const initializeTags = !state.tags;
+    const initializeAccounts = !state.accounts || !state.receipts;
     const repository = new LocalRepository(path, state);
-    if (initializeSeed) await repository.persist();
+    if (initializeSeed || initializeTags || initializeAccounts) await repository.persist();
     return repository;
   }
   protected override async persist() {

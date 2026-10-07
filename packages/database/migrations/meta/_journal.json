@@ -43,6 +43,20 @@
       "when": 1790488715066,
       "tag": "0005_recycle_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791304073595,
+      "tag": "0006_flowery_morlocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791308035677,
+      "tag": "0007_sad_mantis",
+      "breakpoints": true
     }
   ]
 }

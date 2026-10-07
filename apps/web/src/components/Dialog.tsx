@@ -6,12 +6,14 @@ export function Dialog({
   onClose,
   children,
   wide = false,
+  className = '',
 }: {
   title: string;
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -31,7 +33,7 @@ export function Dialog({
   }, []);
   return (
     <dialog
-      className={`dialog ${wide ? 'dialog-wide' : ''}`}
+      className={`dialog ${wide ? 'dialog-wide' : ''} ${className}`}
       ref={ref}
       aria-labelledby={titleId}
       onCancel={(event) => {

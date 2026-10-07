@@ -7,11 +7,11 @@ import {
   type Material,
   type Preset,
   type Shape,
-  type Size,
   type Tool,
 } from './core/game.js';
 import { gameCopy } from './copy';
 import { WorkshopIcon } from './WorkshopIcon';
+import { SceneArt, MaterialArt, SpecialArt } from './WorkshopArt';
 import { useGravity } from './use-gravity';
 import './workshop.css';
 
@@ -25,9 +25,17 @@ const tools: Tool[] = [
   'megabomb',
   'storm',
   'crusher',
+  'press',
 ];
-const options = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([value, label]) => ({ value, label }));
+const specials = [
+  'rain',
+  'planet',
+  'flower',
+  'ufo',
+  'rocket',
+  'mushroom',
+] as const;
+type Special = (typeof specials)[number];
 
 export default function Workshop({
   locale,
@@ -45,13 +53,20 @@ export default function Workshop({
   const [preset, setPreset] = useState<Preset>('welcome');
   const [sound, setSound] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [automatic, setAutomatic] = useState(false);
-  const [panel, setPanel] = useState<'tools' | 'spawn' | null>(null);
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const [panel, setPanel] = useState<'tools' | 'spawn' | 'surprises' | null>(
+    null,
+  );
   const [material, setMaterial] = useState<Material>('jelly');
   const [shape, setShape] = useState<Shape>('circle');
-  const [size, setSize] = useState<Size>('medium');
+  const [size, setSize] = useState(70);
   const [count, setCount] = useState(5);
-  const gravity = useGravity(engine, suspended || paused || !!panel);
+  const gravity = useGravity(
+    engine,
+    suspended || paused || !!panel || sceneOpen,
+  );
   const tilt = gravity.status === 'active' || gravity.status === 'waiting';
   const strength = Math.hypot(gravity.vector.x, gravity.vector.y) * 2;
   const angle = Math.round(
@@ -74,6 +89,7 @@ export default function Workshop({
     game.onChange = () => {
       setTool(game.tool);
       setAutomatic(game.autoSpawn);
+      setSlow(game.slow);
     };
     canvas.current.focus({ preventScroll: true });
     return () => {
@@ -82,9 +98,9 @@ export default function Workshop({
     };
   }, []);
   useEffect(() => {
-    if (suspended || panel) engine.current?.pause('overlay');
+    if (suspended || panel || sceneOpen) engine.current?.pause('overlay');
     else engine.current?.resume('overlay');
-  }, [suspended, panel]);
+  }, [suspended, panel, sceneOpen]);
   useEffect(() => {
     if (paused) engine.current?.pause('user');
     else engine.current?.resume('user');
@@ -101,7 +117,16 @@ export default function Workshop({
   function chooseScene(next: Preset) {
     setPreset(next);
     engine.current?.loadPreset(next);
-    if (next === 'space') gravity.change({ x: 0, y: 0 });
+    gravity.change({ x: 0, y: next === 'space' || next === 'orbit' ? 0 : 0.5 });
+  }
+  function addSpecial(next: Special) {
+    const game = engine.current;
+    if (!game) return;
+    if (next === 'rain') game.startToyRain();
+    else if (next === 'planet') game.spawnRingPlanet();
+    else if (next === 'ufo') game.spawnFlyingSaucer();
+    else game.spawnEggBatch(next);
+    closePanel();
   }
   function stick(event: React.PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -115,7 +140,23 @@ export default function Workshop({
       {tools.map((id) => (
         <button
           key={id}
-          className="workshop-tool"
+          className={`workshop-tool workshop-tool-${id}`}
+          style={
+            {
+              '--tool-tone': [
+                '#58c7b1',
+                '#74bde3',
+                '#dec382',
+                '#b49cde',
+                '#e7a6c9',
+                '#a395e0',
+                '#eebca2',
+                '#72ced3',
+                '#99c3b3',
+                '#7bbad6',
+              ][tools.indexOf(id)],
+            } as CSSProperties
+          }
           aria-label={t.toolNames[id]}
           title={t.toolNames[id]}
           aria-pressed={tool === id}
@@ -151,8 +192,13 @@ export default function Workshop({
             locale={locale}
             label={t.scene}
             value={preset}
-            options={options(t.presets)}
+            options={Object.entries(t.presets).map(([value, label]) => ({
+              value,
+              label,
+              art: <SceneArt name={value} />,
+            }))}
             onChange={(next) => chooseScene(next as Preset)}
+            onOpenChange={setSceneOpen}
           />
           <div className="workshop-actions">
             <button
@@ -184,6 +230,15 @@ export default function Workshop({
               }}
             >
               <WorkshopIcon name={sound ? 'sound' : 'mute'} size={20} />
+            </button>
+            <button
+              className="workshop-action"
+              title={t.slow}
+              aria-label={t.slow}
+              aria-pressed={slow}
+              onClick={() => engine.current?.setSlow(!slow)}
+            >
+              <WorkshopIcon name="slow" size={20} />
             </button>
             <button
               className="workshop-action"
@@ -271,6 +326,17 @@ export default function Workshop({
                 <WorkshopIcon name="automatic" size={20} />
                 <span>{t.automatic}</span>
                 <i className="automatic-light" aria-hidden="true" />
+              </button>
+              <button
+                className="workshop-rail-button workshop-surprises"
+                aria-label={t.surprises}
+                aria-expanded={panel === 'surprises'}
+                onClick={() =>
+                  setPanel(panel === 'surprises' ? null : 'surprises')
+                }
+              >
+                <WorkshopIcon name="surprises" size={20} />
+                <span>{t.surprises}</span>
               </button>
             </div>
             <div className="gravity-control">
@@ -378,8 +444,21 @@ export default function Workshop({
             <div
               className={`workshop-popover workshop-popover-${panel}`}
               role="dialog"
-              aria-label={panel === 'tools' ? t.tools : t.add}
+              aria-label={
+                panel === 'tools'
+                  ? t.tools
+                  : panel === 'surprises'
+                    ? t.surprises
+                    : t.add
+              }
             >
+              <div className="workshop-popover-title">
+                {panel === 'tools'
+                  ? t.tools
+                  : panel === 'surprises'
+                    ? t.surprises
+                    : t.add}
+              </div>
               <button
                 className="workshop-popover-close workshop-action"
                 aria-label={t.dismiss}
@@ -390,6 +469,20 @@ export default function Workshop({
               </button>
               {panel === 'tools' ? (
                 toolButtons
+              ) : panel === 'surprises' ? (
+                <div className="workshop-special-grid">
+                  {specials.map((id) => (
+                    <button
+                      key={id}
+                      className="workshop-object-tile"
+                      aria-label={t.specials[id]}
+                      onClick={() => addSpecial(id)}
+                    >
+                      <SpecialArt name={id} />
+                      <span>{t.specials[id]}</span>
+                    </button>
+                  ))}
+                </div>
               ) : (
                 <form
                   onSubmit={(event) => {
@@ -404,62 +497,92 @@ export default function Workshop({
                     canvas.current?.focus({ preventScroll: true });
                   }}
                 >
-                  <div className="workshop-form-row">
-                    <span>{t.material}</span>
-                    <GlassChoice
-                      locale={locale}
-                      label={t.material}
-                      value={material}
-                      options={options(t.materials)}
-                      onChange={(next) => setMaterial(next as Material)}
-                    />
-                  </div>
-                  <div className="workshop-form-row">
-                    <span>{t.shape}</span>
-                    <GlassChoice
-                      locale={locale}
-                      label={t.shape}
-                      value={shape}
-                      options={options(t.shapes)}
-                      onChange={(next) => setShape(next as Shape)}
-                    />
-                  </div>
-                  <fieldset className="workshop-segments">
-                    <legend>{t.size}</legend>
-                    <div>
-                      {Object.entries(t.sizes).map(([id, label]) => (
+                  <fieldset className="workshop-materials">
+                    <legend className="sr-only">{t.material}</legend>
+                    <div className="workshop-material-grid">
+                      {Object.entries(t.materials).map(([id, label]) => (
                         <button
                           type="button"
                           key={id}
-                          aria-pressed={size === id}
-                          onClick={() => setSize(id as Size)}
+                          className="workshop-object-tile"
+                          aria-label={label}
+                          title={label}
+                          aria-pressed={material === id}
+                          onClick={() => setMaterial(id as Material)}
                         >
-                          {label}
+                          <MaterialArt name={id} />
+                          <span>{label}</span>
                         </button>
                       ))}
                     </div>
                   </fieldset>
-                  <fieldset className="workshop-segments">
-                    <legend>{t.count}</legend>
-                    <div>
-                      {[1, 5, 10, 25].map((value) => (
-                        <button
-                          type="button"
-                          key={value}
-                          aria-pressed={count === value}
-                          onClick={() => setCount(value)}
+                  <fieldset className="workshop-shapes">
+                    <legend className="sr-only">{t.shape}</legend>
+                    {Object.entries(t.shapes).map(([id, label]) => (
+                      <button
+                        type="button"
+                        key={id}
+                        aria-label={label}
+                        title={label}
+                        aria-pressed={shape === id}
+                        onClick={() => setShape(id as Shape)}
+                      >
+                        <svg
+                          width="21"
+                          height="21"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          fill="#c0eee775"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
                         >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
+                          {id === 'circle' ? (
+                            <circle cx="12" cy="12" r="8" />
+                          ) : id === 'square' ? (
+                            <rect x="4" y="4" width="16" height="16" rx="3" />
+                          ) : (
+                            <path
+                              d={
+                                id === 'triangle'
+                                  ? 'M12 3 22 21H2Z'
+                                  : 'M8 3h8l6 9-6 9H8l-6-9Z'
+                              }
+                            />
+                          )}
+                        </svg>
+                      </button>
+                    ))}
                   </fieldset>
+                  <label className="workshop-range">
+                    <span>{t.size}</span>
+                    <input
+                      type="range"
+                      aria-label={t.size}
+                      min="25"
+                      max="180"
+                      value={size}
+                      onChange={(event) => setSize(Number(event.target.value))}
+                    />
+                    <output>{size}</output>
+                  </label>
+                  <label className="workshop-range">
+                    <span>{t.count}</span>
+                    <input
+                      type="range"
+                      aria-label={t.count}
+                      min="1"
+                      max="30"
+                      value={count}
+                      onChange={(event) => setCount(Number(event.target.value))}
+                    />
+                    <output>{count}</output>
+                  </label>
                   <button
                     className="button primary workshop-spawn"
                     type="submit"
+                    aria-label={t.add}
                   >
-                    <Icon name="plus" size={18} />
-                    {t.add}
+                    <Icon name="plus" size={22} />
                   </button>
                 </form>
               )}

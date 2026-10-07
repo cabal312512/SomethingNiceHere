@@ -84,5 +84,38 @@ export const migrations = [
       "CREATE TABLE \"seed_batches\" (\n\t\"key\" text PRIMARY KEY NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
       "-- Recover receipts cleared by the previous database delete action, only when\n-- that deletion is still the current version. Later edits are never overwritten.\nUPDATE borrows b SET receipt = a.before->>'receipt', version = b.version + 1\nFROM admin_audit a\nWHERE a.action = 'database.delete' AND a.target = 'public.borrows'\n  AND a.target_id = b.id::text AND b.status = 'deleted' AND b.receipt = ''\n  AND coalesce(a.before->>'receipt', '') <> ''\n  AND (a.before->>'version')::integer + 1 = b.version;"
     ]
+  },
+  {
+    "timestamp": 1791304073595,
+    "hash": "ff200b0ccbe162d88841b80063a933bdf9e7868b22d200a700131be5e84837d2",
+    "statements": [
+      "CREATE TABLE \"tags\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"scope\" text NOT NULL,\n\t\"value\" text NOT NULL,\n\t\"label\" text NOT NULL,\n\t\"normalized\" text NOT NULL,\n\t\"locale\" text NOT NULL,\n\t\"translations\" jsonb DEFAULT '{}'::jsonb NOT NULL,\n\t\"aliases\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n\t\"target\" text,\n\t\"status\" text DEFAULT 'pending' NOT NULL,\n\t\"review_flags\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL,\n\t\"version\" integer DEFAULT 0 NOT NULL,\n\t\"provenance\" jsonb NOT NULL\n);",
+      "CREATE UNIQUE INDEX \"tag_scope_value_unique\" ON \"tags\" USING btree (\"scope\",\"value\");",
+      "CREATE UNIQUE INDEX \"tag_scope_name_unique\" ON \"tags\" USING btree (\"scope\",\"normalized\");",
+      "CREATE INDEX \"tag_status_scope_idx\" ON \"tags\" USING btree (\"status\",\"scope\");"
+    ]
+  },
+  {
+    "timestamp": 1791308035677,
+    "hash": "d4d689c77c5bec0ab8a51dcbb5bc6f03a40eb0badea2a9dc474bd8a31f6b8df4",
+    "statements": [
+      "CREATE TABLE \"accounts\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"user_id\" uuid NOT NULL,\n\t\"username\" text NOT NULL,\n\t\"email\" text,\n\t\"password_hash\" text NOT NULL,\n\t\"recovery_hash\" text NOT NULL,\n\t\"version\" integer DEFAULT 0 NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL,\n\t\"password_changed_at\" bigint NOT NULL,\n\t\"recovery_updated_at\" bigint NOT NULL\n);",
+      "CREATE TABLE \"auth_sessions\" (\n\t\"id\" uuid NOT NULL,\n\t\"token_hash\" text PRIMARY KEY NOT NULL,\n\t\"account_id\" uuid NOT NULL,\n\t\"credential_version\" integer NOT NULL,\n\t\"device\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"last_seen_at\" bigint NOT NULL,\n\t\"expires_at\" bigint NOT NULL\n);",
+      "CREATE TABLE \"receipts\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"borrow_id\" uuid NOT NULL,\n\t\"body\" text NOT NULL,\n\t\"status\" text DEFAULT 'pending' NOT NULL,\n\t\"review_flags\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"version\" integer DEFAULT 0 NOT NULL,\n\t\"origin_snapshot\" jsonb,\n\t\"provenance\" jsonb DEFAULT '{\"origin\":\"user\",\"adminEdited\":false,\"editedAt\":null}'::jsonb NOT NULL\n);",
+      "ALTER TABLE \"reports\" ADD COLUMN \"reason_details\" jsonb DEFAULT '[]'::jsonb NOT NULL;",
+      "ALTER TABLE \"sessions\" ADD COLUMN \"merged_into_id\" uuid;",
+      "ALTER TABLE \"accounts\" ADD CONSTRAINT \"accounts_user_id_sessions_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"sessions\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "ALTER TABLE \"auth_sessions\" ADD CONSTRAINT \"auth_sessions_account_id_accounts_id_fk\" FOREIGN KEY (\"account_id\") REFERENCES \"public\".\"accounts\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "ALTER TABLE \"receipts\" ADD CONSTRAINT \"receipts_borrow_id_borrows_id_fk\" FOREIGN KEY (\"borrow_id\") REFERENCES \"public\".\"borrows\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"account_username_unique\" ON \"accounts\" USING btree (\"username\");",
+      "CREATE UNIQUE INDEX \"account_user_unique\" ON \"accounts\" USING btree (\"user_id\");",
+      "CREATE UNIQUE INDEX \"auth_session_id_unique\" ON \"auth_sessions\" USING btree (\"id\");",
+      "CREATE INDEX \"auth_account_idx\" ON \"auth_sessions\" USING btree (\"account_id\");",
+      "CREATE INDEX \"auth_expiry_idx\" ON \"auth_sessions\" USING btree (\"expires_at\");",
+      "CREATE INDEX \"receipt_borrow_idx\" ON \"receipts\" USING btree (\"borrow_id\");",
+      "CREATE INDEX \"receipt_review_idx\" ON \"receipts\" USING btree (\"status\",\"created_at\");",
+      "INSERT INTO receipts (id,borrow_id,body,status,review_flags,created_at,version,provenance)\nSELECT id,id,receipt,status,review_flags,created_at,version,provenance FROM borrows WHERE receipt<>'' OR status='deleted' ON CONFLICT DO NOTHING;",
+      "UPDATE borrows SET receipt='',review_flags='[]'::jsonb;"
+    ]
   }
 ];

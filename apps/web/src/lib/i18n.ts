@@ -5,6 +5,7 @@ const zh = {
   autoSubmittedDetail: '这份小小的好事，已经有人能遇见了。',
   autoScheduled: '会在约定的日子，被某个人遇见。',
   termNeedsChange: '这段文字暂时不能使用，请换一种表达。',
+  tagNotApproved: '这个标签尚未通过审核或已被隐藏，请重新选择。',
   submissionsPaused: '这里暂时歇一会儿，投稿已暂停。',
   moduleClosed: '这个小角落暂时休息中。',
   language: '语言',
@@ -138,6 +139,8 @@ const en: Copy = {
   autoSubmittedDetail: 'Someone can find it now.',
   autoScheduled: 'Someone will find it when its day arrives.',
   termNeedsChange: 'This wording cannot be used right now. Please try another.',
+  tagNotApproved:
+    'This tag is awaiting review or hidden. Please choose another.',
   submissionsPaused: 'Taking a little break. Submissions are paused.',
   moduleClosed: 'This little corner is taking a break.',
   language: 'Language',
@@ -275,6 +278,8 @@ const ja: Copy = {
   autoSubmittedDetail: 'もう誰かが見つけられます。',
   autoScheduled: '約束の日に、誰かへ届きます。',
   termNeedsChange: 'この表現は今は使えません。別の言葉に変えてみてください。',
+  tagNotApproved:
+    'このタグは審査中または非表示です。別のタグを選んでください。',
   submissionsPaused: 'ただいま投稿をお休みしています。',
   moduleClosed: 'この小さな場所は、しばらくお休み中です。',
   language: '言語',

@@ -23,18 +23,22 @@ import { provenanceSql } from './provenance';
 const posts = sql`select c.id, 'content' as target, c.kind, c.locale,
   c.payload->>'title' as title, c.payload->>'body' as body, coalesce(c.payload->>'bug','') as bug,
   c.status, c.version, c.created_at as "createdAt", c.available_at as "availableAt",
-  coalesce(left(c.owner_id::text,8),'') as "ownerRef", coalesce((c.payload->>'seed')::boolean,false) as seed,
+  coalesce(left(c.owner_id::text,8),'') as "ownerRef", coalesce(a.username,'') as "authorUsername",
+  coalesce((c.payload->>'seed')::boolean,false) as seed,
   coalesce(c.payload->'reviewFlags','[]'::jsonb) as flags,
   (select count(*)::int from reports r where r.content_id=c.id and r.resolution='open') as reports,
   c.payload - array['title','body','bug','reviewFlags','seed'] as metadata,
-  ${provenanceSql('public.content', 'c')} as provenance from content c`;
-const receipts = sql`select b.id, 'receipt' as target, c.kind, c.locale,
-  c.payload->>'title' as title, b.receipt as body, '' as bug, b.status, b.version,
-  b.created_at as "createdAt", b.created_at as "availableAt", left(b.session_id::text,8) as "ownerRef",
-  false as seed, b.review_flags as flags, 0 as reports,
-  jsonb_build_object('contentId',b.content_id,'completed',b.completed) as metadata,
-  ${provenanceSql('public.borrows', 'b')} as provenance
-  from borrows b join content c on c.id=b.content_id where b.receipt<>'' or b.status='deleted'`;
+  ${provenanceSql('public.content', 'c')} as provenance from content c
+  left join accounts a on a.user_id=c.owner_id`;
+const receipts = sql`select r.id, 'receipt' as target, c.kind, c.locale,
+ c.payload->>'title' as title,r.body,'' as bug,r.status,r.version,
+ r.created_at as "createdAt",r.created_at as "availableAt",left(b.session_id::text,8) as "ownerRef",
+ coalesce(a.username,'') as "authorUsername",
+ false as seed,r.review_flags as flags,0 as reports,
+ jsonb_build_object('contentId',b.content_id,'completed',b.completed,'borrowId',b.id) as metadata,
+ ${provenanceSql('public.receipts', 'r')} as provenance
+ from receipts r join borrows b on b.id=r.borrow_id join content c on c.id=b.content_id
+ left join accounts a on a.user_id=b.session_id`;
 const all = sql`${posts} union all ${receipts}`;
 const escaped = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 const item = (row: Record<string, unknown>): AdminItem =>
@@ -84,8 +88,10 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
     limit: q.limit,
   });
   const reportSource = sql`select r.content_id as "contentId", left(r.session_id::text,8) as "reporterRef",
+    coalesce(a.username,'') as "reporterUsername",
     r.reason, r.created_at as "createdAt", r.resolution, r.resolved_at as "resolvedAt",
-    c.payload->>'title' as title, c.kind, c.status, c.version from reports r join content c on c.id=r.content_id`;
+    c.payload->>'title' as title, c.kind, c.status, c.version from reports r join content c on c.id=r.content_id
+    left join accounts a on a.user_id=r.session_id`;
   const reportRow = (row: Record<string, unknown>) =>
     ({
       ...row,
@@ -246,7 +252,7 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
         for (const change of [...changes].sort((a, b) =>
           a.id.localeCompare(b.id),
         )) {
-          const table = change.target === 'content' ? s.content : s.borrows;
+          const table = change.target === 'content' ? s.content : s.receipts;
           const [row] = await tx
             .select({
               id: table.id,
@@ -301,7 +307,7 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
         );
         // Validate and lock the whole batch before removing anything.
         for (const change of ordered) {
-          const table = change.target === 'content' ? s.content : s.borrows;
+          const table = change.target === 'content' ? s.content : s.receipts;
           const [row] = await tx
             .select()
             .from(table)
@@ -321,11 +327,17 @@ export function createPostgresAdmin(db: PostgresJsDatabase): AdminRepository {
             .where(eq(s.borrows.contentId, change.id))
             .for('update');
           for (const row of children) erased.add(row.id);
+          const notes = await tx
+            .select({ id: s.receipts.id })
+            .from(s.receipts)
+            .innerJoin(s.borrows, eq(s.receipts.borrowId, s.borrows.id))
+            .where(eq(s.borrows.contentId, change.id));
+          for (const row of notes) erased.add(row.id);
           await tx.delete(s.content).where(eq(s.content.id, change.id));
           // Foreign keys remove the associated interactions and reports.
         }
         for (const change of ordered.filter((c) => c.target === 'receipt'))
-          await tx.delete(s.borrows).where(eq(s.borrows.id, change.id));
+          await tx.delete(s.receipts).where(eq(s.receipts.id, change.id));
         // Include database-editor snapshots and composite report identifiers.
         // A purge deliberately leaves no audit copy of the erased records.
         const ids = sql.join(

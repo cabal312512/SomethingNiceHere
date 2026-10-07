@@ -4,17 +4,23 @@ import './data-badges.css';
 export function SourceBadges({
   provenance,
   context = 'content',
+  identity,
 }: {
   provenance: RecordProvenance;
   context?: string;
+  identity?: { kind: 'account' | 'anonymous'; username?: string };
 }) {
   const label = {
-    seed: '初始内容',
+    seed: context === 'tags' ? '预设标签' : '初始内容',
     admin: '后台添加',
     user:
-      context === 'content' || context === 'receipt' || context === 'borrows'
-        ? '用户投稿'
-        : '访客产生',
+      context === 'tags'
+        ? '用户提议'
+        : context === 'content' ||
+            context === 'receipt' ||
+            context === 'borrows'
+          ? '用户投稿'
+          : '访客产生',
     system: '系统生成',
     test: '测试数据',
     unknown: '来源未记录',
@@ -22,15 +28,29 @@ export function SourceBadges({
   return (
     <span className="source-tags">
       <span
-        className={`data-tag source-${provenance.origin}`}
+        className={`data-tag source-${provenance.origin}${provenance.origin === 'user' && identity ? ` identity-${identity.kind}` : ''}`}
         title={
           provenance.origin === 'user'
-            ? '来自访客身份；不代表已验证真实人数或排除浏览器测试。'
+            ? identity?.kind === 'account'
+              ? `关联注册账号${identity.username ? '：' + identity.username : ''}。`
+              : '来自匿名数据身份；不代表已验证真实人数或排除浏览器测试。'
             : undefined
         }
       >
-        {label}
+        {provenance.origin === 'user' && identity
+          ? identity.kind === 'account'
+            ? '注册账号'
+            : '匿名用户'
+          : label}
       </span>
+      {identity && provenance.origin !== 'user' && (
+        <span
+          className={`data-tag identity-${identity.kind}`}
+          title={identity.username}
+        >
+          {identity.kind === 'account' ? '注册账号' : '匿名用户'}
+        </span>
+      )}
       {provenance.adminEdited && (
         <span
           className="data-tag source-edited"

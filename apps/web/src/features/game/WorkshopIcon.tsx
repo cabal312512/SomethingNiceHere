@@ -9,6 +9,8 @@ export type WorkshopIconName =
   | 'shape'
   | 'random'
   | 'automatic'
+  | 'slow'
+  | 'surprises'
   | 'center';
 const paths: Record<WorkshopIconName, string> = {
   hand: 'M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-3 6-6 6h-2c-3 0-4-2-6-4l-3-4a1.5 1.5 0 0 1 2-2l3 3',
@@ -22,6 +24,7 @@ const paths: Record<WorkshopIconName, string> = {
     'M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10Zm7 1-2 3M3 19l3-2',
   storm: 'M3 8h12a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M5 16h5a3 3 0 1 1-3 3',
   crusher: 'M4 4h16v7H4V4Zm6 7v10h4V11M2 15l3-1m17 1-3-1',
+  press: 'M4 4v16m16-16v16M2 4h4M2 20h4M18 4h4M18 20h4M8 9l3 3-3 3m8-6-3 3 3 3',
   tilt: 'm9 3 9 3-5 15-9-3L9 3Zm0 12 2 1M3 4 1 8m20 8 2-4',
   sound: 'M3 9h4l5-4v14l-5-4H3V9Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
   mute: 'M3 9h4l5-4v14l-5-4H3V9Zm13 0 6 6m0-6-6 6',
@@ -32,6 +35,9 @@ const paths: Record<WorkshopIconName, string> = {
     'M3 6h3c4 0 8 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-4-4 4 4-4 4',
   automatic:
     'M12 12c-2-3-4-5-6-5a5 5 0 0 0 0 10c3 0 4-3 6-5s4-5 6-5a5 5 0 0 1 0 10c-3 0-4-3-6-5Z',
+  slow: 'M4 15c0-4 3-7 7-7s7 3 7 7H4Zm3 0v3m7-3v3m4-7c3 0 4 2 4 4h-4M9 8V5m5 3V5',
+  surprises:
+    'M12 3c0 5 4 9 9 9-5 0-9 4-9 9 0-5-4-9-9-9 5 0 9-4 9-9Zm7 0v4m-2-2h4',
   center:
     'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 1v4m0 14v4M1 12h4m14 0h4M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
 };

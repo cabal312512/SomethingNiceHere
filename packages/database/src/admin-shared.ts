@@ -2,7 +2,11 @@ import type { ContentRecord, BorrowRecord } from '@snh/contracts';
 import type { AdminItem, AdminQuery, Page } from '@snh/contracts/admin';
 import { reviewFlags } from '@snh/domain';
 
-export function contentItem(row: ContentRecord, reports = 0): AdminItem {
+export function contentItem(
+  row: ContentRecord,
+  reports = 0,
+  authorUsername?: string,
+): AdminItem {
   return {
     id: row.id,
     target: 'content',
@@ -16,6 +20,7 @@ export function contentItem(row: ContentRecord, reports = 0): AdminItem {
     createdAt: row.createdAt,
     availableAt: row.availableAt,
     ownerRef: row.ownerId?.slice(0, 8) ?? '',
+    authorUsername,
     seed: row.seed,
     provenance: {
       origin: row.seed ? 'seed' : row.ownerId ? 'user' : 'unknown',
@@ -39,6 +44,7 @@ export function contentItem(row: ContentRecord, reports = 0): AdminItem {
 export function receiptItem(
   row: BorrowRecord,
   parent: ContentRecord,
+  authorUsername?: string,
 ): AdminItem {
   return {
     id: row.id,
@@ -53,6 +59,7 @@ export function receiptItem(
     createdAt: row.createdAt,
     availableAt: row.createdAt,
     ownerRef: row.sessionId.slice(0, 8),
+    authorUsername,
     seed: false,
     provenance: { origin: 'user', adminEdited: false, editedAt: null },
     flags: reviewFlags(row.receipt),

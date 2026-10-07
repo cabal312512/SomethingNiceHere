@@ -247,6 +247,20 @@ class Body {
     }
     return out;
   }
+  renderPolygon() {
+    return this.polygon();
+  }
+  visualMetrics() {
+    const w = this.circle
+      ? this.circle * 2
+      : Math.max(...this.local.map((p) => p.x)) -
+        Math.min(...this.local.map((p) => p.x));
+    const h = this.circle
+      ? this.circle * 2
+      : Math.max(...this.local.map((p) => p.y)) -
+        Math.min(...this.local.map((p) => p.y));
+    return { w, h, r: Math.max(w, h) };
+  }
   static rectangle(x, y, w, h, o = {}) {
     return new Body(
       x,
@@ -685,7 +699,7 @@ class World {
   }
   step(dt) {
     for (const b of this.bodies) {
-      if (!b.sleeping) {
+      if (!b.static && !b.sleeping) {
         b.vx += (this.gravityX + b.fx * b.invMass) * dt;
         b.vy += (this.gravity + b.fy * b.invMass) * dt;
         b.omega += b.torque * b.invInertia * dt;
@@ -786,6 +800,7 @@ class World {
     }
   }
   contain(b) {
+    if (b.static) return;
     b.sync();
     const q = b.aabb;
     const dx =

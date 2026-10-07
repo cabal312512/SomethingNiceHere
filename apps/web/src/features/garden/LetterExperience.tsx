@@ -35,7 +35,11 @@ function LetterScene({
             ? { opacity: 0, y: reduced ? 0 : 65, scale: 0.97 }
             : { opacity: 1, y: 0, scale: 1 }
         }
-        transition={{ duration: 0.6, delay: opened && !reduced ? 0.55 : 0 }}
+        transition={{
+          duration: 0.6,
+          delay: opened && !reduced ? 0.55 : 0,
+          y: { duration: 0.45, delay: 0, ease: [0.22, 1, 0.36, 1] },
+        }}
         aria-hidden={opened}
         inert={opened}
       >
@@ -51,8 +55,23 @@ function LetterScene({
           aria-hidden="true"
           animate={{ rotateX: opened && !reduced ? 180 : 0 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        />
+        >
+          <svg
+            className="envelope-flap-edge"
+            viewBox="0 0 338 110"
+            preserveAspectRatio="none"
+          >
+            <path d="M0 0H338L169 110Z" />
+          </svg>
+        </motion.div>
         <div className="envelope-front" aria-hidden="true">
+          <svg
+            className="envelope-creases"
+            viewBox="0 0 338 217"
+            preserveAspectRatio="none"
+          >
+            <path d="M0 14 169 124 338 14" />
+          </svg>
           <span className="envelope-address">
             {choiceLabel('condition', item.condition, locale)}
           </span>

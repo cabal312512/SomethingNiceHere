@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ContentTopics } from './taxonomy';
+import type { ContentTopics, TermScope } from './taxonomy';
 import { normalizeTerm } from './taxonomy';
 export * from './taxonomy';
 
@@ -167,8 +167,85 @@ export const termSchema = z
     scope: z.enum(['mood', 'category', 'condition']),
     value: customTermSchema,
     target: z.string().max(32).nullable().optional(),
+    locale: localeSchema.default('zh'),
   })
   .strict();
+
+export const tagQuerySchema = z.object({
+  scope: z.enum(['mood', 'category', 'condition']).optional(),
+  status: z
+    .enum(['all', 'pending', 'published', 'rejected', 'hidden', 'deleted'])
+    .default('all'),
+  q: z.string().trim().max(100).default(''),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  sort: z.enum(['newest', 'oldest', 'label', 'status']).default('newest'),
+});
+export const adminTagSchema = z
+  .object({
+    scope: z.enum(['mood', 'category', 'condition']),
+    label: customTermSchema,
+    locale: localeSchema.default('zh'),
+    translations: z
+      .object({
+        zh: plainText(1, 80).optional(),
+        en: plainText(1, 80).optional(),
+        ja: plainText(1, 80).optional(),
+        ko: plainText(1, 80).optional(),
+      })
+      .strict()
+      .default({}),
+    aliases: z.array(customTermSchema).max(24).default([]),
+    target: z.string().max(32).nullable().default(null),
+    status: z
+      .enum(['pending', 'published', 'rejected', 'hidden', 'deleted'])
+      .default('published'),
+    acknowledgeRisk: z.boolean().default(false),
+  })
+  .strict();
+export const updateTagSchema = adminTagSchema
+  .omit({ scope: true })
+  .extend({ version: z.number().int().nonnegative() });
+export type TagRecord = {
+  id: string;
+  scope: TermScope;
+  value: string;
+  label: string;
+  normalized: string;
+  locale: Locale;
+  translations: Partial<Record<Locale, string>>;
+  aliases: string[];
+  target: string | null;
+  status: Status;
+  reviewFlags: string[];
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  provenance: import('./admin').RecordProvenance;
+};
+export type PublicTag = Pick<
+  TagRecord,
+  'scope' | 'value' | 'label' | 'translations' | 'aliases' | 'target'
+>;
+export function sharedTagLinks(
+  tags: PublicTag[],
+): import('./taxonomy').TermLink[] {
+  return tags.flatMap((tag) =>
+    [
+      tag.value.replace(/^custom:/u, ''),
+      tag.label,
+      ...tag.aliases,
+      ...Object.values(tag.translations),
+    ].map((term) => ({
+      scope: tag.scope,
+      term,
+      target: tag.target ?? tag.value,
+    })),
+  );
+}
+export type TagQuery = z.infer<typeof tagQuerySchema>;
+export type AdminTagInput = z.infer<typeof adminTagSchema>;
+export type UpdateTagInput = z.infer<typeof updateTagSchema>;
 
 export const contributionSchema = z
   .object({
@@ -237,6 +314,7 @@ export type Status = z.infer<typeof statusSchema>;
 export type Condition = z.infer<typeof conditionSchema>;
 export type ReportReason = z.infer<typeof reportSchema>['reason'];
 export type ContentRecord = Omit<Contribution, 'website' | 'delayDays'> & {
+  originSnapshot?: Origin | null;
   id: string;
   ownerId: string | null;
   status: Status;
@@ -249,7 +327,7 @@ export type ContentRecord = Omit<Contribution, 'website' | 'delayDays'> & {
 };
 export type PublicContent = Omit<
   ContentRecord,
-  'ownerId' | 'status' | 'reviewFlags'
+  'ownerId' | 'status' | 'reviewFlags' | 'originSnapshot'
 > & { origin?: Origin };
 export type ContentStats = {
   borrowed: number;
@@ -257,6 +335,7 @@ export type ContentStats = {
   receipts: { id: string; body: string; origin?: Origin }[];
 };
 export type Session = {
+  mergedIntoId?: string | null;
   id: string;
   tokenHash: string;
   createdAt: number;
@@ -278,6 +357,14 @@ export type SessionView = { csrf: string; expiresAt: number };
 export type ApiErrorBody = { error: { code: string; requestId: string } };
 
 export type Backup = {
+  account?: { username: string };
+  receipts?: {
+    id: string;
+    contentId: string;
+    body: string;
+    status: Status;
+    createdAt: number;
+  }[];
   format: 'something-nice-here';
   version: 1;
   exportedAt: string;

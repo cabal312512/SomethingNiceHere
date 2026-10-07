@@ -154,7 +154,13 @@ describe('automatic moderation', () => {
       });
     expect(
       (await send('/api/pocket/terms', { scope: 'mood', value: topic })).status,
-    ).toBe(400);
+    ).toBe(200);
+    const proposed = repo.state.tags!.find((row) => row.label === topic)!;
+    expect(proposed.status).toBe('pending');
+    expect(proposed.reviewFlags.length).toBeGreaterThan(0);
+    expect(
+      (await repo.tags.published()).some((row) => row.value === proposed.value),
+    ).toBe(false);
     const profile = profileSchema.parse({
       origin: { mode: 'custom', label: topic },
     });

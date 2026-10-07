@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contentTopics,
+  adminTagSchema,
   contributionSchema,
   discoverSchema,
   normalizeTerm,
@@ -14,7 +15,7 @@ import { GardenService, matches } from '../../packages/domain/src';
 import { MemoryRepository } from '../../packages/database/src/memory';
 import { seedContent } from '../../packages/database/src/seed';
 
-describe('curated topics and personal wording', () => {
+describe('curated topics and shared wording', () => {
   it('normalizes presentation differences and recognizes multilingual phrases', () => {
     expect(normalizeTerm('custom: ＣＡＴＳ！ ')).toBe('cats');
     for (const word of [
@@ -97,6 +98,13 @@ describe('curated topics and personal wording', () => {
       expiresAt: 1,
       profile,
     });
+    await repo.tags.create(
+      adminTagSchema.parse({
+        scope: 'mood',
+        label: '电量见底',
+        target: 'tired',
+      }),
+    );
     const { id: postId } = await service.submit(
       contributionSchema.parse({
         kind: 'borrow',
@@ -111,9 +119,11 @@ describe('curated topics and personal wording', () => {
     expect(post.moods).toEqual(['custom:电量见底']);
     expect(post.topics?.mood).toEqual(['tired']);
     expect(
-      (await service.discover(
-        discoverSchema.parse({ kind: 'borrow', locale: 'zh' }),
-      ))?.id,
+      (
+        await service.discover(
+          discoverSchema.parse({ kind: 'borrow', locale: 'zh' }),
+        )
+      )?.id,
     ).toBe(postId);
     await repo.moderate(postId, 'content', 'published');
     const query = discoverSchema.parse({ kind: 'borrow', locale: 'zh' });

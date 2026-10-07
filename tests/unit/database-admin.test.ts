@@ -258,19 +258,20 @@ describe.skipIf(!url)('protected database explorer', () => {
     const contentId = ids[0]!;
     const borrowId = crypto.randomUUID();
     await connection.client`insert into borrows (id,content_id,session_id,created_at) values (${borrowId},${contentId},${sessionId},${Date.now()})`;
-    let receipt = (await rows('public.borrows', borrowId)).items[0]!;
+    await connection.client`insert into receipts(id,borrow_id,body,created_at) values (${borrowId},${borrowId},'原来的回执',${Date.now()})`;
+    let receipt = (await rows('public.receipts', borrowId)).items[0]!;
     await explorer.mutate(
       owner,
-      'public.borrows',
+      'public.receipts',
       input(
         'update',
-        'public.borrows',
-        { receipt: '今天的小小尝试完成了。', completed: true },
+        'public.receipts',
+        { body: '今天的小小尝试完成了。' },
         receipt.key,
         receipt.revision,
       ),
     );
-    receipt = (await rows('public.borrows', borrowId)).items[0]!;
+    receipt = (await rows('public.receipts', borrowId)).items[0]!;
     expect(receipt.values.status).toBe('published');
     expect(receipt.provenance).toMatchObject({
       origin: 'user',
@@ -278,12 +279,12 @@ describe.skipIf(!url)('protected database explorer', () => {
     });
     await explorer.mutate(
       owner,
-      'public.borrows',
-      input('delete', 'public.borrows', {}, receipt.key, receipt.revision),
+      'public.receipts',
+      input('delete', 'public.receipts', {}, receipt.key, receipt.revision),
     );
-    receipt = (await rows('public.borrows', borrowId)).items[0]!;
-    expect(receipt.values.receipt).toBe('今天的小小尝试完成了。');
-    expect(receipt.values.completed).toBe(true);
+    receipt = (await rows('public.receipts', borrowId)).items[0]!;
+    expect(receipt.values.body).toBe('今天的小小尝试完成了。');
+    expect((await rows('public.borrows', borrowId)).total).toBe(1);
     expect(
       (
         await connection.repo.admin.items(
@@ -297,12 +298,12 @@ describe.skipIf(!url)('protected database explorer', () => {
     ).toBe(1);
     await explorer.mutate(
       owner,
-      'public.borrows',
-      input('restore', 'public.borrows', {}, receipt.key, receipt.revision),
+      'public.receipts',
+      input('restore', 'public.receipts', {}, receipt.key, receipt.revision),
     );
-    receipt = (await rows('public.borrows', borrowId)).items[0]!;
+    receipt = (await rows('public.receipts', borrowId)).items[0]!;
     expect(receipt.values.status).toBe('published');
-    expect(receipt.values.receipt).toBe('今天的小小尝试完成了。');
+    expect(receipt.values.body).toBe('今天的小小尝试完成了。');
     await connection.client`insert into reports (content_id,session_id,reason) values (${contentId},${sessionId},'other')`;
     const report = (await rows('public.reports', sessionId)).items[0]!;
     await explorer.mutate(
@@ -348,14 +349,15 @@ describe.skipIf(!url)('protected database explorer', () => {
     expect(original).toBeDefined();
     const receiptId = crypto.randomUUID();
     try {
-      await connection.client`insert into borrows (id,content_id,session_id,created_at,receipt,status) values (${receiptId},${seedId},${sessionId},${Date.now()},'回收站测试回执','published')`;
-      let receipt = (await rows('public.borrows', receiptId)).items[0]!;
+      await connection.client`insert into borrows (id,content_id,session_id,created_at) values (${receiptId},${seedId},${sessionId},${Date.now()})`;
+      await connection.client`insert into receipts(id,borrow_id,body,created_at,status) values (${receiptId},${receiptId},'回收站测试回执',${Date.now()},'published')`;
+      let receipt = (await rows('public.receipts', receiptId)).items[0]!;
       await explorer.mutate(
         owner,
-        'public.borrows',
-        input('delete', 'public.borrows', {}, receipt.key, receipt.revision),
+        'public.receipts',
+        input('delete', 'public.receipts', {}, receipt.key, receipt.revision),
       );
-      receipt = (await rows('public.borrows', receiptId)).items[0]!;
+      receipt = (await rows('public.receipts', receiptId)).items[0]!;
       const change = {
         target: 'receipt' as const,
         id: receiptId,
@@ -370,9 +372,9 @@ describe.skipIf(!url)('protected database explorer', () => {
           { target: 'content', id: seedId, version: original!.version },
         ]),
       ).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
-      expect((await rows('public.borrows', receiptId)).total).toBe(1);
+      expect((await rows('public.receipts', receiptId)).total).toBe(1);
       await connection.repo.admin.purge(owner, [change]);
-      expect((await rows('public.borrows', receiptId)).total).toBe(0);
+      expect((await rows('public.receipts', receiptId)).total).toBe(0);
       expect(
         await connection.repo.admin.detail('receipt', receiptId),
       ).toBeUndefined();
@@ -382,7 +384,8 @@ describe.skipIf(!url)('protected database explorer', () => {
         ).length,
       ).toBe(0);
 
-      await connection.client`insert into borrows (id,content_id,session_id,created_at,receipt,status) values (${receiptId},${seedId},${sessionId},${Date.now()},'随投稿一起删除的回执','published')`;
+      expect((await rows('public.borrows', receiptId)).total).toBe(1);
+      await connection.client`insert into receipts(id,borrow_id,body,created_at,status) values (${receiptId},${receiptId},'随投稿一起删除的回执',${Date.now()},'published')`;
       await connection.client`insert into reports (content_id,session_id,reason) values (${seedId},${sessionId},'other')`;
       const report = (await rows('public.reports', seedId)).items[0]!;
       await explorer.mutate(
@@ -412,7 +415,7 @@ describe.skipIf(!url)('protected database explorer', () => {
       ]);
       await connection.initialize();
       expect((await rows('public.content', seedId)).total).toBe(0);
-      expect((await rows('public.borrows', receiptId)).total).toBe(0);
+      expect((await rows('public.receipts', receiptId)).total).toBe(0);
       expect((await rows('public.reports', seedId)).total).toBe(0);
       expect(
         (
@@ -487,6 +490,255 @@ describe.skipIf(!url)('protected database explorer', () => {
           ),
         );
       else expect(result.items[0]!.key.id).toBe(markedSeed);
+    }
+  });
+  it('edits account contacts, protects hashes and resets passwords without losing identity data', async () => {
+    const identity = crypto.randomUUID(),
+      otherIdentity = crypto.randomUUID();
+    const account = crypto.randomUUID(),
+      otherAccount = crypto.randomUUID();
+    const post = crypto.randomUUID(),
+      name = 'u' + account.replaceAll('-', '').slice(0, 20);
+    const otherName = 'u' + otherAccount.replaceAll('-', '').slice(0, 20);
+    const fakeHash =
+      '$argon2id$v=19$m=65536,t=3,p=1$fixture$nonsecret-test-fixture';
+    try {
+      for (const user of [identity, otherIdentity])
+        await connection.client`insert into sessions(id,token_hash,created_at,expires_at) values(${user},${'fixture:' + user},${Date.now()},0)`;
+      for (const [id, user, username] of [
+        [account, identity, name],
+        [otherAccount, otherIdentity, otherName],
+      ])
+        await connection.client`insert into accounts(id,user_id,username,password_hash,recovery_hash,created_at,updated_at,password_changed_at,recovery_updated_at) values(${id!},${user!},${username!},${fakeHash},'old-recovery-fixture',1,1,1,1)`;
+      await connection.client`insert into content(id,owner_id,kind,locale,status,created_at,available_at,payload) values(${post},${identity},'found','zh','published',1,0,'{"title":"账号资料测试","body":"今天窗边有一片很好看的叶子。","moods":["tired"],"category":"little","minutes":10,"cost":0,"energy":"low","outdoors":false,"condition":"any","bug":""}')`;
+      for (let i = 0; i < 2; i++) {
+        const login = crypto.randomUUID();
+        await connection.client`insert into auth_sessions(id,token_hash,account_id,credential_version,device,created_at,last_seen_at,expires_at) values(${login},${'login:' + login},${account},0,'test device',1,1,9999999999999)`;
+      }
+      await connection.client`insert into credentials(token_hash,session_id,kind,created_at) values(${crypto.randomUUID()},${identity},'recovery',1)`;
+      let row = (await rows('public.accounts', account)).items[0]!;
+      expect(row.values.password_hash).toBe('[已隐藏]');
+      expect(JSON.stringify(row)).not.toContain(fakeHash);
+      await explorer.mutate(
+        owner,
+        'public.accounts',
+        input(
+          'update',
+          'public.accounts',
+          { username: name.toUpperCase(), email: 'owner@example.com' },
+          row.key,
+          row.revision,
+        ),
+      );
+      row = (await rows('public.accounts', account)).items[0]!;
+      expect(row.values.username).toBe(name);
+      expect(row.values.email).toBe('owner@example.com');
+      expect(row.identity).toEqual({ kind: 'account', username: name });
+      expect((await rows('public.content', post)).items[0]!.identity).toEqual({
+        kind: 'account',
+        username: name,
+      });
+      expect((await rows('public.auth_sessions', account)).total).toBe(2);
+      expect(
+        (await rows('public.auth_sessions', account)).items[0]!.key.id,
+      ).toBeTruthy();
+      await expect(
+        explorer.mutate(
+          owner,
+          'public.accounts',
+          input(
+            'update',
+            'public.accounts',
+            { username: otherName },
+            row.key,
+            row.revision,
+          ),
+        ),
+      ).rejects.toMatchObject({ code: 'USERNAME_TAKEN' });
+      await expect(
+        explorer.mutate(
+          owner,
+          'public.accounts',
+          input(
+            'update',
+            'public.accounts',
+            { password_hash: fakeHash },
+            row.key,
+            row.revision,
+          ),
+        ),
+      ).rejects.toMatchObject({ code: 'PROTECTED_FIELD' });
+      await explorer.resetPassword(
+        owner,
+        account,
+        row.revision,
+        fakeHash + '-changed',
+      );
+      const [stored] =
+        await connection.client`select recovery_hash,version from accounts where id=${account}`;
+      expect(stored!.recovery_hash).not.toBe('old-recovery-fixture');
+      expect(stored!.version).toBe(1);
+      expect((await rows('public.auth_sessions', account)).total).toBe(0);
+      expect(
+        (
+          await connection.client`select token_hash from credentials where session_id=${identity} and kind='recovery'`
+        ).length,
+      ).toBe(0);
+      expect(
+        (await rows('public.content', post)).items[0]!.values.owner_id,
+      ).toBe(identity);
+      await expect(
+        explorer.resetPassword(owner, account, row.revision, fakeHash),
+      ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+      row = (await rows('public.accounts', account)).items[0]!;
+      const deletion = input(
+        'delete',
+        'public.accounts',
+        {},
+        row.key,
+        row.revision,
+      );
+      const preview = await explorer.impact('public.accounts', deletion);
+      await explorer.mutate(owner, 'public.accounts', {
+        ...deletion,
+        impactToken: preview.token,
+      });
+      expect((await rows('public.accounts', account)).total).toBe(0);
+      expect((await rows('public.sessions', identity)).total).toBe(1);
+      expect((await rows('public.content', post)).total).toBe(1);
+      expect((await rows('public.content', post)).items[0]!.identity).toEqual({
+        kind: 'anonymous',
+      });
+      const audit =
+        await connection.client`select "before","after" from admin_audit where actor=${owner.username}`;
+      expect(JSON.stringify(audit)).not.toContain('owner@example.com');
+      expect(JSON.stringify(audit)).not.toContain(fakeHash);
+    } finally {
+      await connection.client`delete from sessions where id in (${identity},${otherIdentity})`;
+    }
+  });
+  it('rejects a stale dependency preview and permanently deletes only the selected interaction and receipts', async () => {
+    const post = crypto.randomUUID(),
+      borrow = crypto.randomUUID(),
+      first = crypto.randomUUID(),
+      second = crypto.randomUUID();
+    await connection.client`insert into content(id,kind,locale,status,created_at,available_at,payload) select ${post},kind,locale,'published',1,0,payload from content where id=${ids[0]!}`;
+    await connection.client`insert into borrows(id,content_id,session_id,created_at) values(${borrow},${post},${sessionId},1)`;
+    try {
+      await connection.client`insert into receipts(id,borrow_id,body,created_at) values(${first},${borrow},'第一条回执',1)`;
+      const row = (await rows('public.borrows', borrow)).items[0]!;
+      const deletion = input(
+        'delete',
+        'public.borrows',
+        {},
+        row.key,
+        row.revision,
+      );
+      await expect(
+        explorer.mutate(owner, 'public.borrows', deletion),
+      ).rejects.toMatchObject({ code: 'IMPACT_CHANGED' });
+      const oldPreview = await explorer.impact('public.borrows', deletion);
+      expect(oldPreview.effects).toContainEqual(
+        expect.objectContaining({
+          table: 'public.receipts',
+          count: 1,
+          action: 'delete',
+        }),
+      );
+      await connection.client`insert into receipts(id,borrow_id,body,created_at) values(${second},${borrow},'第二条回执',1)`;
+      await expect(
+        explorer.mutate(owner, 'public.borrows', {
+          ...deletion,
+          impactToken: oldPreview.token,
+        }),
+      ).rejects.toMatchObject({ code: 'IMPACT_CHANGED' });
+      expect((await rows('public.receipts', borrow)).total).toBe(2);
+      const freshPreview = await explorer.impact('public.borrows', deletion);
+      await explorer.mutate(owner, 'public.borrows', {
+        ...deletion,
+        impactToken: freshPreview.token,
+      });
+      expect((await rows('public.borrows', borrow)).total).toBe(0);
+      expect((await rows('public.receipts', borrow)).total).toBe(0);
+      expect((await rows('public.content', post)).total).toBe(1);
+    } finally {
+      await connection.client`delete from borrows where id=${borrow}`;
+      await connection.client`delete from content where id=${post}`;
+    }
+  });
+  it('preserves detached post origin or cascades account data with an exact preview', async () => {
+    for (const mode of ['keep', 'cascade'] as const) {
+      const identity = crypto.randomUUID(),
+        alias = crypto.randomUUID(),
+        account = crypto.randomUUID();
+      const post = crypto.randomUUID(),
+        ownBorrow = crypto.randomUUID(),
+        otherBorrow = crypto.randomUUID(),
+        receipt = crypto.randomUUID();
+      try {
+        await connection.client`insert into sessions(id,token_hash,created_at,expires_at,profile) values(${identity},${'fixture:' + identity},1,0,'{"origin":{"mode":"custom","label":"窗边"},"terms":{"mood":[],"category":[],"condition":[]},"termLinks":[]}')`;
+        await connection.client`insert into sessions(id,token_hash,created_at,expires_at,merged_into_id) values(${alias},${'fixture:' + alias},1,0,${identity})`;
+        if (mode === 'cascade')
+          await connection.client`insert into accounts(id,user_id,username,password_hash,recovery_hash,created_at,updated_at,password_changed_at,recovery_updated_at) values(${account},${identity},${'u' + account.replaceAll('-', '').slice(0, 20)},'test-hash','test-recovery',1,1,1,1)`;
+        await connection.client`insert into content(id,owner_id,kind,locale,status,created_at,available_at,payload) select ${post},${identity},kind,locale,'published',1,0,payload from content where id=${ids[0]!}`;
+        await connection.client`insert into borrows(id,content_id,session_id,created_at) values(${ownBorrow},${post},${identity},1),(${otherBorrow},${post},${sessionId},1)`;
+        await connection.client`insert into receipts(id,borrow_id,body,created_at) values(${receipt},${otherBorrow},'其他人的回执',1)`;
+        const table = mode === 'keep' ? 'public.sessions' : 'public.accounts';
+        const row = (await rows(table, mode === 'keep' ? identity : account))
+          .items[0]!;
+        const deletion = {
+          ...input('delete', table, {}, row.key, row.revision),
+          deletionMode: mode,
+        };
+        if (mode === 'cascade') {
+          const identityRow = (await rows('public.sessions', identity))
+            .items[0]!;
+          await expect(
+            explorer.impact(
+              'public.sessions',
+              input(
+                'delete',
+                'public.sessions',
+                {},
+                identityRow.key,
+                identityRow.revision,
+              ),
+            ),
+          ).rejects.toMatchObject({ code: 'IDENTITY_HAS_ACCOUNT' });
+        }
+        const preview = await explorer.impact(table, deletion);
+        expect(preview.effects).toContainEqual(
+          expect.objectContaining({
+            table: 'public.content',
+            count: 1,
+            action: mode === 'keep' ? 'update' : 'delete',
+          }),
+        );
+        await explorer.mutate(owner, table, {
+          ...deletion,
+          impactToken: preview.token,
+        });
+        expect((await rows('public.sessions', identity)).total).toBe(0);
+        expect((await rows('public.sessions', alias)).total).toBe(0);
+        expect((await rows('public.borrows', ownBorrow)).total).toBe(0);
+        if (mode === 'keep') {
+          const preserved = (await rows('public.content', post)).items[0]!;
+          expect(preserved.values.owner_id).toBeNull();
+          expect(
+            (preserved.values.payload as Record<string, unknown>)
+              .originSnapshot,
+          ).toEqual({ label: '窗边', custom: true });
+          expect((await rows('public.borrows', otherBorrow)).total).toBe(1);
+          expect((await rows('public.receipts', receipt)).total).toBe(1);
+        } else {
+          expect((await rows('public.content', post)).total).toBe(0);
+          expect((await rows('public.borrows', otherBorrow)).total).toBe(0);
+          expect((await rows('public.receipts', receipt)).total).toBe(0);
+        }
+      } finally {
+        await connection.client`delete from content where id=${post}`;
+        await connection.client`delete from sessions where id in (${identity},${alias})`;
+      }
     }
   });
 });

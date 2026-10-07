@@ -62,18 +62,114 @@ async function auth(): Promise<Record<string, string>> {
 async function write<T>(
   action: (headers: Record<string, string>) => Promise<T>,
 ): Promise<T> {
+  const headers = await auth();
+  const used = session;
   try {
-    return await action(await auth());
+    return await action(headers);
   } catch (error) {
     if (
       error instanceof ApiError &&
       (error.code === 'SESSION_EXPIRED' || error.code === 'CSRF_DENIED')
-    )
-      session = undefined;
+    ) {
+      // These failures occur before a mutation. Refresh once; never retry a
+      // timeout or an ambiguous response that could duplicate a submission.
+      if (session === used) session = undefined;
+      return action(await auth());
+    }
     throw error;
   }
 }
+async function identityRead<T>(action: () => Promise<T>): Promise<T> {
+  await auth();
+  const used = session;
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'SESSION_EXPIRED') {
+      if (session === used) session = undefined;
+      await auth();
+      return action();
+    }
+    throw error;
+  }
+}
+async function accountRead<T>(path: string): Promise<T> {
+  return identityRead(async () =>
+    read<T>(
+      await fetch('/api/account/' + path, { credentials: 'same-origin' }),
+    ),
+  );
+}
+async function accountWrite<T = { ok: boolean }>(
+  path: string,
+  json: unknown = {},
+  method = 'POST',
+  change = false,
+): Promise<T> {
+  const result = await write(async (headers) =>
+    read<T>(
+      await fetch('/api/account/' + path, {
+        method,
+        credentials: 'same-origin',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: method === 'DELETE' ? undefined : JSON.stringify(json),
+      }),
+    ),
+  );
+  if (change) session = undefined;
+  return result;
+}
 export const api = {
+  account: () =>
+    accountRead<import('@snh/contracts/account').AccountContext>('view'),
+  captcha: (purpose: 'login' | 'register' | 'reset') =>
+    accountRead<{ challenge: string; image: string; expiresAt: number }>(
+      'captcha?purpose=' + purpose,
+    ),
+  register: (json: {
+    username: string;
+    password: string;
+    challenge: string;
+    captcha: string;
+    merge: boolean;
+  }) => accountWrite<{ recoveryCode: string }>('register', json, 'POST', true),
+  login: (json: {
+    username: string;
+    password: string;
+    challenge: string;
+    captcha: string;
+  }) => accountWrite('login', json, 'POST', true),
+  logout: () => accountWrite('logout', {}, 'POST', true),
+  merge: () =>
+    accountWrite<{ merged: import('@snh/contracts/account').PocketCounts }>(
+      'merge',
+      {},
+      'POST',
+      true,
+    ),
+  email: (email: string) => accountWrite('email', { email }, 'PUT'),
+  password: (currentPassword: string, password: string) =>
+    accountWrite('password', { currentPassword, password }, 'POST', true),
+  recoveryCode: (currentPassword: string) =>
+    accountWrite<{ recoveryCode: string }>(
+      'recovery-code',
+      { currentPassword },
+      'POST',
+      true,
+    ),
+  resetPassword: (json: {
+    username: string;
+    password: string;
+    recoveryCode: string;
+    challenge: string;
+    captcha: string;
+  }) => accountWrite<{ recoveryCode: string }>('reset', json, 'POST', true),
+  revokeDevice: (id: string) =>
+    accountWrite('sessions/' + id, {}, 'DELETE', true),
+  revokeOtherDevices: () => accountWrite('sessions/revoke-others'),
+  closeAccount: (currentPassword: string, mode: 'keep' | 'erase') =>
+    accountWrite('close', { currentPassword, mode }, 'POST', true),
+  tags: () => unwrap(client().api.tags.$get()),
   async discover(query: Discover) {
     const params = Object.fromEntries(
       Object.entries(query)
@@ -113,12 +209,10 @@ export const api = {
       ),
     ),
   async mine() {
-    await auth();
-    return unwrap(client().api.mine.$get());
+    return identityRead(() => unwrap(client().api.mine.$get()));
   },
   async profile() {
-    await auth();
-    return unwrap(client().api.pocket.profile.$get());
+    return identityRead(() => unwrap(client().api.pocket.profile.$get()));
   },
   updateProfile: (json: Profile) =>
     write((headers) =>
@@ -128,11 +222,12 @@ export const api = {
     scope: 'mood' | 'category' | 'condition',
     value: string,
     target?: string | null,
+    locale: 'zh' | 'en' | 'ja' | 'ko' = 'zh',
   ) =>
     write((headers) =>
       unwrap(
         client().api.pocket.terms.$post(
-          { json: { scope, value, target } },
+          { json: { scope, value, target, locale } },
           { headers },
         ),
       ),

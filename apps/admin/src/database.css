@@ -304,6 +304,51 @@
   padding: 12px 0;
   border-top: 1px solid #bbb;
 }
+.db-impact {
+  padding: 12px;
+  border: 1px solid #aaa;
+  background: #f7f7f7;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.db-impact h3 {
+  font-size: 14px;
+}
+.db-impact table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.db-impact th,
+.db-impact td {
+  padding: 6px;
+  border: 1px solid #ccc;
+}
+.db-impact code {
+  display: block;
+  font-size: 11px;
+}
+.db-impact ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.db-delete-options {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #bbb;
+}
+.db-editor .db-delete-options label,
+.db-editor .db-inline-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.db-editor :is(.db-delete-options, .db-inline-check) input {
+  width: auto;
+  flex-shrink: 0;
+}
 @media (max-width: 640px) {
   .db-edit-fields,
   .db-change-preview section > div {

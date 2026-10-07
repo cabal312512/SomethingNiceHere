@@ -1,0 +1,674 @@
+[
+  {
+    "id": "30000000-0000-4000-8000-000000000001",
+    "scope": "mood",
+    "value": "tired",
+    "label": "有点累",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点累",
+      "en": "A little tired",
+      "ja": "少し疲れた",
+      "ko": "조금 지쳐요"
+    },
+    "target": "tired"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000002",
+    "scope": "mood",
+    "value": "bored",
+    "label": "有点无聊",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点无聊",
+      "en": "A little bored",
+      "ja": "ちょっと退屈",
+      "ko": "심심해요"
+    },
+    "target": "bored"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000003",
+    "scope": "mood",
+    "value": "lonely",
+    "label": "一个人",
+    "locale": "zh",
+    "translations": {
+      "zh": "一个人",
+      "en": "On my own",
+      "ja": "ひとりの時間",
+      "ko": "혼자 있어요"
+    },
+    "target": "lonely"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000004",
+    "scope": "mood",
+    "value": "stuck",
+    "label": "开始不了",
+    "locale": "zh",
+    "translations": {
+      "zh": "开始不了",
+      "en": "Hard to start",
+      "ja": "始められない",
+      "ko": "시작이 어려워요"
+    },
+    "target": "stuck"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000005",
+    "scope": "mood",
+    "value": "rain",
+    "label": "下雨了",
+    "locale": "zh",
+    "translations": {
+      "zh": "下雨了",
+      "en": "It is raining",
+      "ja": "雨の日",
+      "ko": "비가 와요"
+    },
+    "target": "rain"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000006",
+    "scope": "mood",
+    "value": "unlucky",
+    "label": "有点倒霉",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点倒霉",
+      "en": "A bit unlucky",
+      "ja": "ついてない日",
+      "ko": "잘 안 풀려요"
+    },
+    "target": "unlucky"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000007",
+    "scope": "mood",
+    "value": "anxious",
+    "label": "有点焦虑",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点焦虑",
+      "en": "Anxious",
+      "ja": "少し不安",
+      "ko": "불안해요"
+    },
+    "target": "anxious"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000008",
+    "scope": "mood",
+    "value": "restless",
+    "label": "静不下来",
+    "locale": "zh",
+    "translations": {
+      "zh": "静不下来",
+      "en": "Restless",
+      "ja": "落ち着かない",
+      "ko": "마음이 바빠요"
+    },
+    "target": "restless"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000009",
+    "scope": "mood",
+    "value": "overwhelmed",
+    "label": "事情太多",
+    "locale": "zh",
+    "translations": {
+      "zh": "事情太多",
+      "en": "Overwhelmed",
+      "ja": "いっぱいいっぱい",
+      "ko": "벅차요"
+    },
+    "target": "overwhelmed"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000010",
+    "scope": "mood",
+    "value": "homesick",
+    "label": "想家了",
+    "locale": "zh",
+    "translations": {
+      "zh": "想家了",
+      "en": "Missing home",
+      "ja": "家が恋しい",
+      "ko": "집이 그리워요"
+    },
+    "target": "homesick"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000011",
+    "scope": "mood",
+    "value": "sleepy",
+    "label": "没睡醒",
+    "locale": "zh",
+    "translations": {
+      "zh": "没睡醒",
+      "en": "Sleepy",
+      "ja": "眠たい",
+      "ko": "졸려요"
+    },
+    "target": "sleepy"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000012",
+    "scope": "mood",
+    "value": "uncertain",
+    "label": "拿不定主意",
+    "locale": "zh",
+    "translations": {
+      "zh": "拿不定主意",
+      "en": "Unsure",
+      "ja": "迷っている",
+      "ko": "잘 모르겠어요"
+    },
+    "target": "uncertain"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000013",
+    "scope": "mood",
+    "value": "scattered",
+    "label": "注意力跑远了",
+    "locale": "zh",
+    "translations": {
+      "zh": "注意力跑远了",
+      "en": "Distracted",
+      "ja": "気が散る",
+      "ko": "집중이 안 돼요"
+    },
+    "target": "scattered"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000014",
+    "scope": "mood",
+    "value": "blue",
+    "label": "有点低落",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点低落",
+      "en": "Feeling blue",
+      "ja": "少ししょんぼり",
+      "ko": "조금 울적해요"
+    },
+    "target": "blue"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000015",
+    "scope": "mood",
+    "value": "celebrating",
+    "label": "想庆祝一下",
+    "locale": "zh",
+    "translations": {
+      "zh": "想庆祝一下",
+      "en": "Celebrating",
+      "ja": "お祝いしたい",
+      "ko": "축하하고 싶어요"
+    },
+    "target": "celebrating"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000016",
+    "scope": "mood",
+    "value": "curious",
+    "label": "想找点新鲜的",
+    "locale": "zh",
+    "translations": {
+      "zh": "想找点新鲜的",
+      "en": "Curious",
+      "ja": "何か新しいこと",
+      "ko": "새로운 게 궁금해요"
+    },
+    "target": "curious"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000101",
+    "scope": "category",
+    "value": "pretty",
+    "label": "今天很漂亮",
+    "locale": "zh",
+    "translations": {
+      "zh": "今天很漂亮",
+      "en": "Something beautiful",
+      "ja": "きれいなもの",
+      "ko": "예쁜 순간"
+    },
+    "target": "pretty"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000102",
+    "scope": "category",
+    "value": "funny",
+    "label": "今天很好笑",
+    "locale": "zh",
+    "translations": {
+      "zh": "今天很好笑",
+      "en": "Something funny",
+      "ja": "笑ったこと",
+      "ko": "웃긴 순간"
+    },
+    "target": "funny"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000103",
+    "scope": "category",
+    "value": "animals",
+    "label": "遇见小动物",
+    "locale": "zh",
+    "translations": {
+      "zh": "遇见小动物",
+      "en": "An animal encounter",
+      "ja": "動物との出会い",
+      "ko": "작은 동물"
+    },
+    "target": "animals"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000104",
+    "scope": "category",
+    "value": "food",
+    "label": "好吃的东西",
+    "locale": "zh",
+    "translations": {
+      "zh": "好吃的东西",
+      "en": "Something delicious",
+      "ja": "おいしいもの",
+      "ko": "맛있는 것"
+    },
+    "target": "food"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000105",
+    "scope": "category",
+    "value": "kindness",
+    "label": "被温柔对待",
+    "locale": "zh",
+    "translations": {
+      "zh": "被温柔对待",
+      "en": "A little kindness",
+      "ja": "やさしさに触れて",
+      "ko": "다정한 마음"
+    },
+    "target": "kindness"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000106",
+    "scope": "category",
+    "value": "little",
+    "label": "说不清的开心",
+    "locale": "zh",
+    "translations": {
+      "zh": "说不清的开心",
+      "en": "Just a little joy",
+      "ja": "なんとなく、うれしい",
+      "ko": "작은 기쁨"
+    },
+    "target": "little"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000107",
+    "scope": "category",
+    "value": "sky",
+    "label": "抬头的天空",
+    "locale": "zh",
+    "translations": {
+      "zh": "抬头的天空",
+      "en": "Above us",
+      "ja": "見上げた空",
+      "ko": "올려다본 하늘"
+    },
+    "target": "sky"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000108",
+    "scope": "category",
+    "value": "nature",
+    "label": "草木之间",
+    "locale": "zh",
+    "translations": {
+      "zh": "草木之间",
+      "en": "Growing things",
+      "ja": "草木のあいだ",
+      "ko": "풀과 나무 사이"
+    },
+    "target": "nature"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000109",
+    "scope": "category",
+    "value": "music",
+    "label": "耳边的声音",
+    "locale": "zh",
+    "translations": {
+      "zh": "耳边的声音",
+      "en": "Little sounds",
+      "ja": "耳に届いた音",
+      "ko": "귓가의 소리"
+    },
+    "target": "music"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000110",
+    "scope": "category",
+    "value": "city",
+    "label": "街角偶遇",
+    "locale": "zh",
+    "translations": {
+      "zh": "街角偶遇",
+      "en": "Street corners",
+      "ja": "街角で",
+      "ko": "길모퉁이에서"
+    },
+    "target": "city"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000111",
+    "scope": "category",
+    "value": "handmade",
+    "label": "亲手做的",
+    "locale": "zh",
+    "translations": {
+      "zh": "亲手做的",
+      "en": "Handmade",
+      "ja": "手づくり",
+      "ko": "직접 만든 것"
+    },
+    "target": "handmade"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000112",
+    "scope": "category",
+    "value": "unexpected",
+    "label": "意料之外",
+    "locale": "zh",
+    "translations": {
+      "zh": "意料之外",
+      "en": "Unexpected",
+      "ja": "思いがけず",
+      "ko": "뜻밖의 순간"
+    },
+    "target": "unexpected"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000113",
+    "scope": "category",
+    "value": "books",
+    "label": "书页里捡到的",
+    "locale": "zh",
+    "translations": {
+      "zh": "书页里捡到的",
+      "en": "Between pages",
+      "ja": "本のページで",
+      "ko": "책장 사이"
+    },
+    "target": "books"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000114",
+    "scope": "category",
+    "value": "seasons",
+    "label": "季节来信",
+    "locale": "zh",
+    "translations": {
+      "zh": "季节来信",
+      "en": "A new season",
+      "ja": "季節の便り",
+      "ko": "계절의 소식"
+    },
+    "target": "seasons"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000115",
+    "scope": "category",
+    "value": "light",
+    "label": "光落下的地方",
+    "locale": "zh",
+    "translations": {
+      "zh": "光落下的地方",
+      "en": "Where light falls",
+      "ja": "光のある場所",
+      "ko": "빛이 머무는 곳"
+    },
+    "target": "light"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000116",
+    "scope": "category",
+    "value": "everyday",
+    "label": "普通日子",
+    "locale": "zh",
+    "translations": {
+      "zh": "普通日子",
+      "en": "Ordinary days",
+      "ja": "いつもの日々",
+      "ko": "평범한 하루"
+    },
+    "target": "everyday"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000201",
+    "scope": "condition",
+    "value": "any",
+    "label": "刚好路过的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚好路过的人",
+      "en": "Someone passing by",
+      "ja": "通りかかった人",
+      "ko": "지나가는 누구에게나"
+    },
+    "target": "any"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000202",
+    "scope": "condition",
+    "value": "rain",
+    "label": "下雨天的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "下雨天的人",
+      "en": "Someone in the rain",
+      "ja": "雨の日の人",
+      "ko": "비 오는 날의 누군가"
+    },
+    "target": "rain"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000203",
+    "scope": "condition",
+    "value": "late",
+    "label": "深夜还醒着的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "深夜还醒着的人",
+      "en": "Someone awake late",
+      "ja": "夜更けに起きている人",
+      "ko": "늦도록 깨어 있는 사람"
+    },
+    "target": "late"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000204",
+    "scope": "condition",
+    "value": "first",
+    "label": "第一次来的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "第一次来的人",
+      "en": "A first-time visitor",
+      "ja": "初めて来た人",
+      "ko": "처음 온 사람"
+    },
+    "target": "first"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000205",
+    "scope": "condition",
+    "value": "birthday",
+    "label": "今天生日的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "今天生日的人",
+      "en": "A birthday person",
+      "ja": "今日が誕生日の人",
+      "ko": "오늘 생일인 사람"
+    },
+    "target": "birthday"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000206",
+    "scope": "condition",
+    "value": "monday",
+    "label": "周一早上的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "周一早上的人",
+      "en": "A Monday morning",
+      "ja": "月曜の朝の人",
+      "ko": "월요일 아침의 누군가"
+    },
+    "target": "monday"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000207",
+    "scope": "condition",
+    "value": "exam",
+    "label": "考试没考好的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "考试没考好的人",
+      "en": "An exam went badly",
+      "ja": "試験がうまくいかなかった人",
+      "ko": "시험이 아쉬웠던 사람"
+    },
+    "target": "exam"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000208",
+    "scope": "condition",
+    "value": "newstart",
+    "label": "刚刚重新出发的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚刚重新出发的人",
+      "en": "Starting again",
+      "ja": "新しく始める人",
+      "ko": "다시 시작하는 사람"
+    },
+    "target": "newstart"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000209",
+    "scope": "condition",
+    "value": "missing",
+    "label": "正在想念谁的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "正在想念谁的人",
+      "en": "Missing someone",
+      "ja": "誰かを想う人",
+      "ko": "누군가 그리운 사람"
+    },
+    "target": "missing"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000210",
+    "scope": "condition",
+    "value": "farewell",
+    "label": "刚刚告别的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚刚告别的人",
+      "en": "Saying goodbye",
+      "ja": "別れのあとに",
+      "ko": "이별을 한 사람"
+    },
+    "target": "farewell"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000211",
+    "scope": "condition",
+    "value": "waiting",
+    "label": "还在等待的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "还在等待的人",
+      "en": "Still waiting",
+      "ja": "待っている人",
+      "ko": "기다리는 사람"
+    },
+    "target": "waiting"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000212",
+    "scope": "condition",
+    "value": "brave",
+    "label": "鼓起勇气的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "鼓起勇气的人",
+      "en": "Finding courage",
+      "ja": "勇気を出した人",
+      "ko": "용기를 낸 사람"
+    },
+    "target": "brave"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000213",
+    "scope": "condition",
+    "value": "weekend",
+    "label": "周末的自己",
+    "locale": "zh",
+    "translations": {
+      "zh": "周末的自己",
+      "en": "A quiet weekend",
+      "ja": "週末のひととき",
+      "ko": "주말의 나"
+    },
+    "target": "weekend"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000214",
+    "scope": "condition",
+    "value": "winter",
+    "label": "寒冷日子里的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "寒冷日子里的人",
+      "en": "On a cold day",
+      "ja": "寒い日の人",
+      "ko": "추운 날의 누군가"
+    },
+    "target": "winter"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000215",
+    "scope": "condition",
+    "value": "graduation",
+    "label": "即将毕业的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "即将毕业的人",
+      "en": "About to graduate",
+      "ja": "卒業を迎える人",
+      "ko": "졸업을 앞둔 사람"
+    },
+    "target": "graduation"
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000216",
+    "scope": "condition",
+    "value": "ordinary",
+    "label": "度过普通一天的人",
+    "locale": "zh",
+    "translations": {
+      "zh": "度过普通一天的人",
+      "en": "An ordinary day",
+      "ja": "普通の一日を過ごす人",
+      "ko": "평범한 하루를 보낸 사람"
+    },
+    "target": "ordinary"
+  }
+]

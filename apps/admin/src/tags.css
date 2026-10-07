@@ -1,0 +1,151 @@
+.tags-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.tags-note {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #ccc;
+  color: #555;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tags-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.tags-toolbar label,
+.tag-editor-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.tags-toolbar input,
+.tags-toolbar select,
+.tag-editor input:not([type='checkbox']),
+.tag-editor select,
+.tag-editor textarea {
+  padding: 7px;
+  border: 1px solid #aaa;
+  background: white;
+  color: #222;
+  min-width: 0;
+  font: inherit;
+}
+.tags-workbench button,
+.tag-editor button {
+  padding: 7px 10px;
+  border: 1px solid #aaa;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  cursor: pointer;
+}
+.tags-workbench button:disabled,
+.tag-editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tags-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+}
+.tags-table-scroll {
+  overflow: auto;
+  max-height: 65vh;
+  border: 1px solid #ccc;
+}
+.tags-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tags-table-scroll th {
+  position: sticky;
+  top: 0;
+  background: #f4f4f4;
+  text-align: left;
+  z-index: 1;
+}
+.tags-table-scroll th,
+.tags-table-scroll td {
+  padding: 9px;
+  border: 1px solid #ddd;
+  vertical-align: top;
+  min-width: 90px;
+}
+.tags-table-scroll small {
+  display: block;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  color: #666;
+  margin-top: 4px;
+}
+.tags-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 180px;
+}
+.tags-pagination {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.tag-editor {
+  width: min(800px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid #888;
+  background: white;
+  color: #222;
+}
+.tag-editor::backdrop {
+  background: #0006;
+}
+.tag-editor header,
+.tag-editor footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.tag-editor h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.tag-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.tags-risk {
+  font-size: 13px;
+  color: #9c4a18;
+}
+.tags-risk-confirm {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.tag-editor footer {
+  justify-content: flex-end;
+  margin: 14px 0 0;
+}
+@media (max-width: 600px) {
+  .tag-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}

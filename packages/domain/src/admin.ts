@@ -17,16 +17,24 @@ import type {
   DatabaseRows,
   DatabaseQuery,
   DatabaseMutation,
+  DatabaseImpact,
 } from '@snh/contracts/admin';
 import { DomainError } from './index';
 export interface AdminRepository {
   database?: {
     catalog(): Promise<DatabaseCatalog>;
     rows(table: string, query: DatabaseQuery): Promise<DatabaseRows>;
+    impact(table: string, input: DatabaseMutation): Promise<DatabaseImpact>;
     mutate(
       actor: AdminActor,
       table: string,
       input: DatabaseMutation,
+    ): Promise<void>;
+    resetPassword(
+      actor: AdminActor,
+      id: string,
+      revision: string,
+      passwordHash: string,
     ): Promise<void>;
   };
   session(hash: string): Promise<AdminSession | undefined>;

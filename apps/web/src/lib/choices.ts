@@ -3,8 +3,13 @@ import {
   categoryPresets,
   conditionPresets,
   type Locale,
+  type PublicTag,
 } from '@snh/contracts';
 import { copy } from './i18n';
+let sharedTags: PublicTag[] | undefined;
+export function setChoiceTags(tags: PublicTag[]) {
+  sharedTags = tags;
+}
 export type ChoiceScope = 'mood' | 'category' | 'condition';
 export const presets = {
   mood: moodPresets,
@@ -82,6 +87,10 @@ export function choiceLabel(
   value: string,
   locale: Locale,
 ): string {
+  const tag = sharedTags?.find(
+    (tag) => tag.scope === scope && tag.value === value,
+  );
+  if (tag) return tag.translations[locale] ?? tag.label;
   if (value.startsWith('custom:')) return value.slice(7);
   const t = copy[locale] as unknown as Record<string, string>;
   return (
@@ -91,7 +100,10 @@ export function choiceLabel(
   );
 }
 export const choiceOptions = (scope: ChoiceScope, locale: Locale) =>
-  presets[scope].map((value) => ({
+  (sharedTags
+    ? sharedTags.filter((tag) => tag.scope === scope).map((tag) => tag.value)
+    : presets[scope]
+  ).map((value) => ({
     value,
     label: choiceLabel(scope, value, locale),
   }));

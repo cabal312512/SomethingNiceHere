@@ -896,6 +896,11 @@ summary {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.record-database-link {
+  margin: 4px 0 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
 .badge {
   display: inline-flex;
   white-space: nowrap;

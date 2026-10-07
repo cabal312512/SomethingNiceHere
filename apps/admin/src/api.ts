@@ -22,6 +22,17 @@ export const messages: Record<string, string> = {
   PROTECTED_FIELD: '包含受保护的字段，修改已拒绝。',
   DATABASE_UNAVAILABLE: '当前没有连接 PostgreSQL 数据库。',
   CONTENT_REQUIRES_REVIEW: '资料中含有需要审核的内容，未保存。',
+  TAG_EXISTS: '同分类的标签已存在，请搜索现有标签。',
+  PROTECTED_TAG: '预设标签不能删除，可将其隐藏。',
+  TAG_RISK_CONFIRMATION: '该标签含有自动检查提示，请人工确认风险后再发布。',
+  IMPACT_CHANGED: '关联数据已变化，尚未删除。请重新预览影响后再确认。',
+  IMPACT_REQUIRED: '请先预览影响，再确认操作。',
+  USERNAME_TAKEN: '这个用户名已被使用。',
+  ACCOUNT_EXISTS: '这个用户名已被使用。',
+  IDENTITY_HAS_ACCOUNT:
+    '这个数据身份关联注册账号，请从“注册账号”表删除，并选择保留或连带删除数据。',
+  INVALID_OWNER:
+    '这个归属身份不存在，或已经合并停用。请从身份数据表选择有效 ID。',
 };
 export function explain(error: unknown) {
   return error instanceof AdminError

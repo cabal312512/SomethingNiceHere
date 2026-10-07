@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../../components/Icon';
-import { categoryPresets } from '@snh/contracts';
 import { GlassChoice } from '../../components/GlassChoice';
-import { choiceLabel } from '../../lib/choices';
+import { choiceLabel, choiceOptions } from '../../lib/choices';
+import { useTags } from '../../lib/use-tags';
 import { uiCopy } from '../../lib/ui-copy';
-const categories: readonly string[] = categoryPresets;
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
 
@@ -23,14 +22,20 @@ export function GalleryExperience({
   onCompose,
   onReport,
 }: ExperienceProps) {
+  const { tags } = useTags();
+  const categories = tags
+    ? choiceOptions('category', state.locale).map((tag) => tag.value)
+    : [];
   const { t, v, query, item, busy, choose } = state;
   const reduced = useReducedMotion();
   const [direction, setDirection] = useState(1);
   const selected = categories.indexOf(query.category);
   const [shelf, setShelf] = useState<string[]>(categories.slice(0, 6));
   useEffect(() => {
+    if (tags && categories.length && !categories.includes(query.category))
+      choose({ category: categories[0] });
     setShelf([
-      query.category,
+      ...(categories.includes(query.category) ? [query.category] : []),
       ...categories
         .filter((c) => c !== query.category)
         .map((id) => ({ id, n: Math.random() }))
@@ -38,12 +43,14 @@ export function GalleryExperience({
         .slice(0, 5)
         .map((c) => c.id),
     ]);
-  }, []);
-  const visible = shelf.includes(query.category)
-    ? shelf
-    : [query.category, ...shelf.slice(0, 5)];
+  }, [tags]);
+  const visible = (
+    shelf.includes(query.category) || !categories.includes(query.category)
+      ? shelf
+      : [query.category, ...shelf.slice(0, 5)]
+  ).filter((value) => categories.includes(value));
   function move(direction: number) {
-    if (busy) return;
+    if (busy || !categories.length) return;
     setDirection(direction);
     choose({
       category:

@@ -10,9 +10,7 @@ import {
   idSchema,
   profileSchema,
   termSchema,
-  termLinkSchema,
   contentTopics,
-  normalizeTerm,
   restoreSchema,
   importSchema,
   type Geo,
@@ -34,7 +32,6 @@ import {
   hash,
   headers,
   loadSession,
-  readSession,
   sign,
   verify,
   randomToken,
@@ -42,6 +39,8 @@ import {
   type ApiEnv,
 } from './security';
 import { createAdminApp } from './admin';
+import { createAccountApp } from './account';
+import { assertApprovedTags, tagLinks } from '@snh/domain/tags';
 
 type Options = {
   repo: Repository;
@@ -141,7 +140,10 @@ export function createApp({
       }
       if (
         !path.startsWith('/api/admin/') &&
-        (unsafe || path === '/api/mine' || path.startsWith('/api/pocket/'))
+        (unsafe ||
+          path === '/api/mine' ||
+          path.startsWith('/api/pocket/') ||
+          path.startsWith('/api/account/'))
       ) {
         await loadSession(c, repo, config);
         if (
@@ -200,6 +202,9 @@ export function createApp({
     })
     .get('/api/health', (c) => c.json({ ok: true }))
     .get('/api/site', async (c) => c.json((await repo.admin.controls()).config))
+    .get('/api/tags', async (c) =>
+      c.json({ tags: await repo.tags.published() }),
+    )
     .get('/api/session', async (c) => {
       await loadSession(
         c,
@@ -210,7 +215,8 @@ export function createApp({
       );
       return c.json({
         csrf: await sign(config.SESSION_SECRET, `csrf:${c.get('token')}`),
-        expiresAt: Date.now() + SESSION_LIFETIME_MS,
+        expiresAt:
+          c.get('login')?.expiresAt ?? Date.now() + SESSION_LIFETIME_MS,
       });
     })
     .get(
@@ -219,18 +225,8 @@ export function createApp({
       async (c) => {
         const query = c.req.valid('query');
         await requireOpen(query.kind);
-        const term =
-          query.kind === 'found'
-            ? query.category
-            : query.kind === 'letter'
-              ? query.condition
-              : query.mood;
-        const session = term.startsWith('custom:')
-          ? await readSession(c, repo, config)
-          : undefined;
-        const data = session ? await repo.profile(session.id) : undefined;
         return c.json({
-          item: await service.discover(query, data?.profile.termLinks),
+          item: await service.discover(query),
         });
       },
     )
@@ -297,16 +293,12 @@ export function createApp({
       '/api/pocket/profile',
       zValidator('json', profileSchema, validationHook),
       async (c) => {
-        const profile = c.req.valid('json');
-        if (
-          reviewFlags(
-            [
-              profile.origin.label,
-              ...Object.values(profile.terms).flat(),
-              ...profile.termLinks.map((link) => link.term),
-            ].join('\n'),
-          ).length
-        )
+        const profile = {
+          ...c.req.valid('json'),
+          terms: { mood: [], category: [], condition: [] },
+          termLinks: [],
+        };
+        if (reviewFlags(profile.origin.label).length)
           throw new DomainError('CONTENT_REVIEW_REQUIRED', 400);
         await repo.updateProfile(c.get('session').id, profile);
         return c.json({ ok: true });
@@ -316,48 +308,49 @@ export function createApp({
       '/api/pocket/terms',
       zValidator('json', termSchema, validationHook),
       async (c) => {
-        const { scope, value, target } = c.req.valid('json');
-        if (reviewFlags(value).length)
-          throw new DomainError('CONTENT_REVIEW_REQUIRED', 400);
-        const { profile } = await repo.profile(c.get('session').id);
-        const terms = profile.terms[scope];
-        const existing = terms.find(
-          (term) => normalizeTerm(term) === normalizeTerm(value),
-        );
-        const saved = existing ?? value;
-        if (!existing) {
-          if (terms.length >= 24) throw new DomainError('TERM_LIMIT', 409);
-          terms.push(value);
-        }
-        if (target !== undefined) {
-          const link = termLinkSchema.parse({ scope, term: saved, target });
-          profile.termLinks = profile.termLinks.filter(
-            (entry) =>
-              !(
-                entry.scope === scope &&
-                normalizeTerm(entry.term) === normalizeTerm(saved)
-              ),
-          );
-          profile.termLinks.push(link);
-        }
-        await repo.updateProfile(c.get('session').id, profile);
-        return c.json({ value: `custom:${saved}`, profile });
+        await requireOpen(undefined, true);
+        const day = Math.floor(Date.now() / 86400000);
+        if (
+          !(await repo.limit(
+            `tag-suggest:${c.get('session').id}:${day}`,
+            12,
+            (day + 1) * 86400000,
+          ))
+        )
+          throw new DomainError('RATE_LIMITED', 429);
+        const row = await repo.tags.suggest(c.req.valid('json'));
+        // Pending and rejected vocabulary never returns its content to the public picker.
+        return c.json({
+          status:
+            row.status === 'published'
+              ? ('published' as const)
+              : row.status === 'pending'
+                ? ('pending' as const)
+                : ('unavailable' as const),
+        });
       },
     )
     .post('/api/pocket/export', async (c) => {
       const id = c.get('session').id;
-      const recoveryKey = randomToken();
-      await repo.saveCredential({
-        tokenHash: await hash(recoveryKey),
-        sessionId: id,
-        kind: 'recovery',
-        createdAt: Date.now(),
-      });
+      const recoveryKey = c.get('account') ? '' : randomToken();
+      if (recoveryKey)
+        await repo.saveCredential({
+          tokenHash: await hash(recoveryKey),
+          sessionId: id,
+          kind: 'recovery',
+          createdAt: Date.now(),
+        });
       const backup: Backup = {
         format: 'something-nice-here',
         version: 1,
         exportedAt: new Date().toISOString(),
         recoveryKey,
+        ...(c.get('account')
+          ? { account: { username: c.get('account')!.username } }
+          : {}),
+        receipts: (await repo.ownReceipts(id)).map(
+          ({ reviewFlags: _flags, ...row }) => row,
+        ),
         profile: (await repo.profile(id)).profile,
         contributions: (await repo.own(id)).map(
           ({ ownerId: _id, reviewFlags: _flags, ...row }) => row,
@@ -395,25 +388,25 @@ export function createApp({
       '/api/pocket/import',
       zValidator('json', importSchema, validationHook),
       async (c) => {
-        const { profile, contributions } = c.req.valid('json');
-        if (
-          reviewFlags(
-            [
-              profile.origin.label,
-              ...Object.values(profile.terms).flat(),
-              ...profile.termLinks.map((link) => link.term),
-            ].join('\n'),
-          ).length
-        )
+        const { profile: oldProfile, contributions } = c.req.valid('json');
+        const profile = {
+          ...oldProfile,
+          terms: { mood: [], category: [], condition: [] },
+          termLinks: [],
+        };
+        if (reviewFlags(profile.origin.label).length)
           throw new DomainError('CONTENT_REVIEW_REQUIRED', 400);
         await requireOpen(undefined, true);
         for (const kind of new Set(contributions.map((row) => row.kind)))
           await requireOpen(kind, true);
         const now = Date.now();
+        const tags = await repo.tags.published();
+        for (const contribution of contributions)
+          assertApprovedTags(contribution, tags);
         const rows: ContentRecord[] = contributions.map(
           ({ website: _trap, delayDays, ...fields }) => ({
             ...fields,
-            topics: contentTopics(fields, profile.termLinks),
+            topics: contentTopics(fields, tagLinks(tags)),
             id: crypto.randomUUID(),
             ownerId: c.get('session').id,
             seed: false,
@@ -449,6 +442,7 @@ export function createApp({
       clearSessionCookie(c, config);
       return c.json({ ok: true });
     })
+    .route('/api/account', createAccountApp(repo, config, clientAddress))
     .route('/api/admin', createAdminApp(repo, config, clientAddress))
     .notFound((c) => c.json(errorBody('NOT_FOUND', c.get('requestId')), 404))
     .onError((error, c) => {

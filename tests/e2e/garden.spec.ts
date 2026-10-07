@@ -2,7 +2,13 @@ import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 
-test('custom wording can be linked, found by a synonym and managed in the pocket', async ({
+test.beforeEach(async ({ request }) => {
+  await expect
+    .poll(async () => (await request.get('/api/health')).status())
+    .toBe(200);
+});
+
+test('visitor tags are uploaded for manual review and remain unavailable after a reload', async ({
   page,
 }) => {
   await page.goto('/?place=garden&corner=borrow');
@@ -12,6 +18,12 @@ test('custom wording can be linked, found by a synonym and managed in the pocket
   await page
     .getByRole('textbox', { name: '搜索词条', exact: true })
     .fill('电量见底');
+  await page.getByRole('button', { name: '添加标签', exact: true }).click();
+  await expect(
+    page.getByText('新标签会上传供管理员审核，通过后全站共用。', {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page
     .getByRole('button', { name: '关联分类: 暂不归类', exact: true })
     .click();
@@ -20,29 +32,28 @@ test('custom wording can be linked, found by a synonym and managed in the pocket
     .last()
     .getByRole('option', { name: '有点累', exact: true })
     .click();
-  await page.getByRole('button', { name: '收进我的词条', exact: true }).click();
+  await page.getByRole('button', { name: '提交审核', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText(
+    '已提交，审核通过后大家都可以使用。',
+  );
   await expect(
-    page.getByRole('button', { name: '现在的我: 电量见底', exact: true }),
+    page.getByRole('option', { name: '电量见底', exact: true }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: '.cache/previews/tag-proposal-desktop.png' });
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: '现在的我: 有点累', exact: true }),
   ).toBeVisible();
-  await expect(page.locator('.result-body')).toBeVisible();
+  await page.reload();
   await page
-    .getByRole('button', { name: '现在的我: 电量见底', exact: true })
+    .getByRole('button', { name: '现在的我: 有点累', exact: true })
     .click();
   await page
     .getByRole('textbox', { name: '搜索词条', exact: true })
-    .fill('今天很疲惫');
+    .fill('电量见底');
   await expect(
     page.getByRole('option', { name: '电量见底', exact: true }),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
-  await page.getByText('我的词条', { exact: true }).click();
-  await expect(
-    page.getByRole('button', {
-      name: '关联分类: 电量见底: 有点累',
-      exact: true,
-    }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });
 
 test.afterEach(async ({ page, context }) => {
@@ -126,10 +137,11 @@ test('clean contributions publish automatically and can be removed by their owne
     .getByRole('button', { name: '我的小口袋', exact: true })
     .first()
     .click();
+  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'E2E 今天的小发现' }),
   ).toBeVisible();
-  await expect(page.locator('.status-label')).toContainText('已通过审核');
+  await expect(page.locator('.pocket-post-status')).toContainText('已通过审核');
   await page.getByRole('button', { name: '删除', exact: true }).click();
   await page.getByRole('button', { name: '确认删除？', exact: true }).click();
   await expect(
@@ -249,9 +261,10 @@ test('keyboard dialog focus and 200 percent text remain usable', async ({
   ).toBe(true);
 });
 
-test('glass choices search, page and keep personal terms without native menus', async ({
+test('glass choices search, page and present compact tag proposals without native menus', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?place=garden&corner=borrow');
   await page
     .getByRole('button', { name: '现在的我: 有点累', exact: true })
@@ -262,28 +275,20 @@ test('glass choices search, page and keep personal terms without native menus', 
     page.getByRole('option', { name: '有点焦虑', exact: true }),
   ).toBeVisible();
   await page.getByRole('textbox', { name: '搜索词条' }).fill('慢慢等风');
-  await page.getByRole('button', { name: '收进我的词条', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: '现在的我: 慢慢等风', exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await page
-    .getByRole('button', { name: '现在的我: 有点累', exact: true })
-    .click();
-  await page.getByRole('textbox', { name: '搜索词条' }).fill('慢慢等风');
-  const option = page.getByRole('option', { name: '慢慢等风', exact: true });
-  await expect(option).toBeVisible();
-  await option.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '添加标签', exact: true }).click();
+  const input = page.getByRole('textbox', { name: '标签名称', exact: true });
+  await expect(input).toHaveValue('慢慢等风');
+  await page.screenshot({ path: '.cache/previews/tag-proposal-mobile.png' });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await expect(page.locator('select')).toHaveCount(0);
-  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
-  await page.locator('summary').filter({ hasText: '我的词条' }).click();
-  await page
-    .getByRole('button', { name: '删除: 慢慢等风', exact: true })
-    .click();
-  await expect(
-    page.getByRole('button', { name: '删除: 慢慢等风', exact: true }),
-  ).toHaveCount(0);
+  await page.getByRole('button', { name: '提交审核', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText(
+    '已提交',
+  );
 });
 
 test('pocket export recovers ownership after cookies are cleared', async ({
@@ -299,6 +304,7 @@ test('pocket export recovers ownership after cookies are cleared', async ({
   await page.getByRole('button', { name: '轻轻放在这里', exact: true }).click();
   await page.getByRole('button', { name: '知道了', exact: true }).click();
   await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await page.getByRole('button', { name: '个人资料', exact: true }).click();
   await page
     .getByRole('button', { name: '我来自: 大致地区', exact: true })
     .click();
@@ -307,7 +313,7 @@ test('pocket export recovers ownership after cookies are cleared', async ({
     .getByRole('textbox', { name: '自己填写', exact: true })
     .fill('月球背面');
   await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.locator('summary').filter({ hasText: '带走我的小口袋' }).click();
+  await page.getByRole('button', { name: '数据与备份', exact: true }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出备份', exact: true }).click();
   const download = await downloading;
@@ -325,16 +331,18 @@ test('pocket export recovers ownership after cookies are cleared', async ({
   await expect(
     page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
   ).toHaveCount(0);
-  await page.locator('summary').filter({ hasText: '带走我的小口袋' }).click();
+  await page.getByRole('button', { name: '数据与备份', exact: true }).click();
   await page
     .locator('input[type="file"]')
     .setInputFiles('.cache/e2e/pocket-backup.json');
   await page
     .getByRole('button', { name: '找回原来的小口袋', exact: true })
     .click();
+  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: '个人资料', exact: true }).click();
   await expect(
     page.getByRole('textbox', { name: '自己填写', exact: true }),
   ).toHaveValue('月球背面');

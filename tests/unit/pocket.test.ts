@@ -6,6 +6,8 @@ import { seedContent } from '../../packages/database/src/seed';
 import {
   contributionSchema,
   profileSchema,
+  tagQuerySchema,
+  updateTagSchema,
 } from '../../packages/contracts/src';
 const origin = 'https://garden.test';
 let repo: MemoryRepository;
@@ -47,11 +49,14 @@ const draft = contributionSchema.parse({
   locale: 'ko',
   title: '창가의 작은 무지개',
   body: '햇빛이 물컵을 지나 벽에 작은 무지개를 만들었어요.',
-  category: 'custom:나의 하루',
+  category: 'little',
 });
-it('can save a full multilingual term collection without exceeding the small-post body limit', async () => {
+it('ignores legacy personal tags in profile updates and preserves the origin setting', async () => {
   const who = await identify();
-  const terms = Array.from({ length: 24 }, (_, i) => '安静小花星星月亮晚风云朵树影午后温柔散步时光'.slice(0,22) + i);
+  const terms = Array.from(
+    { length: 24 },
+    (_, i) => '安静小花星星月亮晚风云朵树影午后温柔散步时光'.slice(0, 22) + i,
+  );
   const profile = profileSchema.parse({
     terms: { mood: terms, category: terms, condition: terms },
     termLinks: (['mood', 'category', 'condition'] as const).flatMap((scope) =>
@@ -67,7 +72,7 @@ it('can save a full multilingual term collection without exceeding the small-pos
   expect(
     (await (await request('/api/pocket/profile', who, {}, 'GET')).json())
       .profile.termLinks,
-  ).toHaveLength(72);
+  ).toHaveLength(0);
   expect(
     (
       await request(
@@ -79,64 +84,88 @@ it('can save a full multilingual term collection without exceeding the small-pos
     ).status,
   ).toBe(413);
 });
-it('deduplicates custom wording, validates private links and applies them to discovery and approved posts', async () => {
+it('keeps proposals shared and pending until manual review, then applies global classification', async () => {
   const who = await identify();
   const other = await identify();
-  for (const value of ['电量见底', '电量见底！']) {
-    const response = await request('/api/pocket/terms', who, {
+  for (const [user, value] of [
+    [who, '电量见底'],
+    [other, '电量见底！'],
+  ] as const) {
+    const response = await request('/api/pocket/terms', user, {
       scope: 'mood',
       value,
       target: 'tired',
     });
     expect(response.status).toBe(200);
-    expect((await response.json()).profile.terms.mood).toEqual(['电量见底']);
+    expect(await response.json()).toEqual({ status: 'pending' });
   }
-  const linked = await request(
-    '/api/discover?kind=borrow&locale=zh&mood=custom%3A%E7%94%B5%E9%87%8F%E8%A7%81%E5%BA%95',
-    who,
-    {},
-    'GET',
-  );
-  expect((await linked.json()).item).not.toBeNull();
-  const unlinked = await request(
-    '/api/discover?kind=borrow&locale=zh&mood=custom%3A%E7%94%B5%E9%87%8F%E8%A7%81%E5%BA%95',
-    other,
-    {},
-    'GET',
-  );
-  expect((await unlinked.json()).item).toBeNull();
+  const pending = (
+    await repo.tags.list(tagQuerySchema.parse({ status: 'pending' }))
+  ).items;
+  expect(pending).toHaveLength(1);
+  expect(pending[0]).not.toHaveProperty('ownerId');
+  expect(pending[0]).not.toHaveProperty('sessionId');
   expect(
-    (
-      await request('/api/pocket/terms', who, {
-        scope: 'mood',
-        value: '电量见底',
-        target: 'animals',
-      })
-    ).status,
-  ).toBe(400);
-  const post = await request(
-    '/api/contributions',
-    who,
-    contributionSchema.parse({
-      kind: 'borrow',
-      locale: 'zh',
-      title: '靠着窗坐一会',
-      body: '看看路上的行人，停留一小会儿。',
-      moods: ['custom:电量见底'],
+    (await (await app.request('/api/tags')).json()).tags.some(
+      (t: { value: string }) => t.value === 'custom:电量见底',
+    ),
+  ).toBe(false);
+  const input = contributionSchema.parse({
+    kind: 'borrow',
+    locale: 'zh',
+    title: '靠着窗坐一会',
+    body: '看看路上的行人，停留一小会儿。',
+    moods: ['custom:电量见底'],
+  });
+  const blocked = await request('/api/contributions', who, input);
+  expect(blocked.status).toBe(400);
+  expect((await blocked.json()).error.code).toBe('TAG_NOT_APPROVED');
+  await request(
+    '/api/pocket/profile',
+    other,
+    profileSchema.parse({
+      terms: { mood: ['电量见底'] },
+      termLinks: [{ scope: 'mood', term: '电量见底', target: 'blue' }],
+    }),
+    'PUT',
+  );
+  const row = pending[0]!;
+  await repo.tags.update(
+    row.id,
+    updateTagSchema.parse({
+      ...Object.fromEntries(
+        Object.entries(row).filter(([k]) =>
+          [
+            'label',
+            'locale',
+            'translations',
+            'aliases',
+            'target',
+            'version',
+          ].includes(k),
+        ),
+      ),
+      status: 'published',
+      aliases: ['快没电了'],
     }),
   );
+  const post = await request('/api/contributions', other, input);
+  expect(post.status).toBe(201);
   const { id } = await post.json();
-  await repo.moderate(id, 'content', 'published');
   expect((await repo.content(id))?.topics?.mood).toEqual(['tired']);
-  await request('/api/pocket/terms', who, {
-    scope: 'mood',
-    value: '电量见底',
-    target: 'blue',
-  });
-  expect((await repo.content(id))?.topics?.mood).toEqual(['blue']);
-  expect((await repo.content(id))?.moods).toEqual(['custom:电量见底']);
-  const backup = await (await request('/api/pocket/export', who)).json();
-  expect(backup.profile.termLinks[0].target).toBe('blue');
+  const query =
+    '/api/discover?kind=borrow&locale=zh&mood=custom%3A' +
+    encodeURIComponent('快没电了');
+  for (const user of [who, other])
+    expect(
+      (await (await request(query, user, {}, 'GET')).json()).item,
+    ).not.toBeNull();
+  const backup = await (await request('/api/pocket/export', other)).json();
+  expect(backup.profile.termLinks).toEqual([]);
+  await request('/api/me', who, {}, 'DELETE');
+  expect(
+    (await repo.tags.list(tagQuerySchema.parse({ q: '电量见底' }))).total,
+  ).toBe(1);
 });
 beforeEach(() => {
   repo = new MemoryRepository();
@@ -252,7 +281,8 @@ it('automatically checks imported copies, deduplicates repeated imports and neve
   ).toBe(404);
   expect(await repo.content(row.id)).toBeUndefined();
 });
-it('keeps custom vocabularies private and displays only the chosen coarse origin', async () => {
+it('keeps pending tags out of discovery and displays only the chosen coarse origin', async () => {
+  repo.state.content = [];
   const who = await identify();
   const term = await request('/api/pocket/terms', who, {
     scope: 'mood',
@@ -268,7 +298,7 @@ it('keeps custom vocabularies private and displays only the chosen coarse origin
   const publicQuery = new URLSearchParams({
     kind: 'found',
     locale: 'ko',
-    category: 'custom:나의 하루',
+    category: 'little',
   });
   const publicResult = await (
     await app.request(`/api/discover?${publicQuery}`)
@@ -281,7 +311,7 @@ it('keeps custom vocabularies private and displays only the chosen coarse origin
   const query = new URLSearchParams({
     kind: 'found',
     locale: 'ko',
-    category: 'custom:나의 하루',
+    category: 'little',
   });
   expect(
     (await (await app.request(`/api/discover?${query}`)).json()).item,

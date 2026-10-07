@@ -1,0 +1,146 @@
+/* The body, flap hinge and diagonal folds share the same envelope geometry. */
+.letter-envelope {
+  --envelope-width: 338px;
+  --envelope-hinge: 6.451613%;
+  --envelope-point: 57.142857%;
+  width: min(var(--envelope-width), 92%);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 338 / 217;
+  margin-left: 0;
+  translate: -50% 0;
+  transform-style: flat;
+}
+
+.envelope-back,
+.envelope-front {
+  inset: 0;
+  border-radius: 4.142012% / var(--envelope-hinge);
+}
+
+.envelope-back {
+  border-color: #f6ffffeb;
+  background: linear-gradient(145deg, #e2fff5bc, #bce9fd8a);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 2px #92c8d24a,
+    0 16px 30px #28698025;
+}
+
+.envelope-front {
+  overflow: hidden;
+  border-color: #ffffffd9;
+  background: linear-gradient(145deg, #efffff94, #d2f8f2a3 62%, #d7f2ff9e);
+  box-shadow:
+    inset 0 1px 1px #ffffffb8,
+    inset 0 -2px 3px #ffffffbd;
+  backdrop-filter: blur(9px) saturate(1.08);
+}
+
+.envelope-front::before,
+.envelope-front::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+}
+
+.envelope-front::before {
+  clip-path: polygon(
+    0 var(--envelope-hinge),
+    50% var(--envelope-point),
+    0 100%
+  );
+  background: linear-gradient(105deg, #e6fffbb5, #b7e8df52);
+}
+
+.envelope-front::after {
+  clip-path: polygon(
+    100% var(--envelope-hinge),
+    50% var(--envelope-point),
+    100% 100%
+  );
+  background: linear-gradient(255deg, #edfbffb3, #b6e7f44a);
+}
+
+.envelope-creases,
+.envelope-flap-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #ffffffb8;
+  stroke-width: 1.15;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.envelope-creases {
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  z-index: 1;
+}
+
+.envelope-creases path,
+.envelope-flap-edge path {
+  vector-effect: non-scaling-stroke;
+}
+
+.envelope-flap {
+  inset: var(--envelope-hinge) 0 auto;
+  height: calc(var(--envelope-point) - var(--envelope-hinge));
+  border-radius: 0;
+  transform-origin: 50% 0;
+  background: linear-gradient(150deg, #f0ffffef, #e1fff7c9 58%, #c8f0f4c4);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 1px 1px #548d9824);
+}
+
+.envelope-seal {
+  top: calc(var(--envelope-point) - 28px);
+  background: linear-gradient(145deg, #effffcea, #b8eee6cf 66%, #a2dbdccf);
+  border-color: #ffffffea;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    inset 0 -2px 3px #6faea72e,
+    0 5px 12px #3f89852e;
+}
+
+.envelope-peek {
+  inset: -20px 22px 13px;
+  transform: rotate(-2deg);
+  background: linear-gradient(145deg, #ffffffe6, #edfff6b3);
+  box-shadow: 0 2px 5px #548d9512;
+}
+
+.envelope-address,
+.envelope-postmark {
+  z-index: 2;
+}
+
+.envelope-postmark {
+  border-color: #538d9145;
+  color: #54808b;
+}
+
+@media (max-width: 560px) {
+  .letter-envelope {
+    --envelope-width: 260px;
+  }
+
+  .envelope-seal {
+    top: calc(var(--envelope-point) - 23px);
+  }
+
+  .envelope-peek {
+    inset: -16px 18px 12px;
+  }
+}
+
+@media (max-width: 365px) {
+  .letter-envelope {
+    --envelope-width: 230px;
+  }
+}

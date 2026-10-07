@@ -1,0 +1,1350 @@
+.dialog.dialog-pocket {
+  width: min(1040px, calc(100vw - 64px));
+  height: min(770px, calc(100dvh - 64px));
+  max-height: calc(100dvh - 64px);
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  background: linear-gradient(130deg, #e7faffbb, #e5fff493 64%, #deefff9c);
+}
+.dialog-pocket .dialog-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 26px 26px;
+  min-height: 0;
+}
+.dialog-pocket .dialog-heading {
+  margin: 0 0 18px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.dialog-pocket .dialog-heading h2 {
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.dialog-pocket .dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.pocket-dashboard {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 26px;
+  position: relative;
+  min-height: 0;
+  color: #205871;
+}
+.pocket-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  border-right: 1px solid #ffffff8a;
+  padding-right: 20px;
+  min-width: 0;
+}
+.pocket-person {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: center;
+  text-align: center;
+}
+.pocket-person strong {
+  font-size: 1rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pocket-person > span,
+.pocket-sidebar-brand {
+  font-size: 0.71rem;
+  color: #507e88;
+}
+.pocket-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 145px;
+  margin: -8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3c8392;
+  cursor: pointer;
+  border-radius: 22px;
+}
+.pocket-emblem {
+  display: block;
+  width: 112px;
+  height: 112px;
+  overflow: visible;
+  pointer-events: none;
+}
+.pocket-avatar .pocket-emblem {
+  width: 156px;
+  height: 156px;
+}
+.pocket-emblem :is(.emblem-back, .emblem-note, .emblem-body, .emblem-spark) {
+  transform-origin: 56px 70px;
+  transition:
+    transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.35s;
+}
+.pocket-emblem .emblem-leaf path {
+  transition:
+    fill 0.4s,
+    fill-opacity 0.4s,
+    stroke 0.4s;
+}
+.pocket-emblem .emblem-spark {
+  opacity: 0;
+  transform: translate(6px, 7px) scale(0.8);
+}
+.pocket-avatar:hover .emblem-note {
+  transform: translateY(-10px);
+}
+.pocket-avatar:hover .emblem-back {
+  transform: translateY(-3px);
+}
+.pocket-avatar:hover .emblem-body {
+  transform: translateY(2px);
+}
+.pocket-avatar:hover .emblem-leaf path:first-child {
+  fill: #72d4a0;
+  fill-opacity: 0.55;
+  stroke: #418f78;
+}
+.pocket-avatar:hover .emblem-spark {
+  opacity: 1;
+  transform: translate(-2px, -3px) rotate(-8deg);
+}
+.pocket-avatar:focus-visible .emblem-note {
+  transform: translateY(-10px);
+}
+.pocket-avatar:active .emblem-body {
+  transform: translateY(5px);
+}
+.pocket-avatar:active .emblem-note {
+  transform: translateY(-16px);
+}
+.pocket-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pocket-nav button {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 12px;
+  background: transparent;
+  color: #417283;
+  text-align: left;
+  font-size: 0.85rem;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.pocket-nav button[aria-current] {
+  background: linear-gradient(135deg, #ffffffab, #e3fff35e);
+  border-color: #ffffffb5;
+  color: #235d6e;
+  box-shadow:
+    inset 0 1px 1px white,
+    0 6px 17px #367f8a0c;
+}
+.pocket-nav button:hover {
+  background: #ffffff57;
+}
+.pocket-nav small {
+  margin-left: auto;
+  font-size: 0.68rem;
+  opacity: 0.65;
+}
+.pocket-short-caption {
+  display: none;
+}
+.pocket-sidebar-brand {
+  margin-top: auto;
+  letter-spacing: 0.025em;
+  opacity: 0.62;
+  padding: 0 8px 10px;
+}
+.pocket-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pocket-pane-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0 14px;
+  flex-shrink: 0;
+}
+.pocket-pane-heading h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.pocket-mode-dot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.67rem;
+  color: #59818a;
+}
+.pocket-mode-dot i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #78bca7;
+  box-shadow: 0 0 0 3px #98d8bd21;
+}
+.pocket-pane-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 8px 8px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #70b4be66 transparent;
+}
+.pocket-pane-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.pocket-pane-scroll::-webkit-scrollbar-thumb {
+  background: #70b4be66;
+  border-radius: 12px;
+}
+.pocket-dashboard
+  input:not([type='checkbox']):not([type='radio']):not([type='file']) {
+  min-width: 0;
+  width: 100%;
+  height: var(--pocket-input-height, 46px);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: var(--pocket-input-font-size, 0.875rem);
+  border: 1px solid #ffffffde;
+  background: #ffffff40;
+  color: #21586e;
+  border-radius: var(--pocket-input-radius, 13px);
+  box-shadow: inset 0 1px 4px #478d9810;
+  outline: none;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.pocket-dashboard input:focus-visible {
+  border-color: #78b9c2;
+  background: #ffffff64;
+  box-shadow: 0 0 0 3px #b6f0e657;
+}
+.pocket-dashboard button:focus-visible,
+.account-help:focus-visible {
+  outline: 2px solid #65a8b9;
+  outline-offset: 3px;
+}
+.pocket-dashboard .button {
+  font-size: 0.81rem;
+  min-height: 42px;
+  padding: 10px 20px;
+  gap: 10px;
+}
+.pocket-dashboard .button.primary {
+  background: linear-gradient(140deg, #3c8aa0e6, #287586e8);
+  box-shadow:
+    inset 0 1px 1px #d4fcffad,
+    0 5px 16px #276f831b;
+  border: 1px solid #abdce4b0;
+}
+.pocket-dashboard .button.secondary {
+  background: linear-gradient(135deg, #ffffff7d, #e9fff44a);
+  border: 1px solid #ffffffc5;
+  box-shadow: inset 0 1px 1px white;
+  color: #397385;
+}
+.pocket-dashboard .text-button {
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.account-pane h3,
+.account-pane h4,
+.pocket-dashboard h4 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.account-pane p,
+.pocket-dashboard .fine-print,
+.pocket-backup-card > p {
+  font-size: 0.79rem;
+  line-height: 1.85;
+  color: #4a7886;
+}
+.account-pane small {
+  font-size: 0.7rem;
+  color: #5e8390;
+  line-height: 1.7;
+}
+.account-welcome {
+  max-width: 580px;
+  margin: 0 auto;
+  padding: 0 12px 8px;
+}
+.account-welcome-heading {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin-bottom: 16px;
+}
+.account-welcome-art {
+  display: block;
+  width: 96px;
+  height: 80px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.account-welcome-art :is(.welcome-key, .welcome-back, .welcome-glint) {
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.3s;
+  transform-origin: 45px 42px;
+}
+.welcome-glint {
+  opacity: 0.25;
+}
+.account-welcome-heading:hover .welcome-key {
+  transform: translate(3px, -2px) rotate(-5deg);
+}
+.account-welcome-heading:hover .welcome-back {
+  transform: translate(2px, -2px);
+}
+.account-welcome-heading:hover .welcome-glint {
+  opacity: 1;
+  transform: scale(1.15);
+}
+.account-welcome-copy {
+  min-width: 0;
+}
+.account-welcome-copy h3 {
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+}
+.account-welcome-copy p {
+  margin-top: 6px;
+}
+.account-mode-switch {
+  display: flex;
+  width: max-content;
+  margin: 0 auto 18px;
+  padding: 4px;
+  border: 1px solid #ffffffc9;
+  background: #c5edf133;
+  border-radius: 25px;
+  gap: 4px;
+}
+.account-mode-switch button {
+  padding: 8px 29px;
+  border: 0;
+  border-radius: 21px;
+  font-size: 0.83rem;
+  color: #527a88;
+  background: transparent;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.account-mode-switch button[aria-selected='true'] {
+  background: #ffffffe0;
+  box-shadow:
+    inset 0 1px 1px white,
+    0 3px 10px #3b789719;
+  color: #226476;
+}
+.account-form {
+  display: grid;
+  gap: 15px;
+}
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+.account-field > span:first-child {
+  font-size: 0.78rem;
+}
+.account-field small {
+  font-size: 0.68rem;
+  line-height: 1.65;
+  color: #5c8089;
+}
+.password-shell {
+  display: flex;
+  position: relative;
+  min-width: 0;
+}
+.pocket-dashboard .password-shell input {
+  padding-right: 48px;
+}
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #548591;
+  border-radius: 10px;
+}
+.captcha-row {
+  --pocket-input-height: 56px;
+  --pocket-input-font-size: 1rem;
+  --pocket-input-radius: 16px;
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr);
+  width: 100%;
+  max-width: 460px;
+  gap: 12px;
+  align-items: center;
+}
+.captcha-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 56px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #ffffffd9;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f1fffaaa, #d9faf147);
+  box-shadow:
+    inset 0 1px 2px #ffffffd9,
+    0 3px 12px #357d8c0c;
+  overflow: hidden;
+  color: #578c97;
+  transition:
+    background 0.25s,
+    box-shadow 0.25s;
+}
+.captcha-image img {
+  display: block;
+  width: 148px;
+  max-width: calc(100% - 36px);
+  height: 48px;
+  object-fit: contain;
+  border-radius: 11px;
+}
+.captcha-refresh {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid #ffffff94;
+  border-radius: 50%;
+  background: #ffffff4d;
+  box-shadow: inset 0 1px 1px #ffffffb8;
+}
+.captcha-refresh svg {
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.captcha-image:hover {
+  background: linear-gradient(135deg, #f8fffee0, #dafaf278);
+  box-shadow:
+    inset 0 1px 2px white,
+    0 4px 14px #357d8c18;
+}
+.captcha-image:hover .captcha-refresh svg {
+  transform: rotate(90deg);
+}
+.captcha-image:active .captcha-refresh svg {
+  transform: rotate(180deg);
+}
+.captcha-loading {
+  flex: 1;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(100deg, #ffffff20, #ffffff80, #ffffff20);
+}
+.pocket-dashboard .captcha-row input {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+.account-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: #4b7880;
+  line-height: 1.6;
+}
+.account-check input {
+  accent-color: #569b9c;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+}
+.account-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.account-actions .text-button {
+  margin-left: auto;
+}
+.account-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 16px;
+}
+.account-identity h3 {
+  font-size: 1.5rem;
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.account-identity .button {
+  flex-shrink: 0;
+}
+.account-eyebrow {
+  font-size: 0.66rem;
+  color: #6b9099;
+  letter-spacing: 0.13em;
+}
+.account-section {
+  padding: 18px 0;
+  border-top: 1px solid #ffffff8f;
+}
+.account-label-with-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-help {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0.7rem;
+  border: 1px solid #ffffffcb;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffffff99, #d7f8f135);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 2px 7px #286b8312;
+  cursor: pointer;
+  color: #548393;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.account-help:hover,
+.account-help[aria-expanded='true'] {
+  background: #e4fff4b0;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 0 0 3px #d9fff236;
+}
+.pocket-hint {
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  width: 256px;
+  max-width: calc(100vw - 56px);
+  padding: 15px 17px 15px 20px;
+  z-index: 30;
+  border: 1px solid #ffffffde;
+  border-radius: 16px 20px 20px 20px;
+  background: linear-gradient(140deg, #f0fff7d9, #e4f6ffc9);
+  color: #376d7e;
+  box-shadow:
+    inset 0 1px 1px white,
+    0 9px 26px #1d6b8222;
+  backdrop-filter: blur(18px) saturate(1.2);
+  font-size: 0.75rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  animation: pocket-hint-in 0.18s ease-out;
+}
+.pocket-hint::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 18px;
+  bottom: 18px;
+  width: 2px;
+  border-radius: 3px;
+  background: linear-gradient(#7dccb96b, #a6d5ec20);
+}
+.pocket-hint::after {
+  content: '';
+  position: absolute;
+  left: var(--hint-anchor, 20px);
+  top: 0;
+  width: 18px;
+  height: 1px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 1px 5px #b7efef;
+}
+@keyframes pocket-hint-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pocket-hint {
+    animation: none;
+  }
+}
+.account-field-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.account-field-footer > span {
+  font-size: 0.71rem;
+  color: #788c90;
+}
+.security-title {
+  margin: 8px 0 12px;
+}
+.account-security-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.account-security-grid .account-disclosure {
+  padding: 0;
+  border: 1px solid #ffffff99;
+  background: linear-gradient(145deg, #ffffff48, #d7fbf126);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 1px #ffffff8c;
+}
+.account-security-grid .account-disclosure summary {
+  min-height: 68px;
+  padding: 14px;
+  line-height: 1.6;
+}
+.account-security-grid .account-disclosure summary svg {
+  flex-shrink: 0;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  background: #ffffff48;
+  border: 1px solid #ffffff80;
+  border-radius: 50%;
+}
+.account-security-grid .account-disclosure[open] {
+  grid-column: 1 / -1;
+  padding-bottom: 16px;
+}
+.account-security-grid .account-disclosure[open] summary {
+  min-height: 48px;
+}
+.account-security-grid .account-disclosure > :not(summary) {
+  margin-inline: 14px;
+  padding-inline: 0;
+}
+.account-disclosure {
+  border-top: 1px solid #ffffff8a;
+  padding: 15px 1px;
+}
+.account-disclosure summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.8rem;
+  gap: 10px;
+}
+.account-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.account-disclosure summary svg {
+  transition: transform 0.2s;
+}
+.account-disclosure[open] summary svg {
+  transform: rotate(45deg);
+}
+.account-disclosure > form,
+.account-disclosure > p {
+  margin-top: 15px;
+}
+.account-device {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 0;
+  border-bottom: 1px solid #ffffff45;
+}
+.account-device > div {
+  flex: 1;
+  min-width: 0;
+}
+.account-device strong {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.account-device small {
+  display: block;
+  margin-top: 3px;
+}
+.current-device {
+  font-size: 0.61rem;
+  padding: 2px 7px;
+  margin-left: 8px;
+  color: #528d76;
+  background: #d5f9d854;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.account-close {
+  border-top: 1px solid #ffffff8a;
+  padding-top: 15px;
+}
+.account-close > .text-button {
+  color: #8d7776;
+}
+.account-close > .account-form {
+  margin-top: 12px;
+}
+.account-close-choices {
+  display: grid;
+  gap: 8px;
+}
+.account-merge,
+.account-recovery-code,
+.pocket-backup-card {
+  padding: 21px 23px;
+  margin: 0 0 23px;
+  border: 1px solid #ffffffc7;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #ffffffe0, #e6fff44d);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 5px 18px #3c869314;
+}
+.account-merge p,
+.account-recovery-code p,
+.pocket-backup-card > p {
+  margin: 12px 0;
+}
+.account-counts {
+  display: flex;
+  gap: 13px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  margin-top: 12px;
+  color: #558e8a;
+}
+.account-merge.merge-held {
+  background: #ffffff2a;
+  box-shadow: none;
+}
+.account-recovery-code {
+  background: linear-gradient(130deg, #f6fff1eb, #e6fffa8c);
+}
+.account-recovery-code code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  line-height: 1.8;
+  font-size: 0.9rem;
+  padding: 12px 14px;
+  background: #ffffff57;
+  border-radius: 12px;
+  border: 1px solid #ffffffc9;
+}
+.account-recovery-code small {
+  display: block;
+  margin: 10px 0 15px;
+}
+.pocket-location {
+  position: relative;
+  padding: 22px 28px 26px;
+  margin: 4px 0 22px;
+  border: 1px solid #ffffffbd;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #f4fffd69, #c9f4ee22 75%);
+  box-shadow:
+    inset 0 1px 2px #ffffffa8,
+    0 8px 24px #3b899b0a;
+}
+.pocket-location-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.pocket-location-copy {
+  min-width: 0;
+}
+.pocket-location-copy h4 {
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #5b8690;
+}
+.pocket-location-copy strong {
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.pocket-location-art {
+  display: block;
+  width: 148px;
+  height: 132px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.pocket-location-art
+  :is(.location-back, .location-map, .location-pin, .location-spark) {
+  transition:
+    transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.4s;
+  transform-origin: 73px 78px;
+}
+.pocket-location-art .location-spark {
+  opacity: 0.25;
+}
+.pocket-location:hover .location-pin {
+  transform: translateY(-5px);
+}
+.pocket-location:hover .location-back {
+  transform: translate(3px, -3px);
+}
+.pocket-location:hover .location-spark {
+  opacity: 1;
+  transform: scale(1.15);
+}
+.pocket-origin-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.pocket-origin-controls .glass-choice {
+  width: 100%;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffffff99, #edfff54f);
+  text-align: left;
+}
+.pocket-origin-controls > input {
+  grid-column: 1;
+  grid-row: 2;
+  text-align: left;
+}
+.pocket-location[data-mode='custom'] .glass-choice {
+  grid-column: 1 / -1;
+}
+.pocket-location[data-mode='custom'] .pocket-origin-controls > .button {
+  grid-column: 2;
+  grid-row: 2;
+}
+.pocket-origin-controls > .button {
+  white-space: nowrap;
+}
+.pocket-post-filters {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.pocket-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pocket-filter-tabs button {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #517f8b;
+  font-size: 0.68rem;
+  border-radius: 12px;
+}
+.pocket-filter-tabs button[aria-pressed='true'] {
+  border-color: #ffffffc9;
+  background: #ffffff7a;
+  color: #22677b;
+}
+.pocket-post {
+  position: relative;
+  padding: 18px 0 20px;
+  border-bottom: 1px solid #ffffff94;
+}
+.pocket-post-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.65rem;
+  color: #5e8793;
+  margin-bottom: 11px;
+  flex-wrap: wrap;
+}
+.pocket-post-meta time {
+  margin-left: auto;
+}
+.pocket-post-status {
+  border-radius: 9px;
+  padding: 3px 8px;
+  background: #ffffff6b;
+}
+.pocket-post-status.status-published {
+  color: #367a65;
+  background: #d8f4cf77;
+}
+.pocket-post-status.status-pending {
+  color: #9b8843;
+  background: #fff5cf85;
+}
+.pocket-post-status.status-rejected,
+.pocket-post-status.status-hidden {
+  color: #a16c65;
+  background: #fff0e07a;
+}
+.pocket-post p {
+  font-size: 0.81rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #477080;
+  margin: 10px 0;
+}
+.pocket-post-remove {
+  display: block;
+  margin-left: auto;
+}
+.pocket-dashboard .pocket-empty {
+  min-height: 220px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #67909a;
+}
+.pocket-data-security {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.pocket-dashboard .backup-preview {
+  margin: 0;
+  padding: 20px 22px;
+  box-shadow: none;
+  border: 1px solid #ffffffa8;
+  border-radius: 18px;
+  background: #ffffff38;
+}
+.pocket-dashboard .backup-preview > p {
+  font-size: 0.77rem;
+  line-height: 1.85;
+  margin: 14px 0;
+}
+.pocket-dashboard .confirm-box {
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid #ffffffb0;
+  border-radius: 15px;
+  background: #fff4e557;
+}
+.pocket-dashboard .pocket-secret {
+  position: absolute;
+  margin: 0;
+  right: 0;
+  bottom: -17px;
+  z-index: 3;
+  background: none;
+  border: 0;
+  opacity: 0.65;
+}
+@media (max-width: 700px) {
+  .dialog.dialog-pocket {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 28px);
+    max-height: calc(100dvh - 28px);
+    border-radius: 27px;
+  }
+  .dialog-pocket .dialog-inner {
+    padding: 16px 17px 20px;
+  }
+  .dialog-pocket .dialog-heading {
+    margin-bottom: 13px;
+  }
+  .pocket-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 18px;
+  }
+  .pocket-sidebar {
+    padding: 0 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid #ffffff94;
+    gap: 10px;
+  }
+  .pocket-person {
+    display: none;
+  }
+  .pocket-sidebar-brand {
+    display: none;
+  }
+  .pocket-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .pocket-nav button {
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 2px;
+    font-size: 0.64rem;
+    white-space: nowrap;
+  }
+  .pocket-nav small {
+    display: none;
+  }
+  .pocket-nav .pocket-full-caption {
+    display: none;
+  }
+  .pocket-nav .pocket-short-caption {
+    display: block;
+  }
+  .pocket-pane-heading {
+    margin-bottom: 13px;
+  }
+  .pocket-pane-scroll {
+    padding-right: 6px;
+    padding-bottom: 8px;
+  }
+  .account-security-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .account-security-grid .account-disclosure summary {
+    min-height: 44px;
+    padding: 9px 12px;
+  }
+  .account-section {
+    padding: 14px 0;
+  }
+  .pocket-location {
+    padding: 15px 16px 20px;
+    border-radius: 20px;
+  }
+  .pocket-location-header {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .pocket-location-art {
+    width: 110px;
+    height: 104px;
+    margin-left: -8px;
+  }
+  .pocket-location-copy strong {
+    font-size: 1.1rem;
+  }
+  .pocket-origin-controls {
+    gap: 10px;
+  }
+  .account-welcome {
+    padding: 0 3px 6px;
+  }
+  .account-welcome-art {
+    width: 76px;
+    height: 68px;
+  }
+  .account-welcome-heading {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .account-welcome-copy h3 {
+    font-size: 1.1rem;
+  }
+  .account-welcome-copy p {
+    font-size: 0.72rem;
+    line-height: 1.65;
+  }
+  .account-mode-switch {
+    margin-bottom: 17px;
+  }
+  .account-form {
+    gap: 13px;
+  }
+  .captcha-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(80px, 1fr);
+    gap: 8px;
+  }
+  .captcha-image img {
+    width: 148px;
+  }
+  .account-merge,
+  .account-recovery-code,
+  .pocket-backup-card {
+    padding: 17px 15px;
+  }
+  .account-actions {
+    gap: 10px;
+  }
+  .pocket-dashboard .button {
+    font-size: 0.75rem;
+    padding: 9px 15px;
+  }
+  .account-identity h3 {
+    font-size: 1.25rem;
+  }
+
+  .account-device {
+    gap: 9px;
+    align-items: flex-start;
+  }
+  .account-device > svg {
+    margin-top: 4px;
+  }
+  .account-device .text-button {
+    font-size: 0.68rem;
+  }
+  .current-device {
+    display: inline-block;
+    margin-left: 5px;
+  }
+  .pocket-dashboard .pocket-secret {
+    right: 0;
+    bottom: -14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pocket-dashboard * {
+    transition: none !important;
+  }
+}
+
+.account-form[data-mode='register'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.account-form[data-mode='login'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.account-form[data-mode='login'] > .account-field:nth-child(3),
+.account-form[data-mode='login'] > .account-actions {
+  grid-column: 1 / -1;
+}
+.account-form[data-mode='register'] > .account-field:first-child,
+.account-form[data-mode='register'] > .account-field:nth-child(4),
+.account-form[data-mode='register'] > .account-check,
+.account-form[data-mode='register'] > .account-actions {
+  grid-column: 1/-1;
+}
+@media (max-width: 700px) {
+  .account-form[data-mode='register'],
+  .account-form[data-mode='login'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) and (max-height: 740px) {
+  .dialog-pocket .dialog-inner {
+    padding: 12px 14px 14px;
+  }
+  .dialog-pocket .dialog-heading {
+    margin-bottom: 8px;
+  }
+  .pocket-dashboard {
+    gap: 12px;
+  }
+  .pocket-sidebar {
+    padding-bottom: 8px;
+  }
+  .pocket-nav button {
+    padding-block: 7px;
+  }
+  .pocket-pane-heading {
+    margin-bottom: 9px;
+    padding-bottom: 8px;
+  }
+  .account-welcome {
+    padding-bottom: 0;
+  }
+  .account-welcome-heading {
+    margin-bottom: 10px;
+  }
+  .account-welcome-copy p {
+    display: none;
+  }
+  .account-welcome-art {
+    height: 48px;
+    width: 58px;
+  }
+  .account-welcome .account-form {
+    gap: 10px;
+  }
+  .account-welcome .account-mode-switch {
+    margin-bottom: 12px;
+  }
+}
+
+/* Keep the text still; light and small ornaments provide the feedback. */
+.pocket-nav button {
+  position: relative;
+}
+.pocket-nav button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  border-radius: 3px;
+  background: #73bbae;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pocket-nav button[aria-current]::before {
+  opacity: 0.65;
+}
+.pocket-nav button[aria-current]:hover {
+  background: linear-gradient(135deg, #ffffffe0, #dcfff37d);
+}
+.pocket-nav small {
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: #e9fff652;
+  color: #518478;
+}
+.pocket-person strong {
+  letter-spacing: 0.025em;
+}
+.pocket-pane-heading {
+  padding-bottom: 13px;
+  border-bottom: 1px solid #ffffff7a;
+}
+.pocket-mode-dot {
+  padding: 5px 9px;
+  border: 1px solid #ffffff62;
+  border-radius: 14px;
+  background: #ffffff1c;
+}
+.pocket-dashboard
+  input:not([type='checkbox']):not([type='radio']):not([type='file']) {
+  background: linear-gradient(135deg, #ffffff60, #ebffff25);
+  box-shadow:
+    inset 0 1px 2px #ffffffb8,
+    inset 0 -1px 3px #478d9810;
+}
+.pocket-dashboard .button {
+  transition:
+    box-shadow 0.25s,
+    background 0.25s,
+    border-color 0.25s;
+}
+.pocket-dashboard .button:hover {
+  transform: none;
+  box-shadow:
+    inset 0 1px 2px #ffffffd4,
+    0 5px 16px #276f8326;
+}
+.pocket-dashboard .button svg {
+  transition: translate 0.25s;
+}
+.pocket-dashboard .button:hover svg {
+  translate: 2px 0;
+}
+.pocket-dashboard .button:active svg {
+  translate: 0 0;
+}
+.account-disclosure {
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+.account-disclosure summary {
+  padding: 2px 5px;
+}
+.account-disclosure:has(summary:hover) {
+  background: #f1fffa24;
+}
+.account-disclosure[open] {
+  background: linear-gradient(100deg, #ffffff2d, transparent);
+}
+.account-disclosure > form,
+.account-disclosure > p,
+.account-devices {
+  padding-inline: 5px;
+}
+.account-field-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-field-footer > span::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #8ea1a5;
+}
+.account-identity {
+  padding: 2px 0 16px;
+}
+.account-identity h3 {
+  font-weight: 500;
+  letter-spacing: 0.015em;
+}
+.account-eyebrow {
+  color: #55818b;
+}
+.pocket-backup-card {
+  background: linear-gradient(130deg, #ffffffb5, #e3fff445);
+}
+@media (max-width: 700px) {
+  .pocket-nav button::before {
+    left: 14px;
+    right: 14px;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+  }
+  .pocket-pane-heading {
+    padding-bottom: 10px;
+  }
+  .pocket-hint {
+    font-size: 0.74rem;
+  }
+}

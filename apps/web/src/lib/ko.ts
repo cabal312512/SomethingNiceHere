@@ -4,6 +4,8 @@ export const ko: Copy = {
   autoSubmittedDetail: '이제 누군가 발견할 수 있어요.',
   autoScheduled: '약속한 날, 누군가에게 닿을 거예요.',
   termNeedsChange: '지금은 이 표현을 사용할 수 없어요. 다른 말로 바꿔 주세요.',
+  tagNotApproved:
+    '이 태그는 검토 중이거나 숨겨져 있어요. 다른 태그를 선택해 주세요.',
   submissionsPaused: '잠시 쉬어 가는 중이에요. 지금은 글을 받지 않아요.',
   moduleClosed: '이 작은 공간은 잠시 쉬고 있어요.',
   language: '언어',

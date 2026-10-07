@@ -16,12 +16,14 @@ import type {
   Profile,
   Geo,
   Credential,
+  TagRecord,
 } from '@snh/contracts';
 import type {
   AdminActor,
   SiteConfig,
   RecordProvenance,
 } from '@snh/contracts/admin';
+import type { ReceiptRecord } from '@snh/contracts/account';
 type Payload = Omit<
   ContentRecord,
   | 'id'
@@ -33,11 +35,44 @@ type Payload = Omit<
   | 'locale'
   | 'version'
 >;
+// Shared vocabulary; deliberately has no identity or owner foreign key.
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').primaryKey(),
+    scope: text('scope').$type<TagRecord['scope']>().notNull(),
+    value: text('value').notNull(),
+    label: text('label').notNull(),
+    normalized: text('normalized').notNull(),
+    locale: text('locale').$type<TagRecord['locale']>().notNull(),
+    translations: jsonb('translations')
+      .$type<TagRecord['translations']>()
+      .notNull()
+      .default({}),
+    aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
+    target: text('target'),
+    status: text('status')
+      .$type<TagRecord['status']>()
+      .notNull()
+      .default('pending'),
+    reviewFlags: jsonb('review_flags').$type<string[]>().notNull().default([]),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+    version: integer('version').notNull().default(0),
+    provenance: jsonb('provenance').$type<TagRecord['provenance']>().notNull(),
+  },
+  (t) => [
+    uniqueIndex('tag_scope_value_unique').on(t.scope, t.value),
+    uniqueIndex('tag_scope_name_unique').on(t.scope, t.normalized),
+    index('tag_status_scope_idx').on(t.status, t.scope),
+  ],
+);
 export const sessions = pgTable(
   'sessions',
   {
     id: uuid('id').primaryKey(),
     tokenHash: text('token_hash').notNull(),
+    mergedIntoId: uuid('merged_into_id'),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
     expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
     profile: jsonb('profile')
@@ -132,6 +167,10 @@ export const reports = pgTable(
       .notNull()
       .references(() => sessions.id, { onDelete: 'cascade' }),
     reason: text('reason').notNull(),
+    reasonDetails: jsonb('reason_details')
+      .$type<{ reason: string; createdAt: number }[]>()
+      .notNull()
+      .default([]),
     createdAt: bigint('created_at', { mode: 'number' }).notNull().default(0),
     resolution: text('resolution')
       .$type<'open' | 'resolved'>()
@@ -146,6 +185,76 @@ export const reports = pgTable(
   (t) => [
     primaryKey({ columns: [t.contentId, t.sessionId] }),
     index('report_resolution_time_idx').on(t.resolution, t.createdAt),
+  ],
+);
+export const receipts = pgTable(
+  'receipts',
+  {
+    id: uuid('id').primaryKey(),
+    borrowId: uuid('borrow_id')
+      .notNull()
+      .references(() => borrows.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    status: text('status').$type<Status>().notNull().default('pending'),
+    reviewFlags: jsonb('review_flags').$type<string[]>().notNull().default([]),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    version: integer('version').notNull().default(0),
+    originSnapshot:
+      jsonb('origin_snapshot').$type<ReceiptRecord['originSnapshot']>(),
+    provenance: jsonb('provenance')
+      .$type<RecordProvenance>()
+      .notNull()
+      .default({ origin: 'user', adminEdited: false, editedAt: null }),
+  },
+  (t) => [
+    index('receipt_borrow_idx').on(t.borrowId),
+    index('receipt_review_idx').on(t.status, t.createdAt),
+  ],
+);
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    username: text('username').notNull(),
+    email: text('email'),
+    passwordHash: text('password_hash').notNull(),
+    recoveryHash: text('recovery_hash').notNull(),
+    version: integer('version').notNull().default(0),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+    passwordChangedAt: bigint('password_changed_at', {
+      mode: 'number',
+    }).notNull(),
+    recoveryUpdatedAt: bigint('recovery_updated_at', {
+      mode: 'number',
+    }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('account_username_unique').on(t.username),
+    uniqueIndex('account_user_unique').on(t.userId),
+  ],
+);
+export const authSessions = pgTable(
+  'auth_sessions',
+  {
+    id: uuid('id').notNull(),
+    tokenHash: text('token_hash').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    credentialVersion: integer('credential_version').notNull(),
+    device: text('device').notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    lastSeenAt: bigint('last_seen_at', { mode: 'number' }).notNull(),
+    expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('auth_session_id_unique').on(t.id),
+    index('auth_account_idx').on(t.accountId),
+    index('auth_expiry_idx').on(t.expiresAt),
   ],
 );
 export const adminSessions = pgTable(

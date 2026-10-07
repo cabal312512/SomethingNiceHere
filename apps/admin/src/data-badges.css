@@ -49,6 +49,16 @@
   border-color: #e4b283;
   color: #924705;
 }
+.data-tag.identity-anonymous {
+  background: #e4f3e8;
+  border-color: #a1c8ad;
+  color: #25603a;
+}
+.data-tag.identity-account {
+  background: #e6efff;
+  border-color: #a9bfe5;
+  color: #315b96;
+}
 .data-tag.status-pending,
 .data-tag.status-open {
   background: #fff4ce;

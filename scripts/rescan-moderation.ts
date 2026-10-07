@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, ne } from 'drizzle-orm';
 import { createPostgresRepository } from '../packages/database/src/postgres';
-import { content, borrows, adminAudit } from '../packages/database/src/schema';
+import { content, receipts, adminAudit } from '../packages/database/src/schema';
 import {
   assessContribution,
   assessText,
@@ -32,7 +32,7 @@ try {
   for (const target of ['content', 'receipt'] as const) {
     let after: string | undefined;
     for (;;) {
-      const table = target === 'content' ? content : borrows;
+      const table = target === 'content' ? content : receipts;
       const rows =
         target === 'content'
           ? await database.db
@@ -48,15 +48,15 @@ try {
               .limit(100)
           : await database.db
               .select()
-              .from(borrows)
+              .from(receipts)
               .where(
                 and(
-                  inArray(borrows.status, ['pending', 'published']),
-                  ne(borrows.receipt, ''),
-                  after ? gt(borrows.id, after) : undefined,
+                  inArray(receipts.status, ['pending', 'published']),
+                  ne(receipts.body, ''),
+                  after ? gt(receipts.id, after) : undefined,
                 ),
               )
-              .orderBy(borrows.id)
+              .orderBy(receipts.id)
               .limit(100);
       if (!rows.length) break;
       after = rows.at(-1)!.id;
@@ -64,7 +64,7 @@ try {
         const checked =
           'payload' in row
             ? assessContribution(row.payload)
-            : assessText(row.receipt);
+            : assessText(row.body);
         const heldByOwner =
           row.status === 'pending' && manual.has(`${target}:${row.id}`);
         const status = heldByOwner ? 'pending' : checked.status;
@@ -106,27 +106,25 @@ try {
               .where(and(eq(table.id, row.id), eq(table.version, row.version)))
               .returning({ id: table.id });
             if (!updated.length) return false;
-            await tx
-              .insert(adminAudit)
-              .values(
-                auditEntry(
-                  'system:rules',
-                  action,
-                  target,
-                  row.id,
-                  {
-                    status: row.status,
-                    version: row.version,
-                    flags: beforeFlags,
-                  },
-                  {
-                    status,
-                    version: row.version + 1,
-                    flags: checked.reviewFlags,
-                  },
-                  `rules:${moderationInfo.revision}`,
-                ),
-              );
+            await tx.insert(adminAudit).values(
+              auditEntry(
+                'system:rules',
+                action,
+                target,
+                row.id,
+                {
+                  status: row.status,
+                  version: row.version,
+                  flags: beforeFlags,
+                },
+                {
+                  status,
+                  version: row.version + 1,
+                  flags: checked.reviewFlags,
+                },
+                `rules:${moderationInfo.revision}`,
+              ),
+            );
             return true;
           });
         if (!changed) counts.conflicts++;

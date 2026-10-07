@@ -102,15 +102,29 @@ class Renderer {
         Math.sin(time * 137) * g.fx.shake,
         Math.cos(time * 173) * g.fx.shake * 0.6,
       );
+    this.eggBackdrop?.(ctx, time);
     for (const e of g.entities.values()) {
       const age = g.time - e.born,
         fade = Number.isFinite(e.ttl) ? clamp((e.ttl - age) / 1.2, 0, 1) : 1;
       ctx.save();
       ctx.globalAlpha = fade;
+      this.currentEntity = e;
+      if (e.abduction) {
+        const p = g.position(e),
+          scale = Math.max(0.02, (1 - e.abduction.progress) ** 1.3);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(e.abduction.progress * 10);
+        ctx.scale(scale, scale);
+        ctx.translate(-p.x, -p.y);
+      }
       if (e.kind === 'soft') this.jelly(ctx, e, time);
       else this.rigid(ctx, e, time);
+      this.texture?.(ctx, e, time);
       ctx.restore();
     }
+    this.currentEntity = null;
+    this.eggForeground?.(ctx, time);
+    if (g.press) this.drawPress?.(ctx, g.press);
     this.tools(ctx, time);
     g.fx.draw(ctx);
     this.grips(ctx);

@@ -1,10 +1,16 @@
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { verifyPassword } from './password';
+import { verifyPassword, passwordHash } from './password';
 import type { AppConfig } from '@snh/config';
 import { DomainError, type Repository } from '@snh/domain';
 import { auditEntry, canAdmin } from '@snh/domain/admin';
-import { idSchema, moderationSchema } from '@snh/contracts';
+import {
+  idSchema,
+  moderationSchema,
+  tagQuerySchema,
+  adminTagSchema,
+  updateTagSchema,
+} from '@snh/contracts';
 import {
   adminLoginSchema,
   adminQuerySchema,
@@ -14,6 +20,7 @@ import {
   adminControlsSchema,
   databaseQuerySchema,
   databaseMutationSchema,
+  adminPasswordResetSchema,
   type AdminActor,
 } from '@snh/contracts/admin';
 import { hash, sign, verify, randomToken, type ApiEnv } from './security';
@@ -206,6 +213,27 @@ export function createAdminApp(
         return c.json({ ok: true });
       })
       .get('/overview', async (c) => c.json(await repo.admin.overview()))
+      .get('/tags', async (c) => {
+        canAdmin(c.get('admin'), 'moderate');
+        return c.json(
+          await repo.tags.list(tagQuerySchema.parse(c.req.query())),
+        );
+      })
+      .post('/tags', async (c) => {
+        canAdmin(c.get('admin'), 'moderate');
+        return c.json(
+          await repo.tags.create(adminTagSchema.parse(await c.req.json())),
+        );
+      })
+      .put('/tags/:id', async (c) => {
+        canAdmin(c.get('admin'), 'moderate');
+        return c.json(
+          await repo.tags.update(
+            idSchema.parse(c.req.param('id')),
+            updateTagSchema.parse(await c.req.json()),
+          ),
+        );
+      })
       .get('/database', async (c) => {
         canAdmin(c.get('admin'), 'database');
         return c.json(
@@ -238,6 +266,40 @@ export function createAdminApp(
           c.get('admin'),
           c.req.param('table'),
           databaseMutationSchema.parse(await c.req.json()),
+        );
+        return c.json({ ok: true });
+      })
+      .post('/database/:table/preview', async (c) => {
+        canAdmin(c.get('admin'), 'database');
+        if (!repo.admin.database)
+          throw new DomainError('DATABASE_UNAVAILABLE', 409);
+        return c.json(
+          await repo.admin.database.impact(
+            c.req.param('table'),
+            databaseMutationSchema.parse(await c.req.json()),
+          ),
+        );
+      })
+      .post('/accounts/:id/password', async (c) => {
+        canAdmin(c.get('admin'), 'database');
+        if (!repo.admin.database)
+          throw new DomainError('DATABASE_UNAVAILABLE', 409);
+        const input = adminPasswordResetSchema.parse(await c.req.json());
+        const period = Math.floor(Date.now() / 60000);
+        if (
+          !(await repo.limit(
+            `admin-password:${c.get('admin').id}:${period}`,
+            10,
+            (period + 1) * 60000,
+          ))
+        )
+          throw new DomainError('RATE_LIMITED', 429);
+        const encoded = await passwordHash(input.password);
+        await repo.admin.database.resetPassword(
+          c.get('admin'),
+          idSchema.parse(c.req.param('id')),
+          input.revision,
+          encoded,
         );
         return c.json({ ok: true });
       })

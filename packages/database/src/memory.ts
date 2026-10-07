@@ -9,8 +9,9 @@ import type {
   Session,
   Profile,
   Credential,
+  TagRecord,
 } from '@snh/contracts';
-import { profileSchema, contentTopics } from '@snh/contracts';
+import { profileSchema } from '@snh/contracts';
 import {
   DomainError,
   publicOrigin,
@@ -20,12 +21,24 @@ import {
 } from '@snh/domain';
 import { fingerprint } from './fingerprint';
 import { createMemoryAdmin } from './admin-memory';
+import { memoryTags } from './tags-memory';
+import { seedTags, legacyTags } from './tag-seeds';
+import { memoryAccounts } from './accounts-memory';
+import type {
+  Account,
+  AuthSession,
+  ReceiptRecord,
+} from '@snh/contracts/account';
 import type {
   AdminSession,
   AuditEntry,
   SiteControls,
 } from '@snh/contracts/admin';
 export type Store = {
+  accounts?: Account[];
+  authSessions?: AuthSession[];
+  receipts?: ReceiptRecord[];
+  tags?: TagRecord[];
   version: 1;
   seededBatches?: string[];
   sessions: Session[];
@@ -35,6 +48,7 @@ export type Store = {
     sessionId: string;
     contentId: string;
     reason: ReportReason;
+    reasonDetails?: { reason: string; createdAt: number }[];
     createdAt?: number;
     resolution?: 'open' | 'resolved';
     resolvedAt?: number;
@@ -46,6 +60,14 @@ export type Store = {
   credentials?: Credential[];
 };
 export class MemoryRepository implements Repository {
+  readonly accounts = memoryAccounts(
+    () => this.state,
+    () => this.persist(),
+  );
+  readonly tags = memoryTags(
+    () => this.state.tags!,
+    () => this.persist(),
+  );
   readonly admin = createMemoryAdmin(
     () => this.state,
     () => this.persist(),
@@ -59,14 +81,49 @@ export class MemoryRepository implements Repository {
       reports: [],
       limits: {},
     },
-  ) {}
+  ) {
+    state.accounts ??= [];
+    state.authSessions ??= [];
+    if (!state.receipts) {
+      state.receipts = state.borrows
+        .filter((b) => b.receipt || b.status === 'deleted')
+        .map((b) => ({
+          id: b.id,
+          borrowId: b.id,
+          body: b.receipt,
+          status: b.status,
+          reviewFlags: reviewFlags(b.receipt),
+          createdAt: b.createdAt,
+          version: b.version ?? 0,
+          provenance: { origin: 'user', adminEdited: false, editedAt: null },
+        }));
+      for (const b of state.borrows) b.receipt = '';
+    }
+    if (!state.tags) {
+      state.tags = [
+        ...seedTags(),
+        ...legacyTags(state.sessions, state.content),
+      ];
+      for (const session of state.sessions) {
+        const profile = profileSchema.parse(session.profile ?? {});
+        session.profile = {
+          ...profile,
+          terms: { mood: [], category: [], condition: [] },
+          termLinks: [],
+        };
+      }
+    }
+  }
   protected async persist(): Promise<void> {}
   async session(hash: string) {
     const credential = this.state.credentials?.find(
       (c) => c.kind === 'browser' && c.tokenHash === hash,
     );
     return this.state.sessions.find(
-      (s) => s.tokenHash === hash || s.id === credential?.sessionId,
+      (s) =>
+        !s.mergedIntoId &&
+        !this.state.accounts!.some((a) => a.userId === s.id) &&
+        (s.tokenHash === hash || s.id === credential?.sessionId),
     );
   }
   async saveSession(session: Session) {
@@ -82,14 +139,8 @@ export class MemoryRepository implements Repository {
   }
   async updateProfile(id: string, profile: Profile) {
     const row = this.state.sessions.find((s) => s.id === id);
-    if (!row) throw new DomainError('SESSION_EXPIRED', 403);
-    row.profile = structuredClone(profile);
-    for (const content of this.state.content) {
-      if (content.ownerId === id) {
-        content.topics = contentTopics(content, profile.termLinks);
-        content.version = (content.version ?? 0) + 1;
-      }
-    }
+    if (!row || row.mergedIntoId) throw new DomainError('SESSION_EXPIRED', 403);
+    row.profile = profileSchema.parse({ origin: profile.origin });
     await this.persist();
   }
   async saveCredential(credential: Credential) {
@@ -101,7 +152,12 @@ export class MemoryRepository implements Repository {
       (c) => c.kind === 'recovery' && c.tokenHash === hash,
     );
     return key
-      ? this.state.sessions.find((s) => s.id === key.sessionId)
+      ? this.state.sessions.find(
+          (s) =>
+            s.id === key.sessionId &&
+            !s.mergedIntoId &&
+            !this.state.accounts!.some((a) => a.userId === s.id),
+        )
       : undefined;
   }
   async revokeRecovery(id: string) {
@@ -113,9 +169,18 @@ export class MemoryRepository implements Repository {
   async interactions(id: string) {
     return this.state.borrows.filter((b) => b.sessionId === id);
   }
+  async ownReceipts(id: string) {
+    return this.state.receipts!.flatMap((r) => {
+      const b = this.state.borrows.find(
+        (b) => b.id === r.borrowId && b.sessionId === id,
+      );
+      return b ? [{ ...r, contentId: b.contentId }] : [];
+    });
+  }
   async importContent(id: string, profile: Profile, rows: ContentRecord[]) {
     const identity = this.state.sessions.find((s) => s.id === id);
-    if (!identity) throw new DomainError('SESSION_EXPIRED', 403);
+    if (!identity || identity.mergedIntoId)
+      throw new DomainError('SESSION_EXPIRED', 403);
     const fingerprints = new Set(
       this.state.content.filter((c) => c.ownerId === id).map(fingerprint),
     );
@@ -126,13 +191,8 @@ export class MemoryRepository implements Repository {
       this.state.content.push(row);
       imported++;
     }
-    identity.profile = profile;
-    for (const content of this.state.content) {
-      if (content.ownerId === id) {
-        content.topics = contentTopics(content, profile.termLinks);
-        content.version = (content.version ?? 0) + 1;
-      }
-    }
+    if (!this.state.accounts!.some((a) => a.userId === id))
+      identity.profile = profileSchema.parse({ origin: profile.origin });
     await this.persist();
     return imported;
   }
@@ -145,6 +205,8 @@ export class MemoryRepository implements Repository {
     return this.state.content.find((c) => c.id === id);
   }
   async insertContent(content: ContentRecord) {
+    if (this.state.sessions.find((u) => u.id === content.ownerId)?.mergedIntoId)
+      throw new DomainError('SESSION_EXPIRED', 403);
     this.state.content.push(content);
     await this.persist();
   }
@@ -152,61 +214,94 @@ export class MemoryRepository implements Repository {
     return this.state.content.filter((c) => c.ownerId === sessionId).reverse();
   }
   async removeContent(id: string, sessionId: string) {
+    if (this.state.sessions.find((u) => u.id === sessionId)?.mergedIntoId)
+      throw new DomainError('SESSION_EXPIRED', 403);
     if (!this.state.content.some((c) => c.id === id && c.ownerId === sessionId))
       return false;
     this.state.content = this.state.content.filter((c) => c.id !== id);
     this.state.borrows = this.state.borrows.filter((b) => b.contentId !== id);
+    this.state.receipts = this.state.receipts!.filter((r) =>
+      this.state.borrows.some((b) => b.id === r.borrowId),
+    );
     this.state.reports = this.state.reports.filter((r) => r.contentId !== id);
     await this.persist();
     return true;
   }
   async feedback(contentId: string, sessionId: string, input: Feedback) {
-    const existing = this.state.borrows.find(
+    if (this.state.sessions.find((u) => u.id === sessionId)?.mergedIntoId)
+      throw new DomainError('SESSION_EXPIRED', 403);
+    let existing = this.state.borrows.find(
       (b) => b.contentId === contentId && b.sessionId === sessionId,
     );
     if (input.action === 'complete' && !existing)
       throw new DomainError('BORROW_FIRST', 409);
-    if (existing) {
-      existing.version = (existing.version ?? 0) + 1;
-      existing.completed ||= input.action !== 'borrow';
-      if (input.receipt && input.action !== 'borrow') {
-        existing.receipt = input.receipt;
-        existing.status = assessText(input.receipt).status;
-      }
-    } else
-      this.state.borrows.push({
+    if (!existing) {
+      existing = {
         id: crypto.randomUUID(),
         contentId,
         sessionId,
-        completed: input.action === 'helpful',
-        receipt: input.action === 'helpful' ? input.receipt : '',
-        status: assessText(input.action === 'helpful' ? input.receipt : '')
-          .status,
+        completed: false,
+        receipt: '',
+        status: 'published',
         createdAt: Date.now(),
+      };
+      this.state.borrows.push(existing);
+    }
+    existing.completed ||= input.action !== 'borrow';
+    existing.version = (existing.version ?? 0) + 1;
+    if (
+      input.action !== 'borrow' &&
+      input.receipt &&
+      !this.state.receipts!.some(
+        (r) => r.borrowId === existing!.id && r.body === input.receipt,
+      )
+    ) {
+      const assessed = assessText(input.receipt);
+      this.state.receipts!.push({
+        id: crypto.randomUUID(),
+        borrowId: existing.id,
+        body: input.receipt,
+        ...assessed,
+        createdAt: Date.now(),
+        version: 0,
+        provenance: { origin: 'user', adminEdited: false, editedAt: null },
       });
+    }
     await this.persist();
   }
   async stats(contentId: string): Promise<ContentStats> {
     const rows = this.state.borrows.filter((b) => b.contentId === contentId);
+    const ids = new Set(rows.map((b) => b.id));
+    const receipts = await Promise.all(
+      this.state
+        .receipts!.filter(
+          (r) => ids.has(r.borrowId) && r.body && r.status === 'published',
+        )
+        .slice(-20)
+        .map(async (r) => {
+          const b = rows.find((b) => b.id === r.borrowId)!;
+          const { profile, geo } = await this.profile(b.sessionId);
+          return {
+            id: r.id,
+            body: r.body,
+            origin:
+              profile.origin.mode === 'hidden'
+                ? undefined
+                : r.originSnapshot === undefined
+                  ? publicOrigin(profile, geo)
+                  : (r.originSnapshot ?? undefined),
+          };
+        }),
+    );
     return {
       borrowed: rows.length,
       completed: rows.filter((b) => b.completed).length,
-      receipts: await Promise.all(
-        rows
-          .filter((b) => b.receipt && b.status === 'published')
-          .slice(-20)
-          .map(async (b) => {
-            const { profile, geo } = await this.profile(b.sessionId);
-            return {
-              id: b.id,
-              body: b.receipt,
-              origin: publicOrigin(profile, geo),
-            };
-          }),
-      ),
+      receipts,
     };
   }
   async report(contentId: string, sessionId: string, reason: ReportReason) {
+    if (this.state.sessions.find((u) => u.id === sessionId)?.mergedIntoId)
+      throw new DomainError('SESSION_EXPIRED', 403);
     if (
       this.state.reports.some(
         (r) => r.contentId === contentId && r.sessionId === sessionId,
@@ -249,8 +344,13 @@ export class MemoryRepository implements Repository {
     this.state.reports = this.state.reports.filter(
       (r) => r.sessionId !== id && !owned.has(r.contentId),
     );
+    this.state.receipts = this.state.receipts!.filter((r) =>
+      this.state.borrows.some((b) => b.id === r.borrowId),
+    );
   }
   async forget(id: string) {
+    if (this.state.accounts!.some((a) => a.userId === id))
+      throw new DomainError('ACCOUNT_PASSWORD_REQUIRED', 403);
     this.removeIdentity(id);
     await this.persist();
   }
@@ -267,10 +367,24 @@ export class MemoryRepository implements Repository {
       content: this.state.content
         .filter((c) => c.status === 'pending' || c.status === 'hidden')
         .slice(0, 100),
-      receipts: this.state.borrows
-        .filter((b) => b.receipt && b.status === 'pending')
+      receipts: this.state
+        .receipts!.filter((r) => r.body && r.status === 'pending')
         .slice(0, 100)
-        .map((b) => ({ ...b, reviewFlags: reviewFlags(b.receipt) })),
+        .flatMap((r) => {
+          const b = this.state.borrows.find((b) => b.id === r.borrowId);
+          return b
+            ? [
+                {
+                  ...b,
+                  id: r.id,
+                  receipt: r.body,
+                  status: r.status,
+                  version: r.version,
+                  reviewFlags: r.reviewFlags,
+                },
+              ]
+            : [];
+        }),
     };
   }
   async moderate(
@@ -281,7 +395,7 @@ export class MemoryRepository implements Repository {
     const row =
       target === 'content'
         ? this.state.content.find((c) => c.id === id)
-        : this.state.borrows.find((b) => b.id === id);
+        : this.state.receipts!.find((b) => b.id === id);
     if (!row) return false;
     row.status = status;
     row.version = (row.version ?? 0) + 1;

@@ -13,20 +13,73 @@
 .glass-shell {
   position: absolute;
   inset: -1px;
-  border: 1px solid #ffffffa6;
+  border: 1px solid #e5fcff36;
   border-radius: inherit;
   background: var(--glass);
-  box-shadow: var(--glass-shadow);
+  box-shadow:
+    0 18px 38px -16px #07588038,
+    0 4px 12px -4px #0765941f,
+    0 2px 1px -1px #85e9df52,
+    inset 0 1px 1px #ffffff78,
+    inset 1px 0 1px #f1ffff38,
+    inset 0 -1px 2px #b0ffed45;
   backdrop-filter: blur(8px) saturate(1.2);
   pointer-events: none;
   z-index: -1;
 }
+.glass-shell::before,
 .glass-shell::after {
   content: '';
   position: absolute;
-  inset: 1px;
-  border: 1px solid #ffffff38;
   border-radius: inherit;
+  pointer-events: none;
+  /* Paint only the bevel, keeping the centre and reading layer transparent. */
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.glass-shell::before {
+  inset: 0;
+  padding: 1.5px;
+  background:
+    radial-gradient(110px 100px at 0% 0%, #fffffff2, #ffffff00 72%),
+    radial-gradient(130px 110px at 100% 100%, #d9fffbb3, #d9fffb00 72%),
+    radial-gradient(
+      170px 130px at var(--light-x, 35%) var(--light-y, 0%),
+      #f6ffffe0,
+      #e2fffa00 75%
+    ),
+    linear-gradient(
+      145deg,
+      #ffffff9c,
+      #ddfaff45 30%,
+      #a4e4ee24 52%,
+      #bcfff085 76%,
+      #ffffff7a
+    );
+}
+.glass-shell::after {
+  inset: 3px;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    #ffffff70,
+    #ffffff00 34%,
+    #ffffff00 54%,
+    #a8ffe845 78%,
+    #ffffff3d
+  );
+  opacity: 0.55;
+  transition: opacity 240ms var(--ease);
+}
+.corner:not(.is-active):has(.corner-open:is(:hover, :focus-visible))
+  .glass-shell::after {
+  opacity: 0.9;
 }
 .glass-shell .glass-reflection {
   z-index: auto;

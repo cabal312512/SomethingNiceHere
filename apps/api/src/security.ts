@@ -5,9 +5,16 @@ import type { Session, Geo } from '@snh/contracts';
 import type { Repository } from '@snh/domain';
 import { DomainError } from '@snh/domain';
 import { SESSION_LIFETIME_MS } from '@snh/shared';
+import type { Account, AuthSession } from '@snh/contracts/account';
 
 export type ApiEnv = {
-  Variables: { session: Session; token: string; requestId: string };
+  Variables: {
+    session: Session;
+    token: string;
+    requestId: string;
+    account: Account | undefined;
+    login: AuthSession | undefined;
+  };
 };
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
@@ -44,6 +51,31 @@ export async function verify(secret: string, value: string, signature: string) {
 }
 const cookieName = (config: AppConfig) =>
   config.APP_ENV === 'production' ? '__Host-snh' : 'snh_dev';
+const accountCookieName = (config: AppConfig) =>
+  config.APP_ENV === 'production' ? '__Host-snh_account' : 'snh_account_dev';
+export const ACCOUNT_SESSION_MS = 30 * 86400000;
+export function setAccountCookie(
+  c: Context,
+  config: AppConfig,
+  token: string,
+  maxAge = ACCOUNT_SESSION_MS / 1000,
+) {
+  setCookie(c, accountCookieName(config), token, {
+    path: '/',
+    httpOnly: true,
+    secure: config.APP_ENV === 'production',
+    sameSite: 'Lax',
+    maxAge,
+  });
+}
+export function clearAccountCookie(c: Context, config: AppConfig) {
+  deleteCookie(c, accountCookieName(config), {
+    path: '/',
+    httpOnly: true,
+    secure: config.APP_ENV === 'production',
+    sameSite: 'Lax',
+  });
+}
 export function clearSessionCookie(c: Context, config: AppConfig) {
   deleteCookie(c, cookieName(config), {
     path: '/',
@@ -68,6 +100,31 @@ export async function loadSession(
   create = false,
   geo: Geo = {},
 ) {
+  const authToken = getCookie(c, accountCookieName(config));
+  const authenticated =
+    authToken && /^[a-f0-9]{64}$/.test(authToken)
+      ? await repo.accounts.session(await hash(authToken))
+      : undefined;
+  if (authenticated && authToken) {
+    c.set('session', authenticated.identity);
+    c.set('token', authToken);
+    c.set('account', authenticated.account);
+    c.set('login', authenticated.login);
+    if (create)
+      setAccountCookie(
+        c,
+        config,
+        authToken,
+        Math.max(
+          1,
+          Math.floor((authenticated.login.expiresAt - Date.now()) / 1000),
+        ),
+      );
+    return authenticated.identity;
+  }
+  if (authToken) clearAccountCookie(c, config);
+  c.set('account', undefined);
+  c.set('login', undefined);
   let token = getCookie(c, cookieName(config));
   let session =
     token && /^[a-f0-9]{64}$/.test(token)
@@ -101,6 +158,7 @@ export async function readSession(
     ? repo.session(await hash(token))
     : undefined;
 }
+export const readGuestSession = readSession;
 export const headers = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',

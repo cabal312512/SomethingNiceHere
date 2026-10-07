@@ -160,7 +160,10 @@ export function resolveTopics(
       normalizeTerm(entry.term) === normalizeTerm(value),
   );
   if (link)
-    return link.target && words[scope][link.target] ? [link.target] : [];
+    return link.target &&
+      (words[scope][link.target] || link.target.startsWith('custom:'))
+      ? [link.target]
+      : [];
   const inferred = suggestTopics(scope, value);
   return inferred.length === 1 ? inferred : [];
 }
@@ -209,6 +212,22 @@ export function termSearchScore(
   if (needle === text) return 100;
   if (text.includes(needle)) return 95;
   const targets = resolveTopics(scope, value, links);
+  if (
+    resolveTopics(scope, `custom:${search}`, links).some((target) =>
+      targets.includes(target),
+    )
+  )
+    return 90;
+  if (
+    links.some(
+      (link) =>
+        link.scope === scope &&
+        link.target &&
+        targets.includes(link.target) &&
+        normalizeTerm(link.term).includes(needle),
+    )
+  )
+    return 85;
   if (suggestTopics(scope, search).some((id) => targets.includes(id)))
     return 90;
   if (

@@ -2,6 +2,8 @@ import type postgres from 'postgres';
 import { migrations } from './migrations.generated';
 import { content } from './schema';
 import { seedContent } from './seed';
+import { seedTags, legacyTags } from './tag-seeds';
+import type { Profile, ContentRecord } from '@snh/contracts';
 // Serialized across processes and serverless instances; PostgreSQL releases the lock on rollback.
 export async function initializeDatabase(
   client: postgres.Sql,
@@ -30,6 +32,41 @@ export async function initializeDatabase(
     const batch = seeds.length
       ? await tx`INSERT INTO seed_batches (key,created_at) VALUES ('initial-v1',${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`
       : [];
+    const tagBatch =
+      await tx`INSERT INTO seed_batches (key,created_at) VALUES ('shared-tags-v1',${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`;
+    if (tagBatch.length) {
+      const sessions = await tx<
+        { profile: Profile }[]
+      >`SELECT profile FROM sessions`;
+      const posts = await tx<
+        { payload: ContentRecord; locale: ContentRecord['locale'] }[]
+      >`SELECT payload,locale FROM content`;
+      const rows = [
+        ...seedTags(),
+        ...legacyTags(
+          sessions,
+          posts.map((row) => ({ ...row.payload, locale: row.locale })),
+        ),
+      ].map((row) => ({
+        id: row.id,
+        scope: row.scope,
+        value: row.value,
+        label: row.label,
+        normalized: row.normalized,
+        locale: row.locale,
+        translations: JSON.stringify(row.translations),
+        aliases: JSON.stringify(row.aliases),
+        target: row.target,
+        status: row.status,
+        review_flags: JSON.stringify(row.reviewFlags),
+        created_at: row.createdAt,
+        updated_at: row.updatedAt,
+        version: row.version,
+        provenance: JSON.stringify(row.provenance),
+      }));
+      await tx`INSERT INTO tags ${tx(rows, 'id', 'scope', 'value', 'label', 'normalized', 'locale', 'translations', 'aliases', 'target', 'status', 'review_flags', 'created_at', 'updated_at', 'version', 'provenance')} ON CONFLICT DO NOTHING`;
+      await tx`UPDATE sessions SET profile = profile || '{"terms":{"mood":[],"category":[],"condition":[]},"termLinks":[]}'::jsonb`;
+    }
     if (batch.length) {
       const rows = seeds.map((row) => ({
         id: row.id,

@@ -120,6 +120,9 @@ export const config = {
     {
       id: 'crusher',
     },
+    {
+      id: 'press',
+    },
   ],
 };
 export const math = {

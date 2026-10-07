@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./accounts": "./src/accounts.ts",
     ".": "./src/index.ts",
-    "./admin": "./src/admin.ts"
+    "./admin": "./src/admin.ts",
+    "./tags": "./src/tags.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.0.1",

@@ -370,6 +370,7 @@ export default function Site({ locale }: { locale: Locale }) {
           closeLabel={t.close}
           onClose={() => setDialog(null)}
           wide={dialog === 'compose'}
+          className={dialog === 'pocket' ? 'dialog-pocket' : ''}
         >
           <ChunkBoundary key={dialog} message={t.error} retry={t.retry}>
             <Suspense

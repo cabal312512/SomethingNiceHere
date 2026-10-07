@@ -134,6 +134,7 @@ export type AdminItem = {
   createdAt: number;
   availableAt: number;
   ownerRef: string;
+  authorUsername?: string;
   seed: boolean;
   flags: string[];
   reports: number;
@@ -142,6 +143,7 @@ export type AdminItem = {
 export type AdminReport = {
   contentId: string;
   reporterRef: string;
+  reporterUsername?: string;
   reason: string;
   createdAt: number;
   resolution: 'open' | 'resolved';

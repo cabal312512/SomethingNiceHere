@@ -17,9 +17,18 @@ export type Tool =
   | 'vortex'
   | 'megabomb'
   | 'storm'
-  | 'crusher';
+  | 'crusher'
+  | 'press';
 export type Preset =
-  'welcome' | 'glass' | 'jelly' | 'balls' | 'castle' | 'space' | 'clay';
+  | 'welcome'
+  | 'glass'
+  | 'jelly'
+  | 'balls'
+  | 'castle'
+  | 'space'
+  | 'clay'
+  | 'orbit'
+  | 'carnival';
 export type Shape = 'circle' | 'square' | 'triangle' | 'hexagon';
 export type Size = 'small' | 'medium' | 'large';
 export class Game {
@@ -30,6 +39,7 @@ export class Game {
   audio: { setEnabled(value: boolean): void; init(): void };
   tool: Tool;
   autoSpawn: boolean;
+  slow: boolean;
   onChange: () => void;
   setTool(tool: Tool): boolean;
   loadPreset(preset: Preset): void;
@@ -37,12 +47,17 @@ export class Game {
   queueSpawn(options: {
     material: Material;
     shape: Shape;
-    size: Size;
+    size: Size | number;
     count: number;
   }): void;
   clear(): void;
   randomSpawn(count?: number): void;
   setAutoSpawn(enabled: boolean): void;
+  setSlow(enabled: boolean): void;
+  startToyRain(): void;
+  spawnRingPlanet(): unknown;
+  spawnFlyingSaucer(): unknown;
+  spawnEggBatch(kind: 'rocket' | 'flower' | 'mushroom'): unknown;
   pause(reason: string): void;
   resume(reason: string): void;
   dispose(): void;

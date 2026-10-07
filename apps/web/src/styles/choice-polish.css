@@ -1,0 +1,368 @@
+/* The same fine bevel for filter lenses and the quick vocabulary choices. */
+.glass-choice,
+:is(.patch-moods, .gallery-tabs) > button {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid #eaffff94;
+  border-radius: 17px;
+  color: #205c70;
+  background: linear-gradient(145deg, #ffffff66, #d5fff42b 54%, #dcf6ff38);
+  box-shadow:
+    inset 0 1px 1px #ffffffc2,
+    inset 0 -1px 1px #c2fff34d,
+    0 3px 0 -2px #268b9a38,
+    0 5px 12px -6px #176a8d30;
+  text-shadow: 0 1px 0 #ffffff4d;
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms var(--ease);
+}
+.glass-choice {
+  min-height: 40px;
+  padding: 8px 12px 8px 15px;
+  gap: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.glass-choice.is-compact {
+  min-height: 36px;
+  padding: 6px 10px 6px 12px;
+}
+.glass-choice::before,
+.choice-popover::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, #ffffffb3, #ffffff00 38% 64%, #c9fff587);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.glass-choice > svg {
+  flex: 0 0 auto;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #efffff66, #c4f8ec0d);
+  box-shadow: inset 0 1px 0 #ffffff80;
+}
+:is(.patch-moods, .gallery-tabs) > button {
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.glass-choice:is(:hover, [aria-expanded='true']):not(:disabled),
+:is(.patch-moods, .gallery-tabs) > button:hover:not(:disabled) {
+  border-color: #f4fffee0;
+  background: linear-gradient(145deg, #ffffff99, #c6ffe857 54%, #d4faff6b);
+  box-shadow:
+    inset 0 1px 1px #ffffffe6,
+    inset 0 -1px 2px #b8fff385,
+    0 4px 0 -2px #268b9a38,
+    0 8px 15px -7px #176a8d38;
+  transform: translateY(-1px);
+}
+:is(.patch-moods, .gallery-tabs)
+  > button:is(.is-selected, [aria-pressed='true']) {
+  border-color: #f4fffee6;
+  color: #13586b;
+  background: linear-gradient(145deg, #ffffffc2, #d5fff58a 54%, #dffbffc2);
+  box-shadow:
+    inset 0 1.5px 1px #fff,
+    inset 0 -2px 2px #c1fff4ab,
+    0 4px 0 -2px #278f9c40,
+    0 7px 14px -7px #16718d4d;
+  text-shadow: 0 1px 0 #ffffffb3;
+  transform: translateY(-1px);
+}
+.glass-choice:active:not(:disabled),
+:is(.patch-moods, .gallery-tabs) > button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Anchored vocabulary panels keep all controls small, with an airy centre. */
+.choice-popover {
+  width: var(--choice-width, 286px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 12px;
+  border: 1px solid #ecfffec7;
+  border-radius: 21px;
+  background: linear-gradient(145deg, #f0fffec2, #d7f8ed85 52%, #d0f2ffad);
+  backdrop-filter: blur(16px) saturate(1.18);
+  box-shadow:
+    inset 0 1px 1px #ffffffd9,
+    inset 0 -1px 2px #c3fff080,
+    0 14px 36px -12px #174f7859,
+    0 4px 10px -4px #35798b40;
+  transform-origin: var(--choice-origin, 50% 0%);
+  scrollbar-width: thin;
+}
+.choice-popover::after {
+  content: '';
+  position: absolute;
+  left: 23px;
+  top: 3px;
+  width: 36px;
+  height: 1px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #ffffff00, #ffffffe6, #ffffff00);
+  pointer-events: none;
+}
+.choice-popover::backdrop {
+  background: #164f6e03;
+}
+.choice-head {
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 1px;
+}
+.choice-head h3 {
+  color: #346c78;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.choice-head .icon-button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  color: #53838b;
+  border-color: #ffffff94;
+  background: #f0fffc33;
+  box-shadow: inset 0 1px 0 #ffffff8c;
+}
+.choice-head .icon-button > svg {
+  width: 15px;
+  height: 15px;
+}
+.choice-search {
+  gap: 7px;
+  margin: 0 0 9px;
+  padding: 0 9px;
+  border-color: #ffffffb3;
+  border-radius: 12px;
+  background: #f3fffc38;
+  box-shadow: inset 0 1px 3px #3f849512;
+}
+.choice-search > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: #448293;
+}
+.choice-search input {
+  min-height: 32px;
+  padding: 7px 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.choice-search:focus-within {
+  box-shadow:
+    inset 0 1px 3px #3f849512,
+    0 0 0 2px #aaffed4d;
+}
+.choice-options {
+  gap: 7px;
+}
+.choice-option {
+  min-height: 36px;
+  padding: 8px 9px;
+  gap: 5px;
+  border: 1px solid #ffffff80;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #f5fffe33, #d9fdf121);
+  box-shadow: inset 0 1px 0 #ffffff4d;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.choice-option > span {
+  min-width: 0;
+}
+.choice-option > svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+.choice-option:hover {
+  background: linear-gradient(145deg, #ffffff80, #e8fff557);
+  box-shadow: inset 0 1px 0 #ffffffb3;
+}
+.choice-option[aria-selected='true'] {
+  color: #17616c;
+  border-color: #f1fffce0;
+  background: linear-gradient(145deg, #ffffffe0, #cbffed94 60%, #effffcb3);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #baffea85,
+    0 3px 0 -2px #47a6994d,
+    0 4px 9px -5px #207e8852;
+  text-shadow: 0 1px 0 #ffffffb3;
+  transform: none;
+}
+.choice-pagination {
+  margin-top: 9px;
+  gap: 7px;
+  color: #50808a;
+}
+.choice-pagination .icon-button {
+  width: 25px;
+  min-width: 25px;
+  height: 25px;
+  border-color: #ffffff80;
+  background: #f0fffa26;
+  box-shadow: inset 0 1px 0 #ffffff80;
+}
+.choice-pagination .text-button {
+  gap: 4px;
+  padding: 4px 0 4px 5px;
+  min-height: 25px;
+}
+.choice-custom {
+  border-top-color: #ffffff66;
+  margin-top: 9px;
+  padding-top: 9px;
+}
+.choice-custom .tag-add-trigger {
+  min-height: 30px;
+  padding: 5px 8px;
+  gap: 5px;
+  border-radius: 11px;
+  border-color: #ffffff8c;
+  background: linear-gradient(145deg, #efffff52, #cbffe626);
+  box-shadow:
+    inset 0 1px 0 #ffffffb3,
+    0 3px 6px -4px #397b8645;
+  font-size: 0.75rem;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
+.choice-custom .tag-add-trigger:hover {
+  background: #e7fff580;
+  transform: translateY(-1px);
+}
+.choice-custom .tag-add-trigger > svg {
+  width: 14px;
+  height: 14px;
+}
+.choice-custom .tag-proposal {
+  gap: 8px;
+  padding-top: 9px;
+}
+.choice-custom .tag-review-hint {
+  padding: 0;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+.choice-custom .tag-name-input {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+}
+.choice-custom .tag-submit-button {
+  width: 42px;
+  height: 35px;
+  border-radius: 12px 15px 12px 14px;
+}
+.choice-custom .tag-submit-button > svg {
+  width: 19px;
+  height: 19px;
+}
+.choice-custom .tag-submitted {
+  padding: 9px;
+  font-size: 0.75rem;
+}
+.choice-popover.is-simple .choice-options {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.choice-popover.is-simple .choice-head {
+  margin-bottom: 6px;
+}
+.choice-popover.is-simple .choice-option {
+  padding: 7px 9px;
+}
+.choice-popover.is-illustrated .choice-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice-popover.is-illustrated .choice-option {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 78px;
+  padding: 5px 4px 7px;
+  gap: 2px;
+  text-align: center;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  border-radius: 14px;
+}
+.choice-illustration {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 45px;
+}
+.choice-illustration .workshop-sample {
+  width: 70px;
+  max-width: 100%;
+  height: 45px;
+  transition: transform 180ms var(--ease);
+}
+.choice-popover.is-illustrated .choice-option > svg {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 11px;
+  height: 11px;
+}
+.choice-popover.is-illustrated .choice-option:hover .workshop-sample {
+  transform: translateY(-2px) rotate(-3deg);
+}
+.choice-popover :is(button, input):focus-visible {
+  outline-color: #edfffa;
+  outline-width: 1px;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #89dacb38;
+}
+.choice-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  :is(.patch-moods, .gallery-tabs) > button {
+    min-height: 33px;
+    padding: 6px 9px;
+    font-size: 0.75rem;
+  }
+  .glass-choice > svg {
+    width: 20px;
+    height: 20px;
+    padding: 3px;
+  }
+}
+@media (pointer: coarse) {
+  .choice-option {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-choice,
+  .choice-option,
+  :is(.patch-moods, .gallery-tabs) > button,
+  .choice-custom .tag-add-trigger {
+    transition: none;
+  }
+}

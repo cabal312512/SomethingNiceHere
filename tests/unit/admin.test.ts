@@ -10,7 +10,10 @@ import {
   siteConfigSchema,
   type AdminActor,
 } from '../../packages/contracts/src/admin';
-import { contributionSchema } from '../../packages/contracts/src';
+import {
+  contributionSchema,
+  tagQuerySchema,
+} from '../../packages/contracts/src';
 import { GardenService } from '../../packages/domain/src';
 
 const origin = 'https://admin-test.example';
@@ -69,6 +72,125 @@ describe('administrator security and lifecycle', () => {
       csrf: data.csrf,
     };
   }
+  it('requires authenticated CSRF-protected admin access to reset passwords and sends only hashes to storage', async () => {
+    let capturedHash = '';
+    const id = crypto.randomUUID();
+    repo.admin.database = {
+      catalog: async () => ({
+        available: true,
+        updatedAt: Date.now(),
+        tables: [],
+        relations: [],
+      }),
+      rows: async () => {
+        throw new Error('Unused');
+      },
+      mutate: async () => {
+        throw new Error('Unused');
+      },
+      impact: async () => ({
+        token: 'a'.repeat(64),
+        effects: [],
+        preserved: [],
+        messages: [],
+      }),
+      resetPassword: async (_actor, accountId, revision, hash) => {
+        expect(accountId).toBe(id);
+        expect(revision).toBe('123');
+        capturedHash = hash;
+      },
+    };
+    const input = { password: 'new-user-password-test', revision: '123' };
+    expect((await send(`/accounts/${id}/password`, input)).status).toBe(403);
+    const auth = await login();
+    expect(
+      (
+        await send(`/accounts/${id}/password`, input, {
+          ...auth,
+          csrf: 'wrong',
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await send(
+          `/accounts/${id}/password`,
+          { ...input, password: 'short' },
+          auth,
+        )
+      ).status,
+    ).toBe(400);
+    const response = await send(`/accounts/${id}/password`, input, auth);
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await response.json())).not.toContain(input.password);
+    expect(capturedHash).not.toContain(input.password);
+    expect(await verifyPassword(input.password, capturedHash)).toBe(true);
+    expect(
+      (
+        await send(
+          '/database/public.accounts/preview',
+          { operation: 'delete', key: { id }, revision: '123' },
+          auth,
+        )
+      ).status,
+    ).toBe(200);
+  });
+  it('requires admin credentials and CSRF to publish, keeps sources, and protects builtin tags', async () => {
+    const tag = await repo.tags.suggest({
+      scope: 'mood',
+      value: '等一朵云',
+      locale: 'zh',
+    });
+    const body = {
+      label: tag.label,
+      status: 'published',
+      version: tag.version,
+      target: 'tired',
+      aliases: ['云慢慢来'],
+    };
+    expect((await send(`/tags/${tag.id}`, body, undefined, 'PUT')).status).toBe(
+      403,
+    );
+    const auth = await login();
+    expect(
+      (await send(`/tags/${tag.id}`, body, { ...auth, csrf: 'wrong' }, 'PUT'))
+        .status,
+    ).toBe(403);
+    expect((await send(`/tags/${tag.id}`, body, auth, 'PUT')).status).toBe(200);
+    const row = (await repo.tags.list(tagQuerySchema.parse({ q: tag.label })))
+      .items[0]!;
+    expect(row).toMatchObject({
+      status: 'published',
+      provenance: { origin: 'user', adminEdited: true },
+    });
+    const created = await send(
+      '/tags',
+      { scope: 'category', label: '路上捡到光', aliases: ['闪光的一刻'] },
+      auth,
+    );
+    expect(created.status).toBe(200);
+    expect((await created.json()).provenance).toMatchObject({
+      origin: 'admin',
+      adminEdited: false,
+    });
+    const builtin = (
+      await repo.tags.list(tagQuerySchema.parse({ scope: 'mood' }))
+    ).items.find((t) => t.value === 'tired')!;
+    const attempt = await send(
+      `/tags/${builtin.id}`,
+      {
+        label: builtin.label,
+        translations: builtin.translations,
+        target: 'tired',
+        status: 'deleted',
+        version: 0,
+      },
+      auth,
+      'PUT',
+    );
+    expect(attempt.status).toBe(409);
+    expect((await attempt.json()).error.code).toBe('PROTECTED_TAG');
+  });
   it('hashes with Argon2id and rejects incorrect credentials without exposing them', async () => {
     expect(encoded.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
     expect(await verifyPassword(password + 'wrong', encoded)).toBe(false);
@@ -88,6 +210,7 @@ describe('administrator security and lifecycle', () => {
       '/session',
       '/database',
       '/database/public.content',
+      '/tags',
     ])
       expect((await send(path, undefined, undefined, 'GET')).status).toBe(403);
     const response = await send('/login', {

@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresRepository } from '../../packages/database/src/postgres';
 import {
   contributionSchema,
+  adminTagSchema,
+  tagQuerySchema,
+  updateTagSchema,
   profileSchema,
 } from '../../packages/contracts/src';
 import { GardenService } from '../../packages/domain/src';
@@ -48,7 +51,9 @@ describe.skipIf(!url)('real PostgreSQL lifecycle', () => {
       terms: { mood: ['小小的开心'] },
     });
     await connection.repo.updateProfile(person.id, profile);
-    expect((await connection.repo.profile(person.id)).profile).toEqual(profile);
+    expect((await connection.repo.profile(person.id)).profile).toEqual(
+      profileSchema.parse({ origin: profile.origin }),
+    );
     await connection.repo.saveCredential({
       tokenHash: 'recovery-' + person.id,
       sessionId: person.id,
@@ -122,7 +127,7 @@ describe.skipIf(!url)('real PostgreSQL lifecycle', () => {
     await connection.repo.forget(owner.id);
     expect(await connection.repo.content(patch.id)).toBeUndefined();
   });
-  it('persists personal classification and updates only its owner’s posts', async () => {
+  it('persists independent pending tags, deduplicates races, and uses approved mappings for every visitor', async () => {
     const person = await identity();
     const other = await identity();
     const input = contributionSchema.parse({
@@ -132,23 +137,70 @@ describe.skipIf(!url)('real PostgreSQL lifecycle', () => {
       body: '给自定义词条关联一个分类。',
       category: 'custom:毛茸茸星球',
     });
+    const proposals = await Promise.all([
+      connection.repo.tags.suggest({
+        scope: 'category',
+        value: '毛茸茸星球',
+        locale: 'zh',
+      }),
+      connection.repo.tags.suggest({
+        scope: 'category',
+        value: '毛茸茸星球！',
+        locale: 'zh',
+      }),
+    ]);
+    expect(proposals[0]!.id).toBe(proposals[1]!.id);
+    expect(proposals[0]!.status).toBe('pending');
+    await expect(service.submit(input, person.id)).rejects.toMatchObject({
+      code: 'TAG_NOT_APPROVED',
+    });
+    const tag = proposals[0]!;
+    const approved = await connection.repo.tags.update(
+      tag.id,
+      updateTagSchema.parse({
+        label: tag.label,
+        target: 'animals',
+        version: tag.version,
+        status: 'published',
+        aliases: ['可爱星球'],
+      }),
+    );
+    expect(approved.provenance.origin).toBe('user');
+    expect(approved.provenance.adminEdited).toBe(true);
+    input.category = approved.value;
     const a = await service.submit(input, person.id);
     const b = await service.submit(input, other.id);
-    await connection.repo.moderate(a.id, 'content', 'published');
-    const profile = profileSchema.parse({
-      terms: { category: ['毛茸茸星球'] },
-      termLinks: [{ scope: 'category', term: '毛茸茸星球', target: 'animals' }],
-    });
-    await connection.repo.updateProfile(person.id, profile);
+    for (const post of [a, b])
+      expect(
+        (await connection.repo.content(post.id))?.topics?.category,
+      ).toEqual(['animals']);
+    await connection.repo.forget(person.id);
     expect(
-      (await connection.repo.profile(person.id)).profile.termLinks,
-    ).toEqual(profile.termLinks);
-    expect((await connection.repo.content(a.id))?.topics?.category).toEqual([
-      'animals',
-    ]);
-    expect((await connection.repo.content(b.id))?.topics?.category).toEqual([]);
-    expect((await connection.repo.content(a.id))?.category).toBe(
-      'custom:毛茸茸星球',
+      (
+        await connection.repo.tags.list(
+          tagQuerySchema.parse({ q: '毛茸茸星球' }),
+        )
+      ).total,
+    ).toBe(1);
+    await expect(
+      connection.repo.tags.update(
+        tag.id,
+        updateTagSchema.parse({
+          label: tag.label,
+          target: 'animals',
+          version: 0,
+          status: 'hidden',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    await connection.client`DELETE FROM tags WHERE id=${tag.id}`;
+    const own = await connection.repo.tags.create(
+      adminTagSchema.parse({ scope: 'category', label: '路上捡到光' }),
     );
+    expect(own.provenance).toMatchObject({
+      origin: 'admin',
+      adminEdited: false,
+    });
+    await connection.client`DELETE FROM tags WHERE id=${own.id}`;
   });
 });

@@ -5,6 +5,7 @@ export function provenanceSql(table: string, alias: string): SQL {
   const tracked = [
     'public.content',
     'public.borrows',
+    'public.receipts',
     'public.sessions',
     'public.reports',
     'public.site_controls',

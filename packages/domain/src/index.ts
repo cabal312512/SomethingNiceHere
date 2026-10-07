@@ -23,6 +23,7 @@ import {
   type TermLink,
 } from '@snh/contracts';
 import { assessContribution, reviewFlags } from './moderation';
+import { assertApprovedTags, tagLinks } from './tags';
 export {
   reviewFlags,
   assessText,
@@ -39,6 +40,8 @@ export class DomainError extends Error {
   }
 }
 export interface Repository {
+  accounts: import('./accounts').AccountRepository;
+  tags: import('./tags').TagRepository;
   admin: import('./admin').AdminRepository;
   session(hash: string): Promise<Session | undefined>;
   saveSession(session: Session): Promise<void>;
@@ -48,6 +51,11 @@ export interface Repository {
   recovery(hash: string): Promise<Session | undefined>;
   revokeRecovery(id: string): Promise<void>;
   interactions(id: string): Promise<BorrowRecord[]>;
+  ownReceipts(
+    id: string,
+  ): Promise<
+    (import('@snh/contracts/account').ReceiptRecord & { contentId: string })[]
+  >;
   importContent(
     id: string,
     profile: Profile,
@@ -86,6 +94,7 @@ export function toPublic(row: ContentRecord): PublicContent {
     ownerId: _ownerId,
     status: _status,
     reviewFlags: _flags,
+    originSnapshot: _snapshot,
     ...publicRow
   } = row;
   return publicRow;
@@ -161,8 +170,12 @@ export class GardenService {
     private random = () => Math.random(),
   ) {}
   async discover(query: Discover, links: TermLink[] = []) {
+    links = tagLinks(await this.repo.tags.published());
     const ranked = (await this.repo.published(query.kind, query.locale))
-      .map((row) => ({ row, score: matchScore(row, query, this.now(), links) }))
+      .map((stored) => {
+        const row = { ...stored, topics: contentTopics(stored, links) };
+        return { row, score: matchScore(row, query, this.now(), links) };
+      })
       .filter(({ score }) => score > 0);
     const best = Math.max(0, ...ranked.map(({ score }) => score));
     // Exact spellings and synonyms are one pool. Lower-confidence spelling
@@ -177,16 +190,21 @@ export class GardenService {
     const result = toPublic(item);
     if (item.ownerId) {
       const { profile, geo } = await this.repo.profile(item.ownerId);
-      result.origin = publicOrigin(profile, geo);
-    }
+      if (profile.origin.mode !== 'hidden')
+        result.origin =
+          item.originSnapshot === undefined
+            ? publicOrigin(profile, geo)
+            : (item.originSnapshot ?? undefined);
+    } else if (item.originSnapshot) result.origin = item.originSnapshot;
     return result;
   }
   async submit(input: Contribution, sessionId: string) {
     const { website: _trap, delayDays, ...fields } = input;
-    const { profile } = await this.repo.profile(sessionId);
+    const tags = await this.repo.tags.published();
+    assertApprovedTags(input, tags);
     const item: ContentRecord = {
       ...fields,
-      topics: contentTopics(fields, profile.termLinks),
+      topics: contentTopics(fields, tagLinks(tags)),
       id: crypto.randomUUID(),
       ownerId: sessionId,
       ...assessContribution(input),

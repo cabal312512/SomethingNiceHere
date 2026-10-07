@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DatabaseCatalog,
   DatabaseTable,
@@ -6,9 +6,11 @@ import type {
   DatabaseRow,
   DatabaseMutation,
   DatabaseQuery,
+  DatabaseImpact,
 } from '@snh/contracts/admin';
 import { request, explain, AdminError } from './api';
 import { SourceBadges, StatusTag } from './DataBadges';
+import { routeRelationships } from './database-routes';
 import './database.css';
 
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
@@ -84,14 +86,38 @@ function RelationshipMap({
     content: [1, 0],
     borrows: [2, 0],
     credentials: [0, 1],
+    accounts: [0, 2],
+    auth_sessions: [0, 3],
+    receipts: [2, 2],
     reports: [2, 1],
   };
-  let other = 0;
-  const nodes = data.tables.map((t) => {
-    const p = known[t.name] ?? [other % 3, 2 + Math.floor(other++ / 3)];
-    return { ...t, x: 22 + p[0]! * 285, y: 20 + p[1]! * 90 };
-  });
+  const nodes = useMemo(() => {
+    let other = 0;
+    return data.tables.map((t) => {
+      const p = known[t.name] ?? [other % 3, 4 + Math.floor(other++ / 3)];
+      return {
+        ...t,
+        x: 22 + p[0]! * 285,
+        y: 20 + p[1]! * 90,
+        width: 230,
+        height: 70,
+      };
+    });
+  }, [data.tables]);
   const height = Math.max(200, ...nodes.map((n) => n.y + 86));
+  const routes = useMemo(
+    () =>
+      routeRelationships(
+        nodes,
+        data.relations.map((relation, index) => ({
+          key: `${relation.from}-${relation.to}-${relation.columns.join(',')}-${index}`,
+          from: relation.from,
+          to: relation.to,
+        })),
+        { width: 860, height },
+      ),
+    [nodes, data.relations, height],
+  );
   return (
     <div
       className="db-map-scroll"
@@ -105,36 +131,25 @@ function RelationshipMap({
               id="db-arrow"
               markerWidth="7"
               markerHeight="7"
-              refX="6"
+              refX="7"
               refY="3.5"
               orient="auto"
+              markerUnits="userSpaceOnUse"
             >
               <path d="M0 0 7 3.5 0 7" fill="none" stroke="currentColor" />
             </marker>
           </defs>
-          {data.relations.map((r, i) => {
-            const a = nodes.find((n) => n.id === r.from),
-              b = nodes.find((n) => n.id === r.to);
-            if (!a || !b) return null;
-            const vertical = a.x === b.x;
-            const sx = vertical ? a.x + 115 : a.x,
-              sy = vertical ? a.y : a.y + 31 + (i % 3) * 10;
-            const ex = vertical ? b.x + 115 : b.x + 230,
-              ey = vertical ? b.y + 70 : b.y + 30 + (i % 3) * 6;
-            const path = vertical
-              ? `M${sx},${sy}L${ex},${ey}`
-              : `M${sx},${sy}C${sx - 35},${sy} ${ex + 35},${ey} ${ex},${ey}`;
-            return (
-              <path
-                key={`${r.from}-${r.columns.join()}`}
-                d={path}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                markerEnd="url(#db-arrow)"
-              />
-            );
-          })}
+          {routes.map((route) => (
+            <path
+              key={route.key}
+              d={route.path}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+              markerEnd="url(#db-arrow)"
+            />
+          ))}
         </svg>
         {nodes.map((n) => (
           <button
@@ -155,9 +170,10 @@ function RelationshipMap({
     </div>
   );
 }
-export default function Database() {
+export type DatabaseFocus = { table: string; id: string };
+export default function Database({ focus }: { focus?: DatabaseFocus }) {
   const [catalog, setCatalog] = useState<DatabaseCatalog>();
-  const [selected, setSelected] = useState('public.content');
+  const [selected, setSelected] = useState(focus?.table ?? 'public.content');
   const [refresh, setRefresh] = useState(0),
     [auto, setAuto] = useState(true),
     [error, setError] = useState('');
@@ -200,6 +216,16 @@ export default function Database() {
           每 15 秒更新
         </label>
         <button onClick={() => setRefresh((n) => n + 1)}>刷新数据库</button>
+        {catalog?.tables.some((table) => table.name === 'accounts') && (
+          <button onClick={() => setSelected('public.accounts')}>
+            管理注册账号
+          </button>
+        )}
+        {catalog?.tables.some((table) => table.name === 'sessions') && (
+          <button onClick={() => setSelected('public.sessions')}>
+            身份数据
+          </button>
+        )}
         <small>
           {catalog &&
             `更新于 ${new Date(catalog.updatedAt).toLocaleTimeString()}`}
@@ -251,8 +277,9 @@ export default function Database() {
           </div>
           {catalog.tables.some((t) => t.id === selected) && (
             <TableBrowser
-              key={selected}
+              key={`${selected}:${selected === focus?.table ? focus.id : ''}`}
               table={catalog.tables.find((t) => t.id === selected)!}
+              focusId={selected === focus?.table ? focus.id : undefined}
               refresh={refresh}
               onSaved={() => setRefresh((n) => n + 1)}
             />
@@ -271,7 +298,7 @@ export default function Database() {
                   </code>
                   ；
                   {r.onDelete === 'CASCADE'
-                    ? '删除被引用记录会级联删除引用记录，本管理器禁止这种硬删除。'
+                    ? '删除被引用记录可能级联删除引用记录；操作前预览实际数量，并选择允许的保留范围。'
                     : `删除规则 ${r.onDelete}`}
                 </li>
               ))}
@@ -286,19 +313,26 @@ function TableBrowser({
   table,
   refresh,
   onSaved,
+  focusId,
 }: {
   table: DatabaseTable;
   refresh: number;
   onSaved: () => void;
+  focusId?: string;
 }) {
   const [data, setData] = useState<DatabaseRows>();
   const [page, setPage] = useState(1),
-    [query, setQuery] = useState(''),
-    [search, setSearch] = useState('');
+    [query, setQuery] = useState(focusId ?? ''),
+    [search, setSearch] = useState(focusId ?? '');
+  const openedFocus = useRef(false);
   const [sort, setSort] = useState<DatabaseQuery['sort']>('newest');
   const priorities = [
     'status',
     'resolution',
+    'username',
+    'email',
+    'user_id',
+    'body',
     'payload',
     'receipt',
     'reason',
@@ -314,7 +348,24 @@ function TableBrowser({
     'resolved_at',
     'expires_at',
   ];
-  const columns = [...table.columns].sort((a, b) => {
+  const displayColumns = table.columns.some(
+    (column) => column.name === 'provenance',
+  )
+    ? table.columns
+    : [
+        ...table.columns,
+        {
+          name: 'provenance',
+          type: '来源展示信息',
+          nullable: false,
+          primary: false,
+          editable: false,
+          secret: false,
+          description:
+            '服务端计算的来源标记和当前关联身份；这张表没有独立的 provenance 存储列。',
+        },
+      ];
+  const columns = [...displayColumns].sort((a, b) => {
     const rank = (name: string) =>
       priorities.includes(name) ? priorities.indexOf(name) : priorities.length;
     return rank(a.name) - rank(b.name);
@@ -325,6 +376,8 @@ function TableBrowser({
     operation: DatabaseMutation['operation'];
     row: DatabaseRow | null;
   } | null>(null);
+  const [passwordRow, setPasswordRow] = useState<DatabaseRow | null>(null);
+  const recyclable = ['content', 'receipts'].includes(table.name);
   const [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [loading, setLoading] = useState(false);
@@ -350,6 +403,14 @@ function TableBrowser({
         }
         setData(result);
         setError('');
+        if (focusId && !openedFocus.current) {
+          openedFocus.current = true;
+          const row = result.items.find(
+            (item) => String(item.key.id) === focusId,
+          );
+          setSelected(row ?? null);
+          if (!row) setNotice('这条记录已不存在，可能已被彻底删除。');
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(explain(e));
@@ -358,7 +419,7 @@ function TableBrowser({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [table.id, page, search, sort, refresh]);
+  }, [table.id, page, search, sort, refresh, focusId]);
   return (
     <section className="db-table-panel" aria-label={`${table.title}数据`}>
       <header>
@@ -400,6 +461,19 @@ function TableBrowser({
             maxLength={100}
           />
           <button>搜索</button>
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setSearch('');
+                setPage(1);
+                setSelected(null);
+              }}
+            >
+              查看全部记录
+            </button>
+          )}
         </form>
         <label>
           排序
@@ -459,6 +533,8 @@ function TableBrowser({
         <span className="data-tag source-seed">初始内容</span>
         <span className="data-tag source-admin">后台添加</span>
         <span className="data-tag source-user">用户投稿</span>
+        <span className="data-tag identity-anonymous">匿名用户</span>
+        <span className="data-tag identity-account">注册账号</span>
         <span className="data-tag source-edited">后台修改</span>
         <span>修改标记保留原始来源；仅审核通过不算改写。</span>
       </div>
@@ -495,6 +571,7 @@ function TableBrowser({
                       <SourceBadges
                         provenance={r.provenance}
                         context={table.name}
+                        identity={r.identity}
                       />
                     ) : (
                       <CellValue name={c.name} value={r.values[c.name]} />
@@ -532,6 +609,7 @@ function TableBrowser({
               <SourceBadges
                 provenance={selected.provenance}
                 context={table.name}
+                identity={selected.identity}
               />
             )}
             <button onClick={() => setSelected(null)}>收起</button>
@@ -541,20 +619,31 @@ function TableBrowser({
             >
               编辑数据
             </button>
-            {table.delete && selected.values.status === 'deleted' && (
-              <button
-                onClick={() =>
-                  setEditor({ operation: 'restore', row: selected })
-                }
-              >
-                恢复发布
+            {table.name === 'accounts' && (
+              <button onClick={() => setPasswordRow(selected)}>
+                重设用户密码
               </button>
             )}
+            {recyclable &&
+              table.delete &&
+              selected.values.status === 'deleted' && (
+                <button
+                  onClick={() =>
+                    setEditor({ operation: 'restore', row: selected })
+                  }
+                >
+                  恢复发布
+                </button>
+              )}
             <button
               disabled={!table.delete || selected.values.status === 'deleted'}
               onClick={() => setEditor({ operation: 'delete', row: selected })}
             >
-              {table.name === 'borrows' ? '删除回执' : '移入回收站'}
+              {recyclable
+                ? '移入回收站'
+                : table.name === 'auth_sessions'
+                  ? '撤销这次登录'
+                  : '删除数据'}
             </button>
           </header>
           <p className="db-note">
@@ -568,7 +657,13 @@ function TableBrowser({
                   <small>{c.description}</small>
                 </dt>
                 <dd>
-                  {['status', 'resolution'].includes(c.name) ? (
+                  {c.name === 'provenance' && selected.provenance ? (
+                    <SourceBadges
+                      provenance={selected.provenance}
+                      context={table.name}
+                      identity={selected.identity}
+                    />
+                  ) : ['status', 'resolution'].includes(c.name) ? (
                     <StatusTag status={String(selected.values[c.name])} raw />
                   ) : (
                     <pre>{pretty(selected.values[c.name])}</pre>
@@ -591,15 +686,223 @@ function TableBrowser({
             setNotice(
               editor.operation === 'restore'
                 ? '已恢复发布。'
-                : editor.operation === 'delete'
+                : editor.operation === 'delete' && recyclable
                   ? '已移入回收站，可从左侧回收站恢复或彻底删除。'
-                  : '已保存。',
+                  : editor.operation === 'delete'
+                    ? '已删除选定数据。'
+                    : '已保存。',
             );
             onSaved();
           }}
         />
       )}
+      {passwordRow && (
+        <PasswordEditor
+          row={passwordRow}
+          onClose={() => setPasswordRow(null)}
+          onSaved={() => {
+            setPasswordRow(null);
+            setSelected(null);
+            setNotice('密码已重设，旧登录和旧账号恢复码已撤销。');
+            onSaved();
+          }}
+        />
+      )}
     </section>
+  );
+}
+function ImpactSummary({ impact }: { impact: DatabaseImpact }) {
+  const actions = {
+    delete: '永久删除',
+    update: '更新',
+    recycle: '移入回收站',
+    restore: '恢复',
+    insert: '新增',
+  };
+  return (
+    <section className="db-impact" aria-label="本次操作影响">
+      <h3>本次操作影响</h3>
+      {impact.messages.map((message, i) => (
+        <p key={i}>{message}</p>
+      ))}
+      {impact.effects.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>数据</th>
+              <th>数量</th>
+              <th>处理方式</th>
+            </tr>
+          </thead>
+          <tbody>
+            {impact.effects.map((effect, i) => (
+              <tr key={i}>
+                <td>
+                  {effect.title} <code>{effect.table}</code>
+                </td>
+                <td>{effect.count}</td>
+                <td>{actions[effect.action]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {impact.preserved.length > 0 && (
+        <div>
+          <strong>保留 / 不受影响</strong>
+          <ul>
+            {impact.preserved.map((text, i) => (
+              <li key={i}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+function PasswordEditor({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: DatabaseRow;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [password, setPassword] = useState(''),
+    [repeat, setRepeat] = useState('');
+  const [show, setShow] = useState(false),
+    [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  async function submit() {
+    if (password !== repeat) {
+      setError('两次输入的密码不一致。');
+      return;
+    }
+    if (!confirmed) {
+      setConfirmed(true);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await request(
+        `/accounts/${encodeURIComponent(String(row.key.id))}/password`,
+        {
+          method: 'POST',
+          body: { password, revision: row.revision },
+        },
+      );
+      setPassword('');
+      setRepeat('');
+      onSaved();
+    } catch (error) {
+      setError(explain(error));
+      setConfirmed(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="db-editor"
+      aria-labelledby="db-password-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void submit();
+        }}
+      >
+        <header>
+          <h2 id="db-password-title">
+            重设密码 · {String(row.values.username)}
+          </h2>
+          <button type="button" disabled={busy} onClick={onClose}>
+            关闭
+          </button>
+        </header>
+        <p className="db-warning">
+          原密码只保存为不可逆哈希，无法查看。这里可单独设置新密码；明文不会写入数据库或操作记录。
+        </p>
+        <label>
+          新密码
+          <input
+            type={show ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+            value={password}
+            disabled={busy || confirmed}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        <label>
+          再输入一次
+          <input
+            type={show ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+            value={repeat}
+            disabled={busy || confirmed}
+            onChange={(event) => setRepeat(event.target.value)}
+          />
+        </label>
+        <label className="db-inline-check">
+          <input
+            type="checkbox"
+            checked={show}
+            onChange={(event) => setShow(event.target.checked)}
+          />
+          显示本次输入的新密码
+        </label>
+        {confirmed && (
+          <section className="db-impact">
+            <h3>确认影响</h3>
+            <p>
+              将撤销该账号在所有设备上的登录，旧密码和旧账号恢复码立即失效。
+            </p>
+            <p>
+              用户名、邮箱、投稿、回执及个人资料保留。修改后用户用新密码登录，并可重新生成恢复码。
+            </p>
+          </section>
+        )}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <footer>
+          {confirmed && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmed(false)}
+            >
+              返回修改
+            </button>
+          )}
+          <button type="submit" disabled={busy}>
+            {busy ? '重设中…' : confirmed ? '确认重设密码' : '查看影响'}
+          </button>
+        </footer>
+      </form>
+    </dialog>
   );
 }
 function RowEditor({
@@ -617,10 +920,18 @@ function RowEditor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const contentEdit = table.name === 'content' && operation === 'update';
+  const recyclable = ['content', 'receipts'].includes(table.name);
   const directAction = operation === 'delete' || operation === 'restore';
   const initial = row
     ? contentEdit
-      ? (draftFor(table, row).payload as Record<string, unknown>)
+      ? {
+          ...(draftFor(table, row).payload as Record<string, unknown>),
+          ...Object.fromEntries(
+            Object.entries(draftFor(table, row)).filter(
+              ([key]) => key !== 'payload',
+            ),
+          ),
+        }
       : draftFor(table, row)
     : {
         kind: 'found',
@@ -641,7 +952,7 @@ function RowEditor({
   const [json, setJson] = useState(() =>
     Object.fromEntries(
       Object.entries(initial)
-        .filter(([, v]) => typeof v === 'object')
+        .filter(([, v]) => v !== null && typeof v === 'object')
         .map(([k, v]) => [k, pretty(v)]),
     ),
   );
@@ -649,29 +960,45 @@ function RowEditor({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
+  const [impact, setImpact] = useState<DatabaseImpact | null>(null);
+  const [deletionMode, setDeletionMode] = useState<'keep' | 'cascade'>('keep');
+  const packed = (values: Record<string, unknown>) =>
+    contentEdit
+      ? {
+          payload: Object.fromEntries(
+            Object.entries(values).filter(([key]) =>
+              payloadFields.includes(key),
+            ),
+          ),
+          ...Object.fromEntries(
+            Object.entries(values).filter(
+              ([key]) => !payloadFields.includes(key),
+            ),
+          ),
+        }
+      : values;
+  const body = (values: Record<string, unknown> = {}) => ({
+    operation,
+    key: row?.key ?? {},
+    revision: row?.revision,
+    values: directAction ? {} : packed(values),
+    reason,
+    deletionMode,
+    ...(impact ? { impactToken: impact.token } : {}),
+  });
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => el.close();
   }, []);
   async function save() {
-    if ((!preview && !directAction) || busy) return;
+    if ((!preview && !directAction) || !impact || busy) return;
     setBusy(true);
     setError('');
     try {
       await request(`/database/${encodeURIComponent(table.id)}`, {
         method: 'POST',
-        body: {
-          operation,
-          key: row?.key ?? {},
-          revision: row?.revision,
-          values: directAction
-            ? {}
-            : contentEdit
-              ? { payload: preview }
-              : preview,
-          reason,
-        },
+        body: body(preview ?? {}),
       });
       onSaved();
     } catch (e) {
@@ -681,6 +1008,46 @@ function RowEditor({
           : explain(e),
       );
       setPreview(null);
+      setImpact(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function prepare() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const values = directAction
+        ? {}
+        : {
+            ...draft,
+            ...Object.fromEntries(
+              Object.entries(json).map(([key, value]) => [
+                key,
+                JSON.parse(value),
+              ]),
+            ),
+          };
+      for (const column of table.columns) {
+        if (column.nullable && values[column.name] === '')
+          values[column.name] = null;
+      }
+      const result = await request<DatabaseImpact>(
+        `/database/${encodeURIComponent(table.id)}/preview`,
+        {
+          method: 'POST',
+          body: body(values),
+        },
+      );
+      setPreview(values);
+      setImpact(result);
+    } catch (error) {
+      setError(
+        error instanceof SyntaxError
+          ? 'JSON 格式不正确，请检查引号、逗号和括号。'
+          : explain(error),
+      );
     } finally {
       setBusy(false);
     }
@@ -699,20 +1066,11 @@ function RowEditor({
         onSubmit={(e) => {
           e.preventDefault();
           setError('');
-          if (preview || directAction) {
+          if (impact) {
             void save();
             return;
           }
-          try {
-            setPreview({
-              ...draft,
-              ...Object.fromEntries(
-                Object.entries(json).map(([k, v]) => [k, JSON.parse(v)]),
-              ),
-            });
-          } catch {
-            setError('JSON 格式不正确，请检查引号、逗号和括号。');
-          }
+          void prepare();
         }}
       >
         <header>
@@ -731,24 +1089,69 @@ function RowEditor({
           </button>
         </header>
         <p className="db-warning">{table.warning}</p>
+        {operation === 'delete' &&
+          ['accounts', 'sessions'].includes(table.name) && (
+            <fieldset className="db-delete-options" disabled={busy}>
+              <legend>关联数据怎么处理</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="delete-mode"
+                  checked={deletionMode === 'keep'}
+                  onChange={() => {
+                    setDeletionMode('keep');
+                    setImpact(null);
+                    setPreview(null);
+                  }}
+                />
+                {table.name === 'accounts'
+                  ? '删除账号，保留投稿和互动'
+                  : '删除身份，保留其投稿'}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="delete-mode"
+                  checked={deletionMode === 'cascade'}
+                  onChange={() => {
+                    setDeletionMode('cascade');
+                    setImpact(null);
+                    setPreview(null);
+                  }}
+                />
+                连同该身份的投稿、互动、回执和举报一起删除
+              </label>
+            </fieldset>
+          )}
+        {impact && <ImpactSummary impact={impact} />}
         {directAction ? (
           <div className="deletion-preview">
             <strong>
-              {operation === 'restore' ? '要恢复的记录' : '要移入回收站的记录'}
+              {operation === 'restore'
+                ? '要恢复的记录'
+                : recyclable
+                  ? '要移入回收站的记录'
+                  : '要删除的记录'}
             </strong>
             <pre>
-              {table.name === 'borrows'
-                ? String(row?.values.receipt || '（没有回执文字）')
-                : String(
+              {table.name === 'content'
+                ? String(
                     (row?.values.payload as Record<string, unknown>)?.title ??
                       '',
+                  )
+                : String(
+                    row?.values.username ??
+                      row?.values.body ??
+                      JSON.stringify(row?.key),
                   )}
             </pre>
-            <small>记录 ID：{text(row?.key.id)}</small>
+            <small>记录键：{text(row?.key.id ?? row?.key)}</small>
             <p>
               {operation === 'restore'
                 ? '恢复后状态为已发布，网站会按原有模块和展示时间显示。'
-                : '保留原始内容和关联数据，可从查看 / 编辑页面或左侧回收站恢复。'}
+                : recyclable
+                  ? '保留原始内容和关联数据，可从查看 / 编辑页面或左侧回收站恢复。'
+                  : '这是永久删除。预览会列出关联影响，确认后无法在回收站恢复。'}
             </p>
           </div>
         ) : preview ? (
@@ -813,7 +1216,7 @@ function RowEditor({
                     <option value="true">是 / true</option>
                     <option value="false">否 / false</option>
                   </select>
-                ) : key === 'kind' || key === 'locale' ? (
+                ) : ['kind', 'locale', 'status', 'resolution'].includes(key) ? (
                   <select
                     value={String(value)}
                     onChange={(e) =>
@@ -822,7 +1225,17 @@ function RowEditor({
                   >
                     {(key === 'kind'
                       ? ['found', 'borrow', 'patch', 'letter']
-                      : ['zh', 'en', 'ja', 'ko']
+                      : key === 'locale'
+                        ? ['zh', 'en', 'ja', 'ko']
+                        : key === 'status'
+                          ? [
+                              'pending',
+                              'published',
+                              'rejected',
+                              'hidden',
+                              'deleted',
+                            ]
+                          : ['open', 'resolved']
                     ).map((v) => (
                       <option key={v} value={v}>
                         {v}
@@ -861,7 +1274,6 @@ function RowEditor({
             disabled={busy}
             onChange={(e) => {
               setReason(e.target.value);
-              setPreview(null);
             }}
           />
         </label>
@@ -871,11 +1283,14 @@ function RowEditor({
           </p>
         )}
         <footer>
-          {preview && (
+          {impact && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => setPreview(null)}
+              onClick={() => {
+                setPreview(null);
+                setImpact(null);
+              }}
             >
               返回修改
             </button>
@@ -886,16 +1301,18 @@ function RowEditor({
             className={operation === 'delete' ? 'delete-submit' : 'primary'}
           >
             {busy
-              ? '保存中…'
-              : operation === 'delete'
-                ? table.name === 'borrows'
-                  ? '确认删除回执'
-                  : '确认移入回收站'
-                : operation === 'restore'
-                  ? '确认恢复发布'
-                  : preview
-                    ? '确认并写入数据库'
-                    : '预览变更'}
+              ? '处理中…'
+              : !impact
+                ? '预览变更与影响'
+                : operation === 'delete'
+                  ? recyclable
+                    ? '确认移入回收站'
+                    : '确认永久删除'
+                  : operation === 'restore'
+                    ? '确认恢复发布'
+                    : preview
+                      ? '确认并写入数据库'
+                      : '预览变更'}
           </button>
         </footer>
       </form>

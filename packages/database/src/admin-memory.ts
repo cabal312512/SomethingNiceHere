@@ -7,6 +7,7 @@ import {
   type AdminReport,
   type AdminQuery,
 } from '@snh/contracts/admin';
+import type { BorrowRecord } from '@snh/contracts';
 import { contentItem, receiptItem, paginate, snapshot } from './admin-shared';
 
 export function createMemoryAdmin(
@@ -14,6 +15,10 @@ export function createMemoryAdmin(
   persist: () => Promise<void>,
 ): AdminRepository {
   const audits = () => (state().adminAudit ??= []);
+  const username = (userId?: string | null) =>
+    userId
+      ? state().accounts?.find((a) => a.userId === userId)?.username
+      : undefined;
   const controls = () =>
     (state().siteControls ??= {
       version: 0,
@@ -27,6 +32,7 @@ export function createMemoryAdmin(
             {
               contentId: r.contentId,
               reporterRef: r.sessionId.slice(0, 8),
+              reporterUsername: username(r.sessionId),
               reason: r.reason,
               createdAt: r.createdAt ?? 0,
               resolution: r.resolution ?? 'open',
@@ -39,22 +45,41 @@ export function createMemoryAdmin(
           ]
         : [];
     });
+  const receiptRows = (): BorrowRecord[] =>
+    state().receipts!.flatMap((r) => {
+      const b = state().borrows.find((b) => b.id === r.borrowId);
+      return b
+        ? [
+            {
+              ...b,
+              id: r.id,
+              receipt: r.body,
+              status: r.status,
+              reviewFlags: r.reviewFlags,
+              createdAt: r.createdAt,
+              version: r.version,
+              provenance: r.provenance,
+            },
+          ]
+        : [];
+    });
   const items = (q?: AdminQuery) => {
     const allReports = reports();
     let rows =
       q?.target === 'receipt'
-        ? state()
-            .borrows.filter((b) => b.receipt || b.status === 'deleted')
-            .flatMap((b) => {
-              const parent = state().content.find((c) => c.id === b.contentId);
-              return parent ? [receiptItem(b, parent)] : [];
-            })
+        ? receiptRows().flatMap((b) => {
+            const parent = state().content.find((c) => c.id === b.contentId);
+            return parent
+              ? [receiptItem(b, parent, username(b.sessionId))]
+              : [];
+          })
         : state().content.map((c) =>
             contentItem(
               c,
               allReports.filter(
                 (r) => r.contentId === c.id && r.resolution === 'open',
               ).length,
+              username(c.ownerId),
             ),
           );
     if (!q) return rows;
@@ -163,9 +188,7 @@ export function createMemoryAdmin(
       const row =
         target === 'content'
           ? state().content.find((c) => c.id === id)
-          : state().borrows.find(
-              (b) => b.id === id && (b.receipt || b.status === 'deleted'),
-            );
+          : receiptRows().find((b) => b.id === id);
       if (!row) return undefined;
       const parent =
         'contentId' in row
@@ -174,10 +197,11 @@ export function createMemoryAdmin(
       const related = reports().filter((r) => r.contentId === id);
       const item =
         'contentId' in row
-          ? parent && receiptItem(row, parent)
+          ? parent && receiptItem(row, parent, username(row.sessionId))
           : contentItem(
               row,
               related.filter((r) => r.resolution === 'open').length,
+              username(row.ownerId),
             );
       return item
         ? structuredClone({
@@ -199,7 +223,7 @@ export function createMemoryAdmin(
       // Validate the entire batch before any mutation, matching PostgreSQL transactions.
       const prepared = changes.map((c) => {
         const row = (
-          c.target === 'content' ? state().content : state().borrows
+          c.target === 'content' ? state().content : state().receipts!
         ).find((r) => r.id === c.id);
         if (!row) throw new DomainError('NOT_FOUND', 404);
         if ((row.version ?? 0) !== c.version)
@@ -239,7 +263,7 @@ export function createMemoryAdmin(
         throw new DomainError('INVALID_INPUT', 400);
       for (const change of changes) {
         const row = (
-          change.target === 'content' ? state().content : state().borrows
+          change.target === 'content' ? state().content : state().receipts!
         ).find((r) => r.id === change.id);
         if (!row) throw new DomainError('NOT_FOUND', 404);
         if ((row.version ?? 0) !== change.version)
@@ -254,7 +278,14 @@ export function createMemoryAdmin(
       for (const row of state().borrows)
         if (posts.has(row.contentId)) erased.add(row.id);
       state().content = state().content.filter((c) => !posts.has(c.id));
-      state().borrows = state().borrows.filter((b) => !erased.has(b.id));
+      state().receipts = state().receipts!.filter((r) => {
+        if (erased.has(r.id) || erased.has(r.borrowId)) {
+          erased.add(r.id);
+          return false;
+        }
+        return true;
+      });
+      state().borrows = state().borrows.filter((b) => !posts.has(b.contentId));
       state().reports = state().reports.filter((r) => !posts.has(r.contentId));
       state().adminAudit = audits().filter(
         (a) => ![...erased].some((id) => JSON.stringify(a).includes(id)),
@@ -318,12 +349,10 @@ export function createMemoryAdmin(
     async overview() {
       const all = [
         ...items(),
-        ...state()
-          .borrows.filter((b) => b.receipt)
-          .flatMap((b) => {
-            const p = state().content.find((c) => c.id === b.contentId);
-            return p ? [receiptItem(b, p)] : [];
-          }),
+        ...receiptRows().flatMap((b) => {
+          const p = state().content.find((c) => c.id === b.contentId);
+          return p ? [receiptItem(b, p, username(b.sessionId))] : [];
+        }),
       ];
       const recent = audits().filter(
         (a) => a.createdAt > Date.now() - 86400000,

@@ -4,6 +4,7 @@ import { Physics } from './physics.js';
 import { Sound } from './audio.js';
 import { Effects } from './effects.js';
 import { Renderer } from './render.js';
+import { installGameExtras } from './game-extras.js';
 
 const { Body, World, SoftBody, area, centroid, pointIn, hull, split } = Physics;
 const { rand, pick, clamp, dist } = math;
@@ -49,6 +50,7 @@ class Game {
     this.lastVortex = -10;
     this.gravityVector = { x: 0, y: 850 };
     this.autoSpawn = false;
+    this.slow = false;
     this.nextAuto = 0;
     this.lastCrowd = 0;
     this.audio.setEnabled(this.settings.sound);
@@ -209,11 +211,13 @@ class Game {
     return e;
   }
   addSoft(poly, options = {}) {
-    if (!this.limitOK(21, true)) return null;
+    if (!this.limitOK(options.preparedSoft?.bodies.length ?? 21, true))
+      return null;
     if (area(poly) < 0) poly = poly.slice().reverse();
     const material = options.material || 'jelly',
       m = config.materials[material];
-    const soft = new SoftBody(poly, { plastic: m.plastic }),
+    const soft =
+        options.preparedSoft || new SoftBody(poly, { plastic: m.plastic }),
       e = {
         id: entityID++,
         kind: 'soft',
@@ -445,52 +449,56 @@ class Game {
             { color: config.palette[(col + row * 3) % config.palette.length] },
           );
     } else if (id === 'jelly') {
-      this.spawn(
-        'jelly',
-        W * 0.5,
-        H * 0.37,
-        Math.min(W * 0.73, H * 0.68, 290),
-        'circle',
-        { color: pick(config.palette) },
+      const rx = (W - 36) * 0.5,
+        ry = Math.max(20, (H - this.world.ceiling - 35) * 0.5),
+        cy = (H + this.world.ceiling - 15) * 0.5;
+      this.addSoft(
+        Array.from({ length: 32 }, (_, i) => ({
+          x: W * 0.5 + Math.cos((i / 32) * TAU) * rx,
+          y: cy + Math.sin((i / 32) * TAU) * ry,
+        })),
+        { material: 'jelly', color: '#FF69B4', hp: 9, maxHp: 9 },
       );
-      for (let i = 0; i < 7; i++)
-        this.spawn(
-          'rubber',
-          W * (0.15 + i * 0.115),
-          floor - 30 - rand(0, 30),
-          rand(20, 32),
-          'circle',
-        );
     } else if (id === 'balls') {
-      const cols = Math.max(6, Math.floor(W / 45)),
-        sz = Math.min(32, (W - 40) / cols - 3);
-      for (let i = 0; i < 60; i++) {
-        const x = 25 + ((i % cols) * (W - 50)) / (cols - 1),
-          y = floor - sz / 2 - Math.floor(i / cols) * (sz + 4);
-        this.spawn('rubber', x, y, sz, 'circle');
-      }
-    } else if (id === 'castle') {
-      const sz = Math.min(30 * s, W / 14, H / 13),
-        base = H - 16;
-      for (let row = 0; row < 7; row++)
-        for (let col = 0; col < 11; col++) {
-          if (row < 3 && col >= 4 && col <= 6) continue;
-          if (row > 3 && col >= 3 && col <= 7) continue;
-          this.spawn(
-            'candy',
-            W / 2 + (col - 5) * (sz + 1),
-            base - sz * 0.46 - row * (sz * 0.92 + 1),
-            sz,
-            'square',
-            {
-              color:
-                config.palette[
-                  (Math.floor(col / 3) + row) % config.palette.length
-                ],
-              detail: row === 3 || row === 5 ? 'window' : 'wall',
-            },
-          );
+      const count = W > 600 ? 108 : 68,
+        positions = [];
+      for (let i = 0; i < count; i++) {
+        const size = rand(12, 25);
+        let x, y;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          x = rand(size + 8, W - size - 8);
+          y = rand(this.world.ceiling + size, H - size - 23);
+          if (
+            !positions.some(
+              (p) =>
+                (p.x - x) ** 2 + (p.y - y) ** 2 < ((p.size + size) * 0.54) ** 2,
+            )
+          )
+            break;
         }
+        positions.push({ x, y, size });
+        const e = this.spawn(
+          i % 4 ? 'rubber' : 'superball',
+          x,
+          y,
+          size,
+          'circle',
+          { color: config.palette[i % config.palette.length] },
+        );
+        if (e) {
+          const angle = i * 2.399963 + rand(-0.45, 0.45),
+            speed = rand(190, 630);
+          e.body.vx = Math.cos(angle) * speed;
+          e.body.vy = Math.sin(angle) * speed;
+          e.body.omega = rand(-8, 8);
+        }
+      }
+    } else if (id === 'orbit') {
+      this.buildOrbit();
+    } else if (id === 'carnival') {
+      this.buildCarnival();
+    } else if (id === 'castle') {
+      this.buildCastle();
     } else if (id === 'clay') {
       for (const [i, material] of ['clay', 'clay', 'foam', 'jelly'].entries())
         this.spawn(
@@ -534,11 +542,14 @@ class Game {
     this.waitingForInput = false;
     this.generator = { ...this.generator, ...options };
     const g = this.generator;
-    let count = Math.max(1, Math.min(100, Number(g.count) || 1));
+    const count = Math.max(1, Math.min(30, Math.floor(Number(g.count) || 1)));
     if (this.spawnQueue.length + count > 200) {
       return;
     }
-    const size0 = { small: 25, medium: 47, large: 115 }[g.size] || 47;
+    const size0 =
+      typeof g.size === 'number' && Number.isFinite(g.size)
+        ? clamp(g.size, 25, 180)
+        : { small: 25, medium: 47, large: 115 }[g.size] || 47;
     const columns = Math.ceil(
         Math.sqrt((count * this.W) / Math.max(250, this.H)),
       ),
@@ -918,13 +929,14 @@ class Game {
   pick(p) {
     const ents = [...this.entities.values()].reverse();
     for (const e of ents) {
-      if (e.bomb && this.tool !== 'hand') continue;
+      if (e.abduction || (e.bomb && this.tool !== 'hand')) continue;
       const poly = this.polygon(e);
       if (pointIn(poly, p)) return e;
     }
     let best = null,
       bestD = 24;
     for (const e of ents) {
+      if (e.abduction) continue;
       const b = this.position(e),
         r = e.kind === 'soft' ? e.soft.radius : Math.sqrt(e.body.area) * 0.4,
         d = dist(b, p) - r;
@@ -969,6 +981,7 @@ class Game {
         if (this.tool === 'hand') {
           const ent = this.pick(p);
           if (ent) {
+            if (ent.detail === 'carnival') this.releaseKit(ent.structure);
             this.wakeStructure(ent);
             let body;
             if (ent.kind === 'soft') {
@@ -1279,7 +1292,7 @@ class Game {
     this.lastFrame = now;
 
     if (!this.paused && !this.waitingForInput) {
-      this.accumulator += elapsed;
+      this.accumulator += elapsed * (this.slow ? 0.3 : 1);
       let steps = 0;
       while (this.accumulator >= config.fixedStep && steps < config.maxSteps) {
         this.step(config.fixedStep);
@@ -1328,5 +1341,7 @@ class Game {
     this.audio.ctx?.close().catch(() => {});
   }
 }
+
+installGameExtras(Game, Renderer);
 
 export { Game };
