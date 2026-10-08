@@ -24,6 +24,7 @@ import { createMemoryAdmin } from './admin-memory';
 import { memoryTags } from './tags-memory';
 import { seedTags, legacyTags } from './tag-seeds';
 import { memoryAccounts } from './accounts-memory';
+import { memoryBackup } from './backup-memory';
 import type {
   Account,
   AuthSession,
@@ -60,6 +61,13 @@ export type Store = {
   credentials?: Credential[];
 };
 export class MemoryRepository implements Repository {
+  readonly backup = memoryBackup(
+    () => this.state,
+    (state) => {
+      this.state = state;
+    },
+    () => this.persist(),
+  );
   readonly accounts = memoryAccounts(
     () => this.state,
     () => this.persist(),

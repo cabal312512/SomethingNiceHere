@@ -40,6 +40,7 @@ import {
 } from './security';
 import { createAdminApp } from './admin';
 import { createAccountApp } from './account';
+import { createBackupFeature, MAX_BACKUP_BYTES } from './backup';
 import { assertApprovedTags, tagLinks } from '@snh/domain/tags';
 
 type Options = {
@@ -55,6 +56,7 @@ export function createApp({
   clientLocation = () => ({}),
 }: Options) {
   const service = new GardenService(repo);
+  const backups = createBackupFeature(repo);
   const requireOpen = async (kind?: Kind, write = false) => {
     const { config: settings } = await repo.admin.controls();
     if (kind && !settings.modules[kind].enabled)
@@ -84,14 +86,17 @@ export function createApp({
         c.header('Strict-Transport-Security', 'max-age=31536000');
       await next();
     })
+    .use('/api/*', backups.guard)
     .use('/api/*', (c, next) =>
       bodyLimit({
         maxSize:
-          c.req.path === '/api/pocket/import'
-            ? 2 * 1024 * 1024
-            : c.req.path === '/api/pocket/profile'
-              ? 24 * 1024
-              : MAX_BODY_BYTES,
+          c.req.path === '/api/admin/backup/preview'
+            ? MAX_BACKUP_BYTES
+            : c.req.path === '/api/pocket/import'
+              ? 2 * 1024 * 1024
+              : c.req.path === '/api/pocket/profile'
+                ? 24 * 1024
+                : MAX_BODY_BYTES,
         onError: (c) =>
           c.json(errorBody('BODY_TOO_LARGE', c.get('requestId')), 413),
       })(c, next),
@@ -103,6 +108,8 @@ export function createApp({
       const expectedOrigin = path.startsWith('/api/admin/')
         ? (config.ADMIN_ORIGIN ?? config.APP_ORIGIN)
         : config.APP_ORIGIN;
+      const backupUpload =
+        path === '/api/admin/backup/preview' && c.req.method === 'POST';
       if (
         (origin && origin !== expectedOrigin) ||
         c.req.header('sec-fetch-site') === 'cross-site'
@@ -117,12 +124,19 @@ export function createApp({
       if (
         unsafe &&
         c.req.method !== 'DELETE' &&
+        !backupUpload &&
         !c.req
           .header('content-type')
           ?.toLowerCase()
           .startsWith('application/json')
       )
         return c.json(errorBody('JSON_REQUIRED', c.get('requestId')), 415);
+      if (
+        backupUpload &&
+        c.req.header('content-type')?.split(';', 1)[0]?.toLowerCase() !==
+          'application/gzip'
+      )
+        return c.json(errorBody('BACKUP_INVALID', c.get('requestId')), 415);
       const minute = Math.floor(Date.now() / 60000);
       const ipHash = await sign(
         config.SESSION_SECRET,
@@ -443,7 +457,10 @@ export function createApp({
       return c.json({ ok: true });
     })
     .route('/api/account', createAccountApp(repo, config, clientAddress))
-    .route('/api/admin', createAdminApp(repo, config, clientAddress))
+    .route(
+      '/api/admin',
+      createAdminApp(repo, config, clientAddress, backups.app),
+    )
     .notFound((c) => c.json(errorBody('NOT_FOUND', c.get('requestId')), 404))
     .onError((error, c) => {
       const invalid =

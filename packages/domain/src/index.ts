@@ -40,6 +40,7 @@ export class DomainError extends Error {
   }
 }
 export interface Repository {
+  backup?: import('./backup').BackupRepository;
   accounts: import('./accounts').AccountRepository;
   tags: import('./tags').TagRepository;
   admin: import('./admin').AdminRepository;

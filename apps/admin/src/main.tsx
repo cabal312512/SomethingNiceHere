@@ -23,6 +23,7 @@ import './style.css';
 import './plain.css';
 import Database, { type DatabaseFocus } from './Database';
 import Tags from './Tags';
+import Backup from './Backup';
 import { SourceBadges, StatusTag } from './DataBadges';
 
 type View =
@@ -34,6 +35,7 @@ type View =
   | 'controls'
   | 'audit'
   | 'database'
+  | 'backup'
   | 'tags';
 type Login = { actor: AdminActor; csrf: string; expiresAt: number };
 const names = {
@@ -162,6 +164,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
       <>
         <ellipse cx="12" cy="5" rx="8" ry="3" />
         <path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" />
+      </>
+    ),
+    backup: (
+      <>
+        <path d="M4 4h16v16H4zM8 4v6h8V4M8 20v-6h8v6" />
       </>
     ),
     close: <path d="m6 6 12 12M6 18 18 6" />,
@@ -1712,7 +1719,10 @@ function App() {
     ['reports', '举报处理'],
     ['controls', '运营开关'],
     ...(login.actor.role === 'owner'
-      ? [['database', '数据库'] as [View, string]]
+      ? [
+          ['database', '数据库'] as [View, string],
+          ['backup', '数据备份'] as [View, string],
+        ]
       : []),
     ['audit', '操作记录'],
   ];
@@ -1813,6 +1823,8 @@ function App() {
                   : undefined
               }
             />
+          ) : view === 'backup' ? (
+            <Backup csrf={login.csrf} />
           ) : (
             <Audit />
           )}

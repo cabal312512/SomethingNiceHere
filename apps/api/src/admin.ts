@@ -24,6 +24,7 @@ import {
   type AdminActor,
 } from '@snh/contracts/admin';
 import { hash, sign, verify, randomToken, type ApiEnv } from './security';
+import { createBackupFeature } from './backup';
 
 type AdminEnv = {
   Variables: ApiEnv['Variables'] & {
@@ -37,6 +38,7 @@ export function createAdminApp(
   repo: Repository,
   config: AppConfig,
   address: (request: Request) => string,
+  backupApp = createBackupFeature(repo).app,
 ) {
   const cookie =
     config.APP_ENV === 'production' ? '__Host-snh_admin' : 'snh_admin_dev';
@@ -212,6 +214,7 @@ export function createAdminApp(
         deleteCookie(c, cookie, cookieOptions);
         return c.json({ ok: true });
       })
+      .route('/backup', backupApp)
       .get('/overview', async (c) => c.json(await repo.admin.overview()))
       .get('/tags', async (c) => {
         canAdmin(c.get('admin'), 'moderate');

@@ -23,6 +23,7 @@ import { seedContent } from './seed';
 import { createPostgresAdmin } from './admin-postgres';
 import { postgresTags } from './tags-postgres';
 import { postgresAccounts, lockIdentity } from './accounts-postgres';
+import { postgresBackup } from './backup-postgres';
 const fromRow = ({
   payload,
   provenance: _provenance,
@@ -72,6 +73,7 @@ export function createPostgresRepository(url: string, max = 5) {
   });
   const db = drizzle(client);
   const repo: Repository = {
+    backup: postgresBackup(client),
     tags: postgresTags(db),
     accounts: postgresAccounts(db),
     admin: createPostgresAdmin(db),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export * from './database-admin';
+export * from './backup';
 // Kept separate so the public web does not import administrator contracts.
 const kinds = z.enum(['borrow', 'found', 'patch', 'letter']);
 export const adminStatuses = [

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./backup": "./src/backup.ts",
     "./accounts": "./src/accounts.ts",
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
