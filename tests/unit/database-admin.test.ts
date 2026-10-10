@@ -724,22 +724,32 @@ describe.skipIf(!url)('protected database explorer', () => {
         receipt = crypto.randomUUID();
       try {
         await connection.client`insert into sessions(id,token_hash,created_at,expires_at,profile) values(${identity},${'fixture:' + identity},1,0,'{"origin":{"mode":"custom","label":"窗边"},"terms":{"mood":[],"category":[],"condition":[]},"termLinks":[]}')`;
-        await connection.client`insert into sessions(id,token_hash,created_at,expires_at,merged_into_id) values(${alias},${'fixture:' + alias},1,0,${identity})`;
+        // Searches include merged_into_id. Keep the alias newer so selecting
+        // the first fuzzy match would consistently target the wrong identity.
+        await connection.client`insert into sessions(id,token_hash,created_at,expires_at,merged_into_id) values(${alias},${'fixture:' + alias},2,0,${identity})`;
         if (mode === 'cascade')
           await connection.client`insert into accounts(id,user_id,username,password_hash,recovery_hash,created_at,updated_at,password_changed_at,recovery_updated_at) values(${account},${identity},${'u' + account.replaceAll('-', '').slice(0, 20)},'test-hash','test-recovery',1,1,1,1)`;
         await connection.client`insert into content(id,owner_id,kind,locale,status,created_at,available_at,payload) select ${post},${identity},kind,locale,'published',1,0,payload from content where id=${ids[0]!}`;
         await connection.client`insert into borrows(id,content_id,session_id,created_at) values(${ownBorrow},${post},${identity},1),(${otherBorrow},${post},${sessionId},1)`;
         await connection.client`insert into receipts(id,borrow_id,body,created_at) values(${receipt},${otherBorrow},'其他人的回执',1)`;
         const table = mode === 'keep' ? 'public.sessions' : 'public.accounts';
-        const row = (await rows(table, mode === 'keep' ? identity : account))
-          .items[0]!;
+        const identities = await rows('public.sessions', identity);
+        expect(identities.items[0]!.key.id).toBe(alias);
+        const identityRow = identities.items.find(
+          (item) => item.key.id === identity,
+        )!;
+        expect(identityRow).toBeDefined();
+        const row =
+          mode === 'keep'
+            ? identityRow
+            : (await rows(table, account)).items.find(
+                (item) => item.key.id === account,
+              )!;
         const deletion = {
           ...input('delete', table, {}, row.key, row.revision),
           deletionMode: mode,
         };
         if (mode === 'cascade') {
-          const identityRow = (await rows('public.sessions', identity))
-            .items[0]!;
           await expect(
             explorer.impact(
               'public.sessions',
@@ -754,6 +764,13 @@ describe.skipIf(!url)('protected database explorer', () => {
           ).rejects.toMatchObject({ code: 'IDENTITY_HAS_ACCOUNT' });
         }
         const preview = await explorer.impact(table, deletion);
+        expect(preview.effects).toContainEqual(
+          expect.objectContaining({
+            table: 'public.sessions',
+            count: 2,
+            action: 'delete',
+          }),
+        );
         expect(preview.effects).toContainEqual(
           expect.objectContaining({
             table: 'public.content',
