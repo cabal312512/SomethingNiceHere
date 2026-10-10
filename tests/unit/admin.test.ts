@@ -359,7 +359,29 @@ describe('administrator security and lifecycle', () => {
     const auth = await login();
     const settings = { version: 0, config: siteConfigSchema.parse({}) };
     settings.config.modules.found.enabled = false;
+    settings.config.sameLanguagePercent = 63;
     expect((await send('/controls', settings, auth, 'PUT')).status).toBe(200);
+    const savedControls = await send('/controls', undefined, auth, 'GET');
+    expect((await savedControls.json()).config.sameLanguagePercent).toBe(63);
+    for (const invalidPercent of [-1, 101, 12.5]) {
+      expect(
+        (
+          await send(
+            '/controls',
+            {
+              ...settings,
+              version: 1,
+              config: {
+                ...settings.config,
+                sameLanguagePercent: invalidPercent,
+              },
+            },
+            auth,
+            'PUT',
+          )
+        ).status,
+      ).toBe(400);
+    }
     expect((await send('/controls', settings, auth, 'PUT')).status).toBe(409);
     expect(
       (await app.request('/api/discover?kind=found&locale=zh')).status,

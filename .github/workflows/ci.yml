@@ -7,6 +7,20 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: snh_test
+          POSTGRES_PASSWORD: ci-only-disposable-database
+          POSTGRES_DB: snh_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U snh_test -d snh_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
       PLAYWRIGHT_BROWSERS_PATH: .cache/playwright
@@ -21,7 +35,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Run the shared database fixtures sequentially in an isolated CI service.
+      - run: pnpm exec vitest run --no-file-parallelism
+        env:
+          TEST_DATABASE_URL: postgres://snh_test:ci-only-disposable-database@127.0.0.1:5432/snh_test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

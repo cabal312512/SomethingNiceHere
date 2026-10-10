@@ -50,13 +50,14 @@ describe('content safety and matching', () => {
       ),
     ).toBe(true);
   });
-  it('excludes pending, wrong-language and future content', () => {
+  it('allows every language while excluding pending and future content', () => {
     const row = seedContent[0]!;
     const query = discoverSchema.parse({ kind: 'borrow', locale: 'zh' });
     expect(matches({ ...row, status: 'pending' }, query, Date.now())).toBe(
       false,
     );
-    expect(matches({ ...row, locale: 'ja' }, query, Date.now())).toBe(false);
+    expect(matches({ ...row, locale: 'ja' }, query, Date.now())).toBe(true);
+    expect(matches({ ...row, locale: 'other' }, query, Date.now())).toBe(true);
     expect(
       matches({ ...row, availableAt: Date.now() + 10000 }, query, Date.now()),
     ).toBe(false);

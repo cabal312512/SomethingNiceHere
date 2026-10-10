@@ -16,6 +16,14 @@ import './database.css';
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 const text = (v: unknown): string =>
   v == null ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const languageNames: Record<string, string> = {
+  auto: '自动识别',
+  zh: '中文',
+  en: '英文',
+  ja: '日文',
+  ko: '韩文',
+  other: '其他',
+};
 const payloadFields = [
   'title',
   'body',
@@ -29,6 +37,8 @@ const payloadFields = [
   'condition',
 ];
 function CellValue({ name, value }: { name: string; value: unknown }) {
+  if (name === 'locale' && typeof value === 'string')
+    return <span className="db-cell">{languageNames[value] ?? value}</span>;
   if ((name === 'status' || name === 'resolution') && typeof value === 'string')
     return <StatusTag status={value} raw />;
   if (name === 'payload' && value && typeof value === 'object') {
@@ -935,7 +945,7 @@ function RowEditor({
       : draftFor(table, row)
     : {
         kind: 'found',
-        locale: 'zh',
+        locale: 'auto',
         title: '',
         body: '',
         bug: '',
@@ -949,6 +959,7 @@ function RowEditor({
         delayDays: 0,
       };
   const [draft, setDraft] = useState<Record<string, unknown>>(initial);
+  const [localeChanged, setLocaleChanged] = useState(false);
   const [json, setJson] = useState(() =>
     Object.fromEntries(
       Object.entries(initial)
@@ -1033,6 +1044,8 @@ function RowEditor({
         if (column.nullable && values[column.name] === '')
           values[column.name] = null;
       }
+      // An unchanged field is not an instruction to override detection.
+      if (contentEdit && !localeChanged) delete values.locale;
       const result = await request<DatabaseImpact>(
         `/database/${encodeURIComponent(table.id)}/preview`,
         {
@@ -1173,22 +1186,26 @@ function RowEditor({
               <label key={key}>
                 <strong>{key}</strong>
                 <small>
-                  {table.columns.find((c) => c.name === key)?.description ??
-                    (
-                      {
-                        title: '标题，2–80字',
-                        body: '正文，5–600字',
-                        bug: '补丁描述的问题，2–120字；其他模块可空',
-                        moods: '心情 ID 数组，例如 ["tired"]',
-                        condition: '信件条件，默认 any',
-                        category: '分类，默认 little',
-                        minutes: '3–60分钟',
-                        cost: '0–100',
-                        energy: 'low 或 medium',
-                        outdoors: '是否需要到户外',
-                        delayDays: '信件延迟：0、7、30、90天',
-                      } as Record<string, string>
-                    )[key]}
+                  {key === 'locale' && table.name === 'content'
+                    ? contentEdit
+                      ? '修改标题、正文或问题描述后会重新识别语言；只改其他字段会保留原语言。需要人工指定时，请在这里重新选择。'
+                      : '默认按投稿文字自动识别；可以手动指定中文、英文、日文、韩文或其他。'
+                    : (table.columns.find((c) => c.name === key)?.description ??
+                      (
+                        {
+                          title: '标题，2–80字',
+                          body: '正文，5–600字',
+                          bug: '补丁描述的问题，2–120字；其他模块可空',
+                          moods: '心情 ID 数组，例如 ["tired"]',
+                          condition: '信件条件，默认 any',
+                          category: '分类，默认 little',
+                          minutes: '3–60分钟',
+                          cost: '0–100',
+                          energy: 'low 或 medium',
+                          outdoors: '是否需要到户外',
+                          delayDays: '信件延迟：0、7、30、90天',
+                        } as Record<string, string>
+                      )[key])}
                 </small>
                 {key in json ? (
                   <textarea
@@ -1218,15 +1235,35 @@ function RowEditor({
                   </select>
                 ) : ['kind', 'locale', 'status', 'resolution'].includes(key) ? (
                   <select
-                    value={String(value)}
-                    onChange={(e) =>
-                      setDraft((d) => ({ ...d, [key]: e.target.value }))
+                    value={
+                      key === 'locale' && contentEdit && !localeChanged
+                        ? 'keep'
+                        : String(value)
                     }
+                    onChange={(e) => {
+                      const keepLocale =
+                        key === 'locale' && e.target.value === 'keep';
+                      if (key === 'locale') setLocaleChanged(!keepLocale);
+                      setDraft((d) => ({
+                        ...d,
+                        [key]: keepLocale ? initial.locale : e.target.value,
+                      }));
+                    }}
                   >
+                    {key === 'locale' && contentEdit && (
+                      <option value="keep">
+                        当前：
+                        {languageNames[String(initial.locale)] ??
+                          String(initial.locale)}
+                        （改正文时自动识别）
+                      </option>
+                    )}
                     {(key === 'kind'
                       ? ['found', 'borrow', 'patch', 'letter']
                       : key === 'locale'
-                        ? ['zh', 'en', 'ja', 'ko']
+                        ? table.name === 'content'
+                          ? ['auto', 'zh', 'en', 'ja', 'ko', 'other']
+                          : ['zh', 'en', 'ja', 'ko', 'other']
                         : key === 'status'
                           ? [
                               'pending',
@@ -1238,7 +1275,7 @@ function RowEditor({
                           : ['open', 'resolved']
                     ).map((v) => (
                       <option key={v} value={v}>
-                        {v}
+                        {key === 'locale' ? languageNames[v] : v}
                       </option>
                     ))}
                   </select>

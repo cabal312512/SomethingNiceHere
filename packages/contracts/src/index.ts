@@ -4,6 +4,8 @@ import { normalizeTerm } from './taxonomy';
 export * from './taxonomy';
 
 export const localeSchema = z.enum(['zh', 'en', 'ja', 'ko']);
+// Interface translations and submitted content have different language sets.
+export const contentLocaleSchema = z.enum(['zh', 'en', 'ja', 'ko', 'other']);
 export const kindSchema = z.enum(['borrow', 'found', 'patch', 'letter']);
 export const moodPresets = [
   'tired',
@@ -167,7 +169,7 @@ export const termSchema = z
     scope: z.enum(['mood', 'category', 'condition']),
     value: customTermSchema,
     target: z.string().max(32).nullable().optional(),
-    locale: localeSchema.default('zh'),
+    locale: contentLocaleSchema.default('zh'),
   })
   .strict();
 
@@ -185,7 +187,7 @@ export const adminTagSchema = z
   .object({
     scope: z.enum(['mood', 'category', 'condition']),
     label: customTermSchema,
-    locale: localeSchema.default('zh'),
+    locale: contentLocaleSchema.default('zh'),
     translations: z
       .object({
         zh: plainText(1, 80).optional(),
@@ -212,7 +214,7 @@ export type TagRecord = {
   value: string;
   label: string;
   normalized: string;
-  locale: Locale;
+  locale: ContentLocale;
   translations: Partial<Record<Locale, string>>;
   aliases: string[];
   target: string | null;
@@ -250,7 +252,7 @@ export type UpdateTagInput = z.infer<typeof updateTagSchema>;
 export const contributionSchema = z
   .object({
     kind: kindSchema,
-    locale: localeSchema,
+    locale: contentLocaleSchema.default('other'),
     title: plainText(2, 80),
     body: plainText(5, 600),
     bug: plainText(0, 120).default(''),
@@ -305,6 +307,7 @@ export const moderationSchema = z
   .strict();
 export const idSchema = z.string().uuid();
 export type Locale = z.infer<typeof localeSchema>;
+export type ContentLocale = z.infer<typeof contentLocaleSchema>;
 export type Kind = z.infer<typeof kindSchema>;
 export type Mood = z.infer<typeof moodSchema>;
 export type Contribution = z.infer<typeof contributionSchema>;

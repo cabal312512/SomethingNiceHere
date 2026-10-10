@@ -19,11 +19,13 @@ export function createMemoryAdmin(
     userId
       ? state().accounts?.find((a) => a.userId === userId)?.username
       : undefined;
-  const controls = () =>
-    (state().siteControls ??= {
+  const controls = () => {
+    const stored = (state().siteControls ??= {
       version: 0,
       config: siteConfigSchema.parse({}),
     });
+    return { ...stored, config: siteConfigSchema.parse(stored.config) };
+  };
   const reports = (): AdminReport[] =>
     state().reports.flatMap((r) => {
       const c = state().content.find((c) => c.id === r.contentId);

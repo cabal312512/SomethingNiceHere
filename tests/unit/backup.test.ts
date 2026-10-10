@@ -22,6 +22,7 @@ import {
   type Store,
 } from '../../packages/database/src/memory';
 import { seedContent } from '../../packages/database/src/seed';
+import { postgresBackup } from '../../packages/database/src/backup-postgres';
 import type { SiteSnapshot } from '../../packages/domain/src/backup';
 
 const origin = 'https://backup-test.example';
@@ -157,6 +158,7 @@ async function seedFixture(repo: MemoryRepository) {
   repo.state.content = [
     post,
     { ...post, id: crypto.randomUUID(), status: 'deleted' },
+    { ...post, id: crypto.randomUUID(), locale: 'other', ownerId: null },
     structuredClone(seedContent[0]!),
   ];
   const borrowId = crypto.randomUUID();
@@ -204,13 +206,14 @@ async function seedFixture(repo: MemoryRepository) {
     repo.state.tags!.find((row) => row.id === tag.id)!,
     {
       status: 'deleted',
+      locale: 'other',
       provenance: { origin: 'user', adminEdited: true, editedAt: now },
     },
   );
   repo.state.seededBatches = [restoreMarker];
   repo.state.siteControls = {
     version: 5,
-    config: siteConfigSchema.parse({ readOnly: true }),
+    config: siteConfigSchema.parse({ readOnly: true, sameLanguagePercent: 65 }),
   };
   repo.state.adminAudit = [
     {
@@ -232,6 +235,74 @@ beforeAll(async () => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('backup language compatibility', () => {
+  it('accepts exact pre-other schema fingerprints for local and PostgreSQL backups', async () => {
+    const repo = new MemoryRepository();
+    const current = await repo.backup.snapshot();
+    const previous = {
+      ...current,
+      // Captured from the actual schema before adding the fifth content locale.
+      schema:
+        '5e3cadc413672c562841e7b0ff6d245c14ff9ebfb3591411520640a04f1fa19f',
+    };
+    expect(current.schema).not.toBe(previous.schema);
+    await expect(repo.backup.validate(previous)).resolves.toBeUndefined();
+    await repo.backup.restore(previous);
+    expect((await repo.backup.snapshot()).tables).toEqual(current.tables);
+
+    // Validation reads no database; empty tables still exercise the historical
+    // PostgreSQL fingerprint, table allowlist and shape checks.
+    const postgres = postgresBackup({} as Parameters<typeof postgresBackup>[0]);
+    await expect(
+      postgres.validate({
+        storage: 'postgres',
+        schema:
+          'e09d547829d5eab7623365e8f61834ecb74d335a05bd55425599f971a3c91e10',
+        tables: current.tables.map(({ name }) => ({ name, rows: [] })),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      repo.backup.validate({
+        ...previous,
+        schema: 'unrelated-schema',
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_INCOMPATIBLE' });
+  });
+
+  it('still rejects unknown language codes instead of silently reclassifying backups', async () => {
+    const repo = new MemoryRepository();
+    repo.state.content = [
+      { ...structuredClone(seedContent[0]!), ownerId: null },
+    ];
+    const snapshot = await repo.backup.snapshot();
+    snapshot.tables.find((table) => table.name === 'content')!.rows[0]!.locale =
+      'fr';
+    await expect(repo.backup.validate(snapshot)).rejects.toMatchObject({
+      code: 'BACKUP_INVALID',
+    });
+  });
+
+  it('bounds the discovery percentage while allowing historical configs without it', async () => {
+    const repo = new MemoryRepository();
+    repo.state.siteControls = {
+      version: 0,
+      config: siteConfigSchema.parse({ sameLanguagePercent: 65 }),
+    };
+    const snapshot = await repo.backup.snapshot();
+    const config = snapshot.tables.find(
+      (table) => table.name === 'site_controls',
+    )!.rows[0]!.config as Record<string, unknown>;
+    for (const invalid of [-1, 101, 3.5, '80']) {
+      config.sameLanguagePercent = invalid;
+      await expect(repo.backup.validate(snapshot)).rejects.toMatchObject({
+        code: 'BACKUP_INVALID',
+      });
+    }
+    delete config.sameLanguagePercent;
+    await expect(repo.backup.validate(snapshot)).resolves.toBeUndefined();
+  });
 });
 
 describe('owner site backups', () => {

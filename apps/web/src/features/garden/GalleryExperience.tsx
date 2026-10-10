@@ -177,11 +177,14 @@ export function GalleryExperience({
                   </div>
                   <div
                     className="reading-body"
+                    lang={item.locale === 'other' ? 'und' : item.locale}
                     tabIndex={0}
                     aria-label={item.title}
                   >
-                    <h3>{item.title}</h3>
-                    <p className="result-body">{item.body}</p>
+                    <h3 dir="auto">{item.title}</h3>
+                    <p className="result-body" dir="auto">
+                      {item.body}
+                    </p>
                   </div>
                   <SourceNote state={state} onReport={onReport} />
                 </>

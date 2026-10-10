@@ -13,6 +13,13 @@ import { reviewLabels } from './review-labels';
 import './tags.css';
 
 const scopes = { mood: '心情', category: '展厅类别', condition: '信件受众' };
+const languageNames = {
+  zh: '中文',
+  en: '英文',
+  ja: '日文',
+  ko: '韩文',
+  other: '其他',
+};
 const presets = {
   mood: moodPresets,
   category: categoryPresets,
@@ -213,6 +220,7 @@ export default function Tags({
                 <td>
                   <strong>{row.label}</strong>
                   <small>{row.value}</small>
+                  <small>原始语言：{languageNames[row.locale]}</small>
                 </td>
                 <td>
                   <StatusTag status={row.status} />
@@ -480,12 +488,7 @@ function TagEditor({
               value={locale}
               onChange={(e) => setLocale(e.target.value as TagRecord['locale'])}
             >
-              {Object.entries({
-                zh: '中文',
-                en: '英文',
-                ja: '日文',
-                ko: '韩文',
-              }).map(([k, v]) => (
+              {Object.entries(languageNames).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>

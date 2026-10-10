@@ -44,6 +44,13 @@ const names = {
   patch: '快乐补丁',
   letter: '以后有人会遇见',
 };
+const languageNames = {
+  zh: '中文',
+  en: '英文',
+  ja: '日文',
+  ko: '韩文',
+  other: '其他',
+};
 const statuses = {
   pending: '待审核',
   published: '已发布',
@@ -747,7 +754,7 @@ function Detail({
         <div className="detail-meta">
           <Badge status={row.status} />
           <span>
-            {names[row.kind]} · {row.locale.toUpperCase()}
+            {names[row.kind]} · {languageNames[row.locale]}
           </span>
           {onDatabase && (
             <button disabled={busy} onClick={() => onDatabase(row)}>
@@ -1269,7 +1276,7 @@ function Records({
                         <strong>{row.title}</strong>
                         <p>{row.body}</p>
                         <small>
-                          {names[row.kind]} · {row.locale.toUpperCase()}
+                          {names[row.kind]} · {languageNames[row.locale]}
                           {row.reports > 0 ? ` · ${row.reports} 次举报` : ''}
                           {row.flags.length ? ' · 有风险提示' : ''}
                           {row.ownerRef &&
@@ -1375,12 +1382,16 @@ function Toggle({
 function Controls({ onRevoke }: { onRevoke: () => Promise<void> }) {
   const [revision, setRevision] = useState(0),
     [draft, setDraft] = useState<SiteControls>(),
+    [languagePercentInput, setLanguagePercentInput] = useState('80'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [message, setMessage] = useState('');
   const result = useData<SiteControls>('/controls', revision);
   useEffect(() => {
-    if (result.data) setDraft(structuredClone(result.data));
+    if (result.data) {
+      setDraft(structuredClone(result.data));
+      setLanguagePercentInput(String(result.data.config.sameLanguagePercent));
+    }
   }, [result.data]);
   async function save() {
     if (
@@ -1412,6 +1423,19 @@ function Controls({ onRevoke }: { onRevoke: () => Promise<void> }) {
   if (!draft) return null;
   const change = (key: 'readOnly' | 'submissions', value: boolean) => {
     setDraft({ ...draft, config: { ...draft.config, [key]: value } });
+    setMessage('');
+  };
+  const changeLanguagePercent = (value: string) => {
+    setLanguagePercentInput(value);
+    const number = Number(value);
+    if (!value.trim() || !Number.isFinite(number)) return;
+    setDraft({
+      ...draft,
+      config: {
+        ...draft.config,
+        sameLanguagePercent: Math.min(100, Math.max(0, Math.round(number))),
+      },
+    });
     setMessage('');
   };
   const dirty =
@@ -1447,6 +1471,63 @@ function Controls({ onRevoke }: { onRevoke: () => Promise<void> }) {
             disabled={busy}
           />
         </div>
+      </section>
+      <section className="panel">
+        <div className="section-heading">
+          <h3>内容语言</h3>
+        </div>
+        <div className="setting-row">
+          <div>
+            <label htmlFor="same-language-percent">
+              <strong>当前界面语言优先概率</strong>
+            </label>
+            <p>
+              当前语言 {draft.config.sameLanguagePercent}% · 其余语言合计{' '}
+              {100 - draft.config.sameLanguagePercent}%（包括“其他”）。
+            </p>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <input
+              id="same-language-percent"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              value={languagePercentInput}
+              disabled={busy}
+              style={{ width: '6rem' }}
+              onChange={(e) => changeLanguagePercent(e.target.value)}
+              onBlur={() =>
+                setLanguagePercentInput(
+                  String(draft.config.sameLanguagePercent),
+                )
+              }
+            />
+            <span>%</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              aria-label="调整当前界面语言优先概率"
+              value={draft.config.sameLanguagePercent}
+              disabled={busy}
+              onChange={(e) => changeLanguagePercent(e.target.value)}
+            />
+          </div>
+        </div>
+        <p className="subtle">
+          仅在符合当前模块和筛选条件的内容中抽取；某组没有合适内容时，自动从另一组选。
+          每次独立抽取，并非固定配额。默认 80%，可在 0–100%
+          之间调整，保存后生效。
+        </p>
       </section>
       <section className="panel">
         <div className="section-heading">

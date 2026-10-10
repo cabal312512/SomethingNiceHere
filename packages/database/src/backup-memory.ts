@@ -23,7 +23,7 @@ import {
   provenance,
   reasonDetails,
   safeJson,
-  schemaHash,
+  schemaFingerprints,
   scope,
   snapshotTables,
   status,
@@ -203,7 +203,7 @@ const relations: [string, string, string, string][] = [
   ['auth_sessions', 'accountId', 'accounts', 'id'],
 ];
 const names = Object.keys(rowShapes);
-const fingerprint = schemaHash({
+const fingerprints = schemaFingerprints({
   version: 1,
   storage: 'local',
   rowShapes,
@@ -229,7 +229,7 @@ const storeKeys = [
 ];
 
 function validate(snapshot: SiteSnapshot) {
-  const tables = snapshotTables(snapshot, 'local', fingerprint, names);
+  const tables = snapshotTables(snapshot, 'local', fingerprints, names);
   for (const [name, rows] of tables) {
     for (const row of rows) check(row, rowShapes[name]!);
     for (const columns of uniqueKeys[name] ?? []) unique(rows, columns);
@@ -302,7 +302,7 @@ export function memoryBackup(
       const snapshot = JSON.parse(
         JSON.stringify({
           storage: 'local',
-          schema: fingerprint,
+          schema: fingerprints[0],
           tables: names.map((name) => ({ name, rows: rows[name] })),
         }),
       ) as SiteSnapshot;

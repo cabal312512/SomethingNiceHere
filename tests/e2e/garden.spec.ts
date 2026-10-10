@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { mkdir } from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 
@@ -162,8 +162,19 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .getByRole('button', { name: '放进哪间展厅: 今天很漂亮', exact: true })
     .click();
   await page.getByRole('textbox', { name: '搜索词条' }).fill('好吃');
+  const findingFood = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === '/api/discover' &&
+      url.searchParams.get('kind') === 'found' &&
+      url.searchParams.get('category') === 'food' &&
+      response.ok()
+    );
+  });
   await page.getByRole('option', { name: '好吃的东西', exact: true }).click();
-  await expect(page.locator('.result-body')).toContainText('苹果');
+  const food = (await (await findingFood).json()).item;
+  expect(food.category).toBe('food');
+  await expect(page.locator('.result-body')).toHaveText(food.body);
   await page.getByRole('button', { name: '下个展厅', exact: true }).click();
   await expect(
     page.getByRole('button', { name: '被温柔对待', exact: true }),
@@ -184,6 +195,15 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .click();
   await expect(page.locator('.letter-salutation')).toBeVisible();
   await page.getByRole('button', { name: '语言', exact: true }).click();
+  const findingLetter = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === '/api/discover' &&
+      url.searchParams.get('kind') === 'letter' &&
+      url.searchParams.get('locale') === 'en' &&
+      response.ok()
+    );
+  });
   await page
     .getByRole('dialog')
     .getByRole('link', { name: 'English', exact: true })
@@ -196,7 +216,9 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .getByRole('button', { name: 'Open this letter', exact: true })
     .first()
     .click();
-  await expect(page.locator('.result-body')).toContainText(/[a-z]/i);
+  const letter = (await (await findingLetter).json()).item;
+  expect(letter.kind).toBe('letter');
+  await expect(page.locator('.result-body')).toHaveText(letter.body);
   await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page
     .getByRole('dialog')
@@ -351,9 +373,20 @@ test('pocket export recovers ownership after cookies are cleared', async ({
 test('four languages and constrained viewports keep the outer canvas fixed', async ({
   page,
 }) => {
+  const discovering = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === '/api/discover' &&
+      url.searchParams.get('kind') === 'patch' &&
+      response.ok()
+    );
+  });
   await page.goto('/ko/?place=garden&corner=patch');
+  const { item } = await (await discovering).json();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  await expect(page.locator('.bug-line')).toContainText(/[가-힣]/);
+  // Interface language stays Korean even when discovery selects another language.
+  expect(item.locale).toMatch(/^(zh|en|ja|ko|other)$/);
+  await expect(page.locator('.bug-line')).toHaveText(item.bug);
   await page
     .getByRole('button', { name: '패치 열기', exact: true })
     .first()

@@ -9,7 +9,7 @@ import {
   idSchema,
   statusSchema,
   kindSchema,
-  localeSchema,
+  contentLocaleSchema,
 } from '@snh/contracts';
 import { usernameSchema, accountEmailSchema } from '@snh/contracts/account';
 import {
@@ -30,6 +30,7 @@ import {
   assessText,
   reviewFlags,
   publicOrigin,
+  resolveContentLocale,
 } from '@snh/domain';
 import { auditEntry, canAdmin, type AdminRepository } from '@snh/domain/admin';
 import { adminAudit, tags } from './schema';
@@ -185,7 +186,8 @@ const common: Record<string, string> = {
   credential_version: '管理员凭据版本校验值，隐藏且禁止编辑。',
   version: '并发版本，保存时自动递增；不可手动指定。',
   kind: '投稿模块（borrow / found / patch / letter）或凭据用途（browser / recovery）。',
-  locale: '内容语言：zh 中文、en 英文、ja 日文、ko 韩文。',
+  locale:
+    '内容语言：zh 中文、en 英文、ja 日文、ko 韩文、other 其他。新增默认自动识别；改动标题、正文或困扰后自动重新识别，也可明确指定语言或选 auto 自动识别。界面语言不决定投稿语言。',
   status:
     '审核状态：pending 待审、published 公开、rejected 拒绝、hidden 隐藏、deleted 回收站。',
   scope: '标签分类：mood心情、category展厅类别、condition信件受众。',
@@ -216,7 +218,7 @@ const common: Record<string, string> = {
   before: '操作前的数据快照，敏感字段隐藏。',
   after: '操作后的数据快照，敏感字段隐藏。',
   config:
-    '运营设置 JSON：readOnly（只读）、submissions（允许投稿）及 modules 中各模块的 enabled/submissions。未知字段或错误类型会被服务器拒绝。',
+    '运营设置 JSON：readOnly（只读）、submissions（允许投稿）、sameLanguagePercent（优先当前界面语言的抽取概率，0–100 整数，默认 80），及 modules 中各模块的 enabled/submissions。未知字段或错误类型会被服务器拒绝。',
   key: '内部限流键，包含哈希与时间窗口，隐藏。',
   count: '当前时间窗口内的请求次数。',
   hash: '数据库迁移文件的校验值，由迁移工具维护。',
@@ -624,6 +626,7 @@ export function createDatabaseAdmin(
       } else if (table.name === 'content') {
         messages.push(
           '正文会重新自动审核，审核原因保留；修改公开时间、语言或模块会改变投稿的展示与筛选。',
+          '新增默认自动识别语言；编辑标题、正文或困扰时，未明确指定语言则重新识别。选择自动识别会按当前全文重算，其他修改保留原语言。',
         );
         if ('status' in input.values && input.values.status !== before?.status)
           messages.push(
@@ -907,13 +910,26 @@ export function createDatabaseAdmin(
           if (input.operation === 'insert') {
             if (table.id !== 'public.content')
               throw new DomainError('READ_ONLY_TABLE', 403);
+            const requestedLocale = input.values.locale;
+            const contribution = contributionSchema.parse({
+              ...input.values,
+              locale: requestedLocale === 'auto' ? undefined : requestedLocale,
+            });
             const {
               website: _website,
               delayDays,
               kind,
               locale,
               ...payload
-            } = contributionSchema.parse(input.values);
+            } = {
+              ...contribution,
+              locale: resolveContentLocale(
+                contribution,
+                requestedLocale === undefined || requestedLocale === 'auto'
+                  ? 'auto'
+                  : contribution.locale,
+              ),
+            };
             const publishedTags = await tx
               .select()
               .from(tags)
@@ -966,22 +982,37 @@ export function createDatabaseAdmin(
                 'kind' in values
                   ? kindSchema.parse(values.kind)
                   : kindSchema.parse(before!.kind);
-              const locale =
+              const contribution = contributionSchema.parse({
+                ...Object.fromEntries(writablePayload.map((k) => [k, old[k]])),
+                ...patch,
+                kind,
+                locale:
+                  values.locale === 'auto'
+                    ? undefined
+                    : 'locale' in values
+                      ? values.locale
+                      : before!.locale,
+              });
+              const textChanged = (['title', 'body', 'bug'] as const).some(
+                (key) => key in patch && contribution[key] !== old[key],
+              );
+              const locale = resolveContentLocale(
+                contribution,
                 'locale' in values
-                  ? localeSchema.parse(values.locale)
-                  : localeSchema.parse(before!.locale);
+                  ? values.locale === 'auto'
+                    ? 'auto'
+                    : contribution.locale
+                  : textChanged
+                    ? 'auto'
+                    : contentLocaleSchema.parse(before!.locale),
+              );
               const {
                 website: _website,
                 delayDays: _delay,
                 kind: _kind,
                 locale: _locale,
                 ...payload
-              } = contributionSchema.parse({
-                ...Object.fromEntries(writablePayload.map((k) => [k, old[k]])),
-                ...patch,
-                kind,
-                locale,
-              });
+              } = contribution;
               const reviewed = assessContribution(payload);
               const publishedTags = await tx
                 .select()
@@ -1016,7 +1047,7 @@ export function createDatabaseAdmin(
               )
                 set('status', reviewed.status);
               if ('kind' in values) set('kind', kind);
-              if ('locale' in values) set('locale', locale);
+              if ('locale' in values || textChanged) set('locale', locale);
               if ('available_at' in values) {
                 if (
                   typeof values.available_at !== 'number' ||

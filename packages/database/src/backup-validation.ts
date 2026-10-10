@@ -6,6 +6,7 @@ export type Shape =
   | 'string'
   | 'boolean'
   | 'integer'
+  | 'percentage'
   | 'uuid'
   | 'json'
   | { enum: readonly string[] }
@@ -32,7 +33,7 @@ export const status = enumeration(
   'hidden',
   'deleted',
 );
-export const locale = enumeration('zh', 'en', 'ja', 'ko');
+export const locale = enumeration('zh', 'en', 'ja', 'ko', 'other');
 export const kind = enumeration('borrow', 'found', 'patch', 'letter');
 export const scope = enumeration('mood', 'category', 'condition');
 export const provenance = object({
@@ -70,18 +71,26 @@ export const actor = object({
   role: enumeration('owner', 'moderator'),
 });
 const moduleControl = object({ enabled: bool, submissions: bool });
+const previousConfigFields = {
+  readOnly: bool,
+  submissions: bool,
+  modules: object({
+    borrow: moduleControl,
+    found: moduleControl,
+    patch: moduleControl,
+    letter: moduleControl,
+  }),
+};
+const previousConfig = object(
+  previousConfigFields,
+  Object.keys(previousConfigFields),
+);
 export const config = object(
   {
-    readOnly: bool,
-    submissions: bool,
-    modules: object({
-      borrow: moduleControl,
-      found: moduleControl,
-      patch: moduleControl,
-      letter: moduleControl,
-    }),
+    ...previousConfigFields,
+    sameLanguagePercent: 'percentage',
   },
-  ['readOnly', 'submissions', 'modules'],
+  [...Object.keys(previousConfigFields), 'sameLanguagePercent'],
 );
 export const reasonDetails = array(
   object({ reason: text, createdAt: integer }),
@@ -176,6 +185,16 @@ export function check(
     if (typeof value !== 'number' || !Number.isSafeInteger(value)) invalid();
     return;
   }
+  if (shape === 'percentage') {
+    if (
+      typeof value !== 'number' ||
+      !Number.isSafeInteger(value) ||
+      value < 0 ||
+      value > 100
+    )
+      invalid();
+    return;
+  }
   if (shape === 'uuid') {
     if (
       typeof value !== 'string' ||
@@ -214,14 +233,33 @@ export function check(
   }
 }
 
-export function schemaHash(description: unknown): string {
-  return createHash('sha256').update(JSON.stringify(description)).digest('hex');
+export function schemaFingerprints(
+  description: unknown,
+): readonly [string, string] {
+  const hash = (serialized: string) =>
+    createHash('sha256').update(serialized).digest('hex');
+  // These additive changes do not change columns or existing records: a fifth
+  // content language and an optional discovery preference. Accept the exact
+  // previous schema too, still validating every row against the current schema.
+  const previousLocale = enumeration('zh', 'en', 'ja', 'ko');
+  return [
+    hash(JSON.stringify(description)),
+    hash(
+      JSON.stringify(description, (_key, value) =>
+        value === locale
+          ? previousLocale
+          : value === config
+            ? previousConfig
+            : value,
+      ),
+    ),
+  ];
 }
 
 export function snapshotTables(
   value: SiteSnapshot,
   storage: SiteSnapshot['storage'],
-  fingerprint: string,
+  fingerprints: readonly string[],
   names: readonly string[],
 ): Map<string, Record<string, unknown>[]> {
   safeJson(value);
@@ -233,7 +271,7 @@ export function snapshotTables(
       tables: array(object({ name: text, rows: array('json') })),
     }),
   );
-  if (value.storage !== storage || value.schema !== fingerprint)
+  if (value.storage !== storage || !fingerprints.includes(value.schema))
     throw new DomainError('BACKUP_INCOMPATIBLE', 400);
   if (value.tables.length !== names.length) invalid();
   const tables = new Map<string, Record<string, unknown>[]>();

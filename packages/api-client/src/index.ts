@@ -184,10 +184,15 @@ export const api = {
       }),
     );
   },
-  submit: (json: Contribution) =>
-    write((header) =>
+  submit: (
+    input: Omit<Contribution, 'locale'> & { locale?: Contribution['locale'] },
+  ) => {
+    // The server detects content language independently of the interface.
+    const { locale: _locale, ...json } = input;
+    return write((header) =>
       unwrap(client().api.contributions.$post({ json }, { headers: header })),
-    ),
+    );
+  },
   stats: (id: string) =>
     unwrap(client().api.content[':id'].stats.$get({ param: { id } })),
   feedback: (id: string, json: Feedback) =>

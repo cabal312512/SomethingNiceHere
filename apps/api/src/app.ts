@@ -24,6 +24,7 @@ import {
   GardenService,
   reviewFlags,
   assessContribution,
+  detectContentLocale,
   type Repository,
 } from '@snh/domain';
 import { MAX_BODY_BYTES, SESSION_LIFETIME_MS } from '@snh/shared';
@@ -420,6 +421,7 @@ export function createApp({
         const rows: ContentRecord[] = contributions.map(
           ({ website: _trap, delayDays, ...fields }) => ({
             ...fields,
+            locale: detectContentLocale(fields),
             topics: contentTopics(fields, tagLinks(tags)),
             id: crypto.randomUUID(),
             ownerId: c.get('session').id,

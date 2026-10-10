@@ -20,7 +20,9 @@ function PatchBoard({
       <section className="patch-problem">
         <span className="patch-code">BUG</span>
         <div className="bug-line">
-          <p>{item.bug}</p>
+          <p lang={item.locale === 'other' ? 'und' : item.locale} dir="auto">
+            {item.bug}
+          </p>
         </div>
         <svg
           className="broken-thread"
@@ -97,11 +99,14 @@ function PatchBoard({
             >
               <div
                 className="reading-body"
+                lang={item.locale === 'other' ? 'und' : item.locale}
                 tabIndex={0}
                 aria-label={item.title}
               >
-                <h3>{item.title}</h3>
-                <p className="result-body">{item.body}</p>
+                <h3 dir="auto">{item.title}</h3>
+                <p className="result-body" dir="auto">
+                  {item.body}
+                </p>
               </div>
               <div className="patch-helpful">
                 <button

@@ -56,6 +56,53 @@ beforeEach(() => {
   });
 });
 describe('anonymous API security and contribution lifecycle', () => {
+  it('detects submitted text without a language field and ignores client language claims', async () => {
+    const who = await identity();
+    const { locale: _locale, ...withoutLocale } = submission;
+    const chinese = await send('/api/contributions', who, withoutLocale);
+    expect(chinese.status).toBe(201);
+    expect((await repo.content((await chinese.json()).id))?.locale).toBe('zh');
+    const spanish = await send('/api/contributions', who, {
+      ...submission,
+      locale: 'en',
+      title: 'Una tarde tranquila',
+      body: 'Hoy salí a caminar y encontré una pequeña flor junto a la puerta.',
+    });
+    expect(spanish.status).toBe(201);
+    expect((await repo.content((await spanish.json()).id))?.locale).toBe(
+      'other',
+    );
+    const importResult = await send('/api/pocket/import', who, {
+      profile: {},
+      contributions: [
+        {
+          ...submission,
+          locale: 'other',
+          title: 'A quiet afternoon',
+          body: 'I found a little flower outside my window this morning.',
+        },
+      ],
+    });
+    expect(importResult.status).toBe(200);
+    expect(
+      repo.state.content.find((row) => row.title === 'A quiet afternoon')
+        ?.locale,
+    ).toBe('en');
+    // Changing the UI language cannot create duplicate copies of imported text.
+    const duplicate = await send('/api/pocket/import', who, {
+      profile: {},
+      contributions: [
+        {
+          ...submission,
+          locale: 'ja',
+          title: 'A quiet afternoon',
+          body: 'I found a little flower outside my window this morning.',
+        },
+      ],
+    });
+    expect(duplicate.status).toBe(200);
+    expect((await duplicate.json()).imported).toBe(0);
+  });
   it('uses secure HttpOnly host cookies and only stores token hashes', async () => {
     const response = await app.request('/api/session');
     const cookie = response.headers.get('set-cookie')!;

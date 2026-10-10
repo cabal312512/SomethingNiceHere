@@ -6,7 +6,7 @@ import type {
   Discover,
   Feedback,
   Kind,
-  Locale,
+  ContentLocale,
   PublicContent,
   ReportReason,
   Session,
@@ -18,12 +18,15 @@ import type {
 } from '@snh/contracts';
 import {
   contentTopics,
+  contentLocaleSchema,
   termMatch,
   resolveTopics,
   type TermLink,
 } from '@snh/contracts';
 import { assessContribution, reviewFlags } from './moderation';
 import { assertApprovedTags, tagLinks } from './tags';
+import { detectContentLocale } from './content-language';
+export { detectContentLocale, resolveContentLocale } from './content-language';
 export {
   reviewFlags,
   assessText,
@@ -62,7 +65,7 @@ export interface Repository {
     profile: Profile,
     rows: ContentRecord[],
   ): Promise<number>;
-  published(kind: Kind, locale: Locale): Promise<ContentRecord[]>;
+  published(kind: Kind, locale?: ContentLocale): Promise<ContentRecord[]>;
   content(id: string): Promise<ContentRecord | undefined>;
   insertContent(content: ContentRecord): Promise<void>;
   own(sessionId: string): Promise<ContentRecord[]>;
@@ -115,7 +118,6 @@ export function matchScore(
 ): number {
   if (
     row.status !== 'published' ||
-    row.locale !== query.locale ||
     row.kind !== query.kind ||
     row.availableAt > now
   )
@@ -171,21 +173,42 @@ export class GardenService {
     private random = () => Math.random(),
   ) {}
   async discover(query: Discover, links: TermLink[] = []) {
-    links = tagLinks(await this.repo.tags.published());
-    const ranked = (await this.repo.published(query.kind, query.locale))
+    const [tags, rows, controls] = await Promise.all([
+      this.repo.tags.published(),
+      this.repo.published(query.kind),
+      this.repo.admin.controls(),
+    ]);
+    links = tagLinks(tags);
+    const now = this.now();
+    const ranked = rows
       .map((stored) => {
         const row = { ...stored, topics: contentTopics(stored, links) };
-        return { row, score: matchScore(row, query, this.now(), links) };
+        return { row, score: matchScore(row, query, now, links) };
       })
       .filter(({ score }) => score > 0);
-    const best = Math.max(0, ...ranked.map(({ score }) => score));
-    // Exact spellings and synonyms are one pool. Lower-confidence spelling
-    // suggestions/general letters are used only when that pool is empty.
-    const candidates = ranked
-      .filter(({ score }) => (best >= 90 ? score >= 90 : score === best))
-      .map(({ row }) => row);
-    const fresh = candidates.filter((row) => row.id !== query.exclude);
-    const pool = fresh.length ? fresh : candidates;
+    // Rank within each language, then draw a language. A large foreign-language
+    // catalogue must not dilute the administrator's configured probability.
+    const pools = contentLocaleSchema.options.map((locale) => {
+      const local = ranked.filter(({ row }) => row.locale === locale);
+      const best = Math.max(0, ...local.map(({ score }) => score));
+      const candidates = local
+        .filter(({ score }) => (best >= 90 ? score >= 90 : score === best))
+        .map(({ row }) => row);
+      const fresh = candidates.filter((row) => row.id !== query.exclude);
+      return { locale, rows: fresh.length ? fresh : candidates };
+    });
+    const preferred = pools.find(({ locale }) => locale === query.locale)!.rows;
+    const alternatives = pools.filter(
+      ({ locale, rows }) => locale !== query.locale && rows.length,
+    );
+    const percent = controls.config.sameLanguagePercent;
+    const usePreferred =
+      preferred.length > 0 &&
+      (!alternatives.length || this.random() < percent / 100);
+    const pool = usePreferred
+      ? preferred
+      : (alternatives[Math.floor(this.random() * alternatives.length)]?.rows ??
+        preferred);
     const item = pool[Math.floor(this.random() * pool.length)];
     if (!item) return null;
     const result = toPublic(item);
@@ -205,6 +228,7 @@ export class GardenService {
     assertApprovedTags(input, tags);
     const item: ContentRecord = {
       ...fields,
+      locale: detectContentLocale(fields),
       topics: contentTopics(fields, tagLinks(tags)),
       id: crypto.randomUUID(),
       ownerId: sessionId,

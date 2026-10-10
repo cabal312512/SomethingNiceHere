@@ -4,7 +4,7 @@ import type {
   ContentStats,
   Feedback,
   Kind,
-  Locale,
+  ContentLocale,
   ReportReason,
   Session,
   Profile,
@@ -204,9 +204,12 @@ export class MemoryRepository implements Repository {
     await this.persist();
     return imported;
   }
-  async published(kind: Kind, locale: Locale) {
+  async published(kind: Kind, locale?: ContentLocale) {
     return this.state.content.filter(
-      (c) => c.status === 'published' && c.kind === kind && c.locale === locale,
+      (c) =>
+        c.status === 'published' &&
+        c.kind === kind &&
+        (locale === undefined || c.locale === locale),
     );
   }
   async content(id: string) {

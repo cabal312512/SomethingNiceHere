@@ -13,6 +13,7 @@ import { errorText } from '../../lib/errors';
 import { Icon } from '../../components/Icon';
 import type { SiteConfig } from '@snh/contracts/admin';
 import { initialControls } from '../../lib/site-controls';
+type SubmissionForm = Omit<Contribution, 'locale'>;
 export default function Composer({
   locale,
   initialKind,
@@ -25,9 +26,8 @@ export default function Composer({
   settings?: SiteConfig;
 }) {
   const t = copy[locale];
-  const [form, setForm] = useState<Contribution>({
+  const [form, setForm] = useState<SubmissionForm>({
     kind: initialKind,
-    locale,
     title: '',
     body: '',
     bug: '',
@@ -50,7 +50,10 @@ export default function Composer({
     !settings.submissions ||
     !settings.modules[form.kind].enabled ||
     !settings.modules[form.kind].submissions;
-  function set<K extends keyof Contribution>(key: K, value: Contribution[K]) {
+  function set<K extends keyof SubmissionForm>(
+    key: K,
+    value: SubmissionForm[K],
+  ) {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
   async function submit(event: React.SyntheticEvent<HTMLFormElement>) {
@@ -68,7 +71,8 @@ export default function Composer({
     setBusy(true);
     setError('');
     try {
-      const response = await api.submit(parsed.data);
+      const { locale: _locale, ...submission } = parsed.data;
+      const response = await api.submit(submission);
       setAutomatic(response.status === 'published');
       setSuccess(true);
     } catch (err) {

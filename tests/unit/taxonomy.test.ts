@@ -129,7 +129,9 @@ describe('curated topics and shared wording', () => {
     const query = discoverSchema.parse({ kind: 'borrow', locale: 'zh' });
     expect((await service.discover(query))?.id).toBe(postId);
     expect(await service.discover({ ...query, minutes: 3 })).toBeNull();
-    expect(await service.discover({ ...query, locale: 'en' })).toBeNull();
+    expect((await service.discover({ ...query, locale: 'en' }))?.id).toBe(
+      postId,
+    );
     expect(
       (await service.discover({ ...query, mood: 'custom:今天很疲惫' }))?.id,
     ).toBe(postId);

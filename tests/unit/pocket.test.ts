@@ -281,6 +281,37 @@ it('automatically checks imported copies, deduplicates repeated imports and neve
   ).toBe(404);
   expect(await repo.content(row.id)).toBeUndefined();
 });
+it.each([
+  { scenario: 'a legacy interface-language label', stored: 'en', backup: 'en' },
+  {
+    scenario: 'a later administrator correction',
+    stored: 'other',
+    backup: 'ko',
+  },
+] as const)(
+  'does not duplicate imported text with $scenario',
+  async ({ stored, backup }) => {
+    const who = await identify();
+    const created = await request('/api/contributions', who, draft);
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    const original = (await repo.content(id))!;
+    expect(original.locale).toBe('ko');
+    // Model existing data whose classification differs from today's detector.
+    original.locale = stored;
+    const ownerId = original.ownerId;
+
+    const imported = await request('/api/pocket/import', who, {
+      profile: profileSchema.parse({}),
+      contributions: [{ ...draft, locale: backup }],
+    });
+    expect(imported.status).toBe(200);
+    expect((await imported.json()).imported).toBe(0);
+    const owned = repo.state.content.filter((row) => row.ownerId === ownerId);
+    expect(owned).toHaveLength(1);
+    expect(owned[0]).toMatchObject({ id, locale: stored, ownerId });
+  },
+);
 it('keeps pending tags out of discovery and displays only the chosen coarse origin', async () => {
   repo.state.content = [];
   const who = await identify();

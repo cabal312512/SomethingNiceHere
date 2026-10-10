@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('glass play space replaces the garden, tools are unlocked and gravity is adjustable', async ({
   page,

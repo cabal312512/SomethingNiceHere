@@ -129,9 +129,16 @@ function LetterScene({
               <Icon name="leaf" size={26} />
             </span>
           </div>
-          <div className="reading-body" tabIndex={0} aria-label={item.title}>
-            <h3>{item.title}</h3>
-            <p className="result-body">{item.body}</p>
+          <div
+            className="reading-body"
+            lang={item.locale === 'other' ? 'und' : item.locale}
+            tabIndex={0}
+            aria-label={item.title}
+          >
+            <h3 dir="auto">{item.title}</h3>
+            <p className="result-body" dir="auto">
+              {item.body}
+            </p>
           </div>
           <div className="letter-signoff">
             <span>{sent}</span>

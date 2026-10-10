@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 test('hidden entry, login, review, controls and logout work together', async ({
   page,
   context,

@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.0.1",
+    "@snh/contracts": "workspace:*",
     "opencc-js": "^1.0.5",
-    "@snh/contracts": "workspace:*"
+    "tinyld": "^1.3.4"
   }
 }

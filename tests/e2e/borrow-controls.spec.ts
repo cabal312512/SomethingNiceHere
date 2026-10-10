@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('borrow presets stay aligned and both footer actions receive clicks', async ({
   page,

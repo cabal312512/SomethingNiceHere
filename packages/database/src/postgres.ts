@@ -5,7 +5,7 @@ import type {
   ContentRecord,
   Feedback,
   Kind,
-  Locale,
+  ContentLocale,
   ReportReason,
   Session,
 } from '@snh/contracts';
@@ -213,7 +213,7 @@ export function createPostgresRepository(url: string, max = 5) {
         return additions.length;
       });
     },
-    async published(kind: Kind, locale: Locale) {
+    async published(kind: Kind, locale?: ContentLocale) {
       return (
         await db
           .select()
@@ -221,7 +221,9 @@ export function createPostgresRepository(url: string, max = 5) {
           .where(
             and(
               eq(schema.content.kind, kind),
-              eq(schema.content.locale, locale),
+              locale === undefined
+                ? undefined
+                : eq(schema.content.locale, locale),
               eq(schema.content.status, 'published'),
               lte(schema.content.availableAt, Date.now()),
             ),

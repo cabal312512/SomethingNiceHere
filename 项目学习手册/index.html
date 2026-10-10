@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>把这个项目讲明白 · Something Nice Here 学习手册</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header class="topbar">
+    <button class="menu-button" id="menu-toggle" aria-label="打开章节目录" aria-expanded="false">目录</button>
+    <a class="brand" href="#start"><span class="brand-mark" aria-hidden="true">SN<span>H</span></span><span><strong>把这个项目讲明白</strong><small>Something Nice Here · 中文工程学习手册</small></span></a>
+    <nav class="top-actions" aria-label="学习工具">
+      <a href="#glossary">概念速查</a><a href="#practice">面试练习</a>
+      <button id="print-button" title="打印当前章节，也可在打印窗口保存 PDF">打印本章</button>
+    </nav>
+  </header>
+  <div class="page-shell">
+    <aside class="sidebar" id="sidebar" aria-label="章节导航">
+      <form id="search-form" role="search"><label for="search">搜概念、疑问或代码路径</label><div class="search-line"><input id="search" type="search" placeholder="例如：合并、事务、CI" autocomplete="off"><button type="submit" aria-label="搜索">↵</button></div></form>
+      <div class="progress-heading"><span>自己确认学会的章节</span><strong id="progress-text">0 / 14</strong></div>
+      <progress id="progress" value="0" max="14" aria-label="学习完成进度"></progress>
+      <nav id="chapter-nav" aria-label="学习章节"></nav>
+      <div class="side-note">基于当前项目源码编写<br>核对日期：2026-10-10<br>离线阅读 · 无外部服务<br><a href="#about">怎么使用这本手册</a></div>
+    </aside>
+    <main id="content" tabindex="-1"><noscript>此手册需要浏览器启用 JavaScript。无需联网或启动项目服务。</noscript></main>
+    <aside class="outline" id="outline" aria-label="本章目录"></aside>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="chapters/guide.js"></script>
+  <script src="chapters/frontend.js"></script>
+  <script src="chapters/backend.js"></script>
+  <script src="chapters/engineering.js"></script>
+  <script src="glossary.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

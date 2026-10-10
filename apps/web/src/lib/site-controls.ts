@@ -3,6 +3,7 @@ import type { SiteConfig } from '@snh/contracts/admin';
 export const initialControls: SiteConfig = {
   readOnly: false,
   submissions: true,
+  sameLanguagePercent: 80,
   modules: {
     borrow: { enabled: true, submissions: true },
     found: { enabled: true, submissions: true },

@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createHash, createDecipheriv } from 'node:crypto';
+import { resolve } from 'node:path';
 
 test.beforeEach(async ({ request }) => {
   await expect
@@ -15,7 +16,10 @@ async function solve(page: Page) {
   await page.getByRole('button', { name: '换一张', exact: true }).click();
   const { challenge } = await (await ready).json();
   const { SESSION_SECRET } = JSON.parse(
-    await readFile('.cache/e2e-data/secrets.json', 'utf8'),
+    await readFile(
+      resolve(process.env.DATA_DIR ?? '.cache/e2e-data', 'secrets.json'),
+      'utf8',
+    ),
   );
   const key = Buffer.from(
     createHash('sha256')

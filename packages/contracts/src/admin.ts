@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ContentLocale } from './index';
 export * from './database-admin';
 export * from './backup';
 // Kept separate so the public web does not import administrator contracts.
@@ -23,6 +24,7 @@ export const siteConfigSchema = z
   .object({
     readOnly: z.boolean().default(false),
     submissions: z.boolean().default(true),
+    sameLanguagePercent: z.number().int().min(0).max(100).default(80),
     modules: z
       .object({
         borrow: moduleControl,
@@ -126,7 +128,7 @@ export type AdminItem = {
   id: string;
   target: 'content' | 'receipt';
   kind: z.infer<typeof kinds>;
-  locale: string;
+  locale: ContentLocale;
   title: string;
   body: string;
   bug: string;

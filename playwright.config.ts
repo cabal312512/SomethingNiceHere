@@ -34,6 +34,8 @@ export default defineConfig({
     env: {
       APP_ENV: 'test',
       DATA_DIR: '.cache/e2e-data',
+      // Test contexts use distinct documentation-only visitor addresses.
+      TRUST_PROXY: 'true',
       ASTRO_TELEMETRY_DISABLED: '1',
     },
   },

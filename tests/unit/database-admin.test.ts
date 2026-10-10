@@ -221,6 +221,53 @@ describe.skipIf(!url)('protected database explorer', () => {
       'database.update',
     ]);
   });
+  it('detects admin content language, permits explicit other and preserves language on non-text edits', async () => {
+    const initialTitle = `语言识别测试 ${crypto.randomUUID()}`;
+    await explorer.mutate(
+      owner,
+      'public.content',
+      input('insert', 'public.content', {
+        kind: 'found',
+        title: initialTitle,
+        body: '今天回家的路上，看到邻居家的猫趴在窗台上睡觉。',
+      }),
+    );
+    let row = (await rows('public.content', initialTitle)).items[0]!;
+    const id = String(row.key.id);
+    ids.push(id);
+    expect(row.values.locale).toBe('zh');
+    const update = async (values: Record<string, unknown>) => {
+      await explorer.mutate(
+        owner,
+        'public.content',
+        input('update', 'public.content', values, row.key, row.revision),
+      );
+      row = (await rows('public.content', id)).items[0]!;
+      return row;
+    };
+    const spanish = {
+      title: 'Una pequeña pausa',
+      body: 'Hoy he dejado el teléfono en casa y he salido a caminar por el parque. Me senté junto a un árbol y escuché a los pájaros durante un rato.',
+    };
+    await update({ payload: spanish });
+    expect(row.values.locale).toBe('other');
+    await update({ locale: 'en' });
+    await update({ owner_id: sessionId });
+    expect(row.values.locale).toBe('en');
+    await update({ locale: 'auto' });
+    expect(row.values.locale).toBe('other');
+    await update({
+      locale: 'other',
+      payload: {
+        title: 'A short walk',
+        body: 'I left my phone at home and went for a short walk in the park. There was a cat sleeping on a bench by the entrance.',
+      },
+    });
+    expect(row.values.locale).toBe('other');
+    await update({ locale: 'auto' });
+    expect(row.values.locale).toBe('en');
+  });
+
   it('validates editable profiles, receipts, report reasons and singleton settings', async () => {
     const session = (await rows('public.sessions', sessionId)).items[0]!;
     await explorer.mutate(

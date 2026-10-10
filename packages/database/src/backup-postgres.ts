@@ -20,7 +20,7 @@ import {
   profile,
   provenance,
   reasonDetails,
-  schemaHash,
+  schemaFingerprints,
   scope,
   snapshotTables,
   status,
@@ -128,7 +128,7 @@ const tables = appTables.map((table) => {
   };
 });
 const names = tables.map((table) => table.name);
-const fingerprint = schemaHash({
+const fingerprints = schemaFingerprints({
   version: 1,
   storage: 'postgres',
   tables,
@@ -152,7 +152,7 @@ function checkBigint(value: unknown) {
 }
 
 function validate(snapshot: SiteSnapshot) {
-  const data = snapshotTables(snapshot, 'postgres', fingerprint, names);
+  const data = snapshotTables(snapshot, 'postgres', fingerprints, names);
   for (const table of tables) {
     const rows = data.get(table.name)!;
     for (const row of rows) {
@@ -232,7 +232,7 @@ export function postgresBackup(client: Sql): BackupRepository {
           }
           const snapshot: SiteSnapshot = {
             storage: 'postgres',
-            schema: fingerprint,
+            schema: fingerprints[0],
             tables: exported,
           };
           validate(snapshot);
