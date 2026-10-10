@@ -21,7 +21,9 @@ describe.skipIf(!url)('protected database explorer', () => {
   };
   const ids: string[] = [];
   const sessionId = crypto.randomUUID();
-  const title = `管理器测试 ${crypto.randomUUID()}`;
+  // Keep generated identifiers out of moderated text: random digit sequences
+  // can correctly trigger contact or keyword rules and make tests flaky.
+  const title = '管理器测试：窗边的叶子';
   const input = (
     operation: 'insert' | 'update' | 'delete' | 'restore',
     _table: string,
@@ -222,7 +224,7 @@ describe.skipIf(!url)('protected database explorer', () => {
     ]);
   });
   it('detects admin content language, permits explicit other and preserves language on non-text edits', async () => {
-    const initialTitle = `语言识别测试 ${crypto.randomUUID()}`;
+    const initialTitle = '语言识别测试：窗台上的猫';
     await explorer.mutate(
       owner,
       'public.content',
@@ -480,7 +482,38 @@ describe.skipIf(!url)('protected database explorer', () => {
     }
   });
   it('defaults to chronological order, accepts stable alternate ordering and preserves seeded provenance after an edit', async () => {
-    const own = (await rows('public.content', title)).items[0]!;
+    // This case owns its fixture rather than relying on edits in an earlier test.
+    const orderingTitle = '排序测试：窗边的小花';
+    await explorer.mutate(
+      owner,
+      'public.content',
+      input('insert', 'public.content', {
+        kind: 'found',
+        title: orderingTitle,
+        body: '窗边的一片叶子接住了柔和的阳光。',
+      }),
+    );
+    let own = (await rows('public.content', orderingTitle)).items[0]!;
+    ids.push(String(own.key.id));
+    await explorer.mutate(
+      owner,
+      'public.content',
+      input(
+        'update',
+        'public.content',
+        { payload: { body: '窗台上又长出了一片新的叶子。' } },
+        own.key,
+        own.revision,
+      ),
+    );
+    own = (await rows('public.content', orderingTitle)).items[0]!;
+    await explorer.mutate(
+      owner,
+      'public.content',
+      input('delete', 'public.content', {}, own.key, own.revision),
+    );
+    own = (await rows('public.content', orderingTitle)).items[0]!;
+    expect(own.values.status).toBe('deleted');
     const markedSeed = crypto.randomUUID();
     ids.push(markedSeed);
     await connection.client`insert into content (id,kind,locale,status,created_at,available_at,payload,provenance) select ${markedSeed},kind,locale,'pending',1,0,payload || '{"seed":true}'::jsonb,'{"origin":"seed","adminEdited":false,"editedAt":null}'::jsonb from content where id=${String(own.key.id)}`;
@@ -511,23 +544,23 @@ describe.skipIf(!url)('protected database explorer', () => {
     ).toMatchObject({ origin: 'admin', adminEdited: true });
     const latest = await explorer.rows(
       'public.content',
-      databaseQuerySchema.parse({ q: title }),
+      databaseQuerySchema.parse({ q: orderingTitle }),
     );
     expect(latest.items.map((r) => r.key.id)).toEqual([own.key.id, markedSeed]);
     const oldest = await explorer.rows(
       'public.content',
-      databaseQuerySchema.parse({ q: title, sort: 'oldest' }),
+      databaseQuerySchema.parse({ q: orderingTitle, sort: 'oldest' }),
     );
     expect(oldest.items.map((r) => r.key.id)).toEqual([markedSeed, own.key.id]);
     const updated = await explorer.rows(
       'public.content',
-      databaseQuerySchema.parse({ q: title, sort: 'admin_updated' }),
+      databaseQuerySchema.parse({ q: orderingTitle, sort: 'admin_updated' }),
     );
     expect(updated.items[0]!.key.id).toBe(markedSeed);
     for (const sort of ['id_asc', 'id_desc', 'status']) {
       const result = await explorer.rows(
         'public.content',
-        databaseQuerySchema.parse({ q: title, sort }),
+        databaseQuerySchema.parse({ q: orderingTitle, sort }),
       );
       expect(result.total).toBe(2);
       if (sort.startsWith('id_'))
