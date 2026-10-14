@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel } from '../../lib/choices';
 import { Icon } from '../../components/Icon';
+import { ContentTitle } from '../../components/ContentTitle';
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
 
@@ -36,25 +37,41 @@ function LetterScene({
             : { opacity: 1, y: 0, scale: 1 }
         }
         transition={{
-          duration: 0.6,
-          delay: opened && !reduced ? 0.55 : 0,
-          y: { duration: 0.45, delay: 0, ease: [0.22, 1, 0.36, 1] },
+          duration: reduced ? 0 : 0.42,
+          delay: opened && !reduced ? 0.48 : 0,
+          ease: [0.22, 1, 0.36, 1],
+          y: {
+            duration: reduced ? 0 : 0.55,
+            delay: 0,
+            ease: [0.22, 1, 0.36, 1],
+          },
         }}
         aria-hidden={opened}
         inert={opened}
       >
         <div className="envelope-shadow" aria-hidden="true" />
         <div className="envelope-back" aria-hidden="true" />
-        <div className="envelope-peek" aria-hidden="true">
+        <motion.div
+          className="envelope-peek"
+          aria-hidden="true"
+          animate={{ y: opened && !reduced ? -22 : 0 }}
+          transition={{
+            duration: reduced ? 0 : 0.5,
+            delay: reduced ? 0 : 0.18,
+          }}
+        >
           <span />
           <span />
           <span />
-        </div>
+        </motion.div>
         <motion.div
           className="envelope-flap"
           aria-hidden="true"
           animate={{ rotateX: opened && !reduced ? 180 : 0 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          transition={{
+            duration: reduced ? 0 : 0.55,
+            ease: [0.22, 1, 0.36, 1],
+          }}
         >
           <svg
             className="envelope-flap-edge"
@@ -85,6 +102,7 @@ function LetterScene({
           onClick={() => setOpened(true)}
           aria-label={v.openLetter}
           animate={{ opacity: opened ? 0 : 1, scale: opened ? 0.75 : 1 }}
+          transition={{ duration: reduced ? 0 : 0.22 }}
           whileHover={reduced ? {} : { scale: 1.09, rotate: -8 }}
         >
           <Icon name="spark" size={29} />
@@ -104,14 +122,14 @@ function LetterScene({
           className="letter-sheet"
           initial={{
             opacity: 0,
-            y: reduced ? 0 : 85,
-            rotateX: reduced ? 0 : -8,
-            scale: 0.96,
+            y: reduced ? 0 : 38,
+            rotateX: reduced ? 0 : -4,
+            scale: reduced ? 1 : 0.98,
           }}
           animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
           transition={{
-            duration: 0.8,
-            delay: reduced ? 0 : 0.38,
+            duration: reduced ? 0 : 0.62,
+            delay: reduced ? 0 : 0.48,
             ease: [0.22, 1, 0.36, 1],
           }}
         >
@@ -135,7 +153,7 @@ function LetterScene({
             tabIndex={0}
             aria-label={item.title}
           >
-            <h3 dir="auto">{item.title}</h3>
+            <ContentTitle item={item} locale={locale} />
             <p className="result-body" dir="auto">
               {item.body}
             </p>

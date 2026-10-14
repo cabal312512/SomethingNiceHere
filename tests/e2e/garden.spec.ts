@@ -127,7 +127,7 @@ test('clean contributions publish automatically and can be removed by their owne
   await page
     .getByLabel('把那一刻写下来')
     .fill('树影刚好落在了杯子上，像一张小小的地图。');
-  await page.getByRole('button', { name: '轻轻放在这里', exact: true }).click();
+  await page.getByRole('button', { name: '收进小展厅', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '已经放好啦。' }),
   ).toBeVisible();
@@ -137,7 +137,7 @@ test('clean contributions publish automatically and can be removed by their owne
     .getByRole('button', { name: '我的小口袋', exact: true })
     .first()
     .click();
-  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
+  await page.locator('.workspace-posts').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('heading', { name: 'E2E 今天的小发现' }),
   ).toBeVisible();
@@ -258,21 +258,26 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
   await playSpace.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('#main-content')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
   await page.keyboard.press('Escape');
   await expect(page.locator('.workshop')).not.toBeVisible();
 });
 
-test('keyboard dialog focus and 200 percent text remain usable', async ({
+test('keyboard workspace return and 200 percent text remain usable', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('.pocket-workspace')).toBeVisible();
+  await expect(page.locator('.pocket-button')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(
     page.getByRole('button', { name: '我的小口袋', exact: true }),
   ).toBeFocused();
-  await page.getByRole('button', { name: '进来坐坐', exact: true }).click();
+  await expect(page.locator('.entrance')).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
@@ -323,10 +328,10 @@ test('pocket export recovers ownership after cookies are cleared', async ({
   await page
     .getByLabel('把那一刻写下来')
     .fill('换一个浏览器以后，这条投稿仍然应该属于原来的小口袋。');
-  await page.getByRole('button', { name: '轻轻放在这里', exact: true }).click();
+  await page.getByRole('button', { name: '收进小展厅', exact: true }).click();
   await page.getByRole('button', { name: '知道了', exact: true }).click();
   await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
-  await page.getByRole('button', { name: '个人资料', exact: true }).click();
+  await page.locator('.workspace-profile').scrollIntoViewIfNeeded();
   await page
     .getByRole('button', { name: '我来自: 大致地区', exact: true })
     .click();
@@ -335,7 +340,7 @@ test('pocket export recovers ownership after cookies are cleared', async ({
     .getByRole('textbox', { name: '自己填写', exact: true })
     .fill('月球背面');
   await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.getByRole('button', { name: '数据与备份', exact: true }).click();
+  await page.locator('.workspace-data').scrollIntoViewIfNeeded();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出备份', exact: true }).click();
   const download = await downloading;
@@ -349,22 +354,22 @@ test('pocket export recovers ownership after cookies are cleared', async ({
   expect(data.recoveryKey).toMatch(/^[a-f0-9]{64}$/);
   await context.clearCookies();
   await page.reload();
-  await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
+  await expect(page.locator('.pocket-workspace')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: '数据与备份', exact: true }).click();
+  await page.locator('.workspace-data').scrollIntoViewIfNeeded();
   await page
     .locator('input[type="file"]')
     .setInputFiles('.cache/e2e/pocket-backup.json');
   await page
     .getByRole('button', { name: '找回原来的小口袋', exact: true })
     .click();
-  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
+  await page.locator('.workspace-posts').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('heading', { name: 'E2E 可以找回的小口袋' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: '个人资料', exact: true }).click();
+  await page.locator('.workspace-profile').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('textbox', { name: '自己填写', exact: true }),
   ).toHaveValue('月球背面');

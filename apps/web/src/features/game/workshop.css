@@ -13,20 +13,20 @@
   display: flex;
   flex-direction: column;
   border: 1px solid #ffffffb8;
-  border-radius: 32px;
+  border-radius: 28px;
   background: linear-gradient(135deg, #edffff4f, #dcf7ff14 45%, #cdf5e731);
   box-shadow:
     inset 0 1px 1px #ffffffcf,
     inset 0 -1px 2px #b7f4e47a,
     0 22px 70px -25px #256d9760;
-  backdrop-filter: blur(12px) saturate(1.16);
+  backdrop-filter: blur(8px) saturate(1.1);
 }
 .workshop-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 15px 20px 12px;
+  padding: 12px 16px 10px;
   flex-shrink: 0;
 }
 .workshop-bar > .glass-choice {
@@ -37,22 +37,27 @@
 .workshop-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 10px;
+}
+.workshop-action-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   padding: 3px;
-  border-radius: 30px;
-  background: linear-gradient(150deg, #f0ffff32, #d7f7f70b);
-  box-shadow: inset 0 1px 0 #ffffff69;
+  border: 1px solid #efffff66;
+  border-radius: 15px;
+  background: linear-gradient(150deg, #f0ffff2b, #d7f7f70b);
+  box-shadow: inset 0 1px 0 #ffffff66;
 }
 .workshop-action {
   display: inline-grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 1px solid #e3ffff63;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #f3ffff33, #d7fff20d);
-  box-shadow: inset 0 1px 0 #ffffff66;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
   color: inherit;
   flex-shrink: 0;
   transition:
@@ -70,15 +75,13 @@
   background: #d9fff59e;
   border-color: #ffffffc9;
 }
-.workshop-action-divider {
-  height: 18px;
-  width: 1px;
-  background: #ffffff90;
-  margin: 0 4px;
-}
 .workshop-close {
-  border-color: #ffffffa0;
-  background: #e6ffff30;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border-color: #ffffff80;
+  background: linear-gradient(145deg, #f3ffff40, #d7fff216);
+  box-shadow: inset 0 1px 0 #ffffff80;
 }
 .workshop-body {
   min-height: 0;
@@ -86,7 +89,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 196px;
   position: relative;
-  padding: 0 10px 10px;
+  padding: 0 12px 12px;
 }
 .workshop-stage {
   min-height: 0;
@@ -122,7 +125,22 @@
   align-items: center;
   min-height: 0;
   padding: 8px 12px 8px 18px;
-  border-left: 1px solid #ffffff6b;
+  position: relative;
+}
+.workshop-rail::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: linear-gradient(
+    transparent,
+    #ffffff52 15%,
+    #ffffff52 85%,
+    transparent
+  );
+  pointer-events: none;
 }
 .workshop-desktop-tools {
   width: 100%;
@@ -668,12 +686,13 @@
     padding-bottom: 20px;
   }
   .workshop-rail {
-    gap: 12px;
+    gap: 8px;
     padding-top: 2px;
   }
   .workshop-tool {
     min-height: 43px;
     gap: 3px;
+    padding-block: 4px;
   }
   .workshop-tool span {
     font-size: 0.6rem;
@@ -683,7 +702,7 @@
     min-height: 47px;
   }
   .gravity-control {
-    padding-top: 10px;
+    padding-top: 8px;
     gap: 5px;
   }
   .gravity-stick {
@@ -713,16 +732,20 @@
     gap: 5px;
   }
   .workshop-actions {
-    gap: 0;
+    gap: 5px;
+  }
+  .workshop-action-group {
     padding: 2px;
+    gap: 0;
+    border-radius: 12px;
   }
   .workshop-action {
-    width: 32px;
-    height: 34px;
+    width: 28px;
+    height: 30px;
   }
-  .workshop-action-divider {
-    margin: 0 3px;
-    height: 15px;
+  .workshop-close {
+    width: 30px;
+    height: 30px;
   }
   .workshop-body {
     grid-template-columns: minmax(0, 1fr);
@@ -736,6 +759,9 @@
     border-left: 0;
     border-top: 1px solid #ffffff85;
     padding: 9px 8px 2px;
+  }
+  .workshop-rail::before {
+    display: none;
   }
   .workshop-desktop-tools {
     display: none;
@@ -925,5 +951,38 @@
   .workshop-action,
   .workshop-rail-button {
     transition: none;
+  }
+}
+/* Inherit the garden's outer rectangle without a second layer of padding. */
+.game-stage .workshop {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 701px) and (min-height: 601px) and (max-height: 760px) {
+  .workshop-rail {
+    gap: 7px;
+  }
+  .gravity-control {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-rows: 76px 32px;
+    align-items: center;
+    gap: 4px 8px;
+    padding-top: 7px;
+  }
+  .gravity-stick {
+    --stick-size: 76px;
+  }
+  .gravity-caption {
+    width: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .gravity-buttons {
+    grid-column: 1 / -1;
   }
 }

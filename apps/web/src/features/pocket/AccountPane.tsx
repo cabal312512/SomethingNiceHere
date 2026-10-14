@@ -14,6 +14,7 @@ export function AccountPane({
   notify,
   code,
   setCode,
+  initialChallenge,
 }: {
   locale: Locale;
   context: AccountContext;
@@ -21,6 +22,7 @@ export function AccountPane({
   notify: (text: string) => void;
   code: string;
   setCode: (code: string) => void;
+  initialChallenge?: { challenge: string; image: string };
 }) {
   const t = accountCopy(locale),
     a = context.account;
@@ -37,13 +39,17 @@ export function AccountPane({
     [challenge, setChallenge] = useState<{
       challenge: string;
       image: string;
-    } | null>(null);
+    } | null>(initialChallenge ?? null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [keepSeparate, setKeepSeparate] = useState(false),
     [closing, setClosing] = useState(false),
     [closeMode, setCloseMode] = useState<'keep' | 'erase'>('keep');
   const requestId = useRef(0);
+  const firstChallenge = useRef(true);
+  useEffect(() => {
+    setEmail(a?.email ?? '');
+  }, [a?.id, a?.email]);
   async function refresh() {
     const id = ++requestId.current;
     setChallenge(null);
@@ -64,7 +70,8 @@ export function AccountPane({
     setEmail(a?.email ?? '');
     setKeepSeparate(false);
     setClosing(false);
-    if (!a) void refresh();
+    if (!a && (!firstChallenge.current || !initialChallenge)) void refresh();
+    firstChallenge.current = false;
     return () => {
       requestId.current++;
     };

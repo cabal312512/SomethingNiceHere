@@ -6,9 +6,13 @@ import {
   type Kind,
   type Locale,
 } from '@snh/contracts';
-import { copy, kinds } from '../../lib/i18n';
+import { copy } from '../../lib/i18n';
 import { GlassChoice } from '../../components/GlassChoice';
-import { choiceLabel } from '../../lib/choices';
+import { choiceLabel, choiceOptions } from '../../lib/choices';
+import { composeCopy } from './compose-copy';
+import { ComposeArt } from './ComposeArt';
+import { useTags } from '../../lib/use-tags';
+import './compose.css';
 import { errorText } from '../../lib/errors';
 import { Icon } from '../../components/Icon';
 import type { SiteConfig } from '@snh/contracts/admin';
@@ -26,6 +30,8 @@ export default function Composer({
   settings?: SiteConfig;
 }) {
   const t = copy[locale];
+  const c = composeCopy[locale];
+  useTags();
   const [form, setForm] = useState<SubmissionForm>({
     kind: initialKind,
     title: '',
@@ -63,7 +69,7 @@ export default function Composer({
       setError(t.submissionsPaused);
       return;
     }
-    const parsed = contributionSchema.safeParse(form);
+    const parsed = contributionSchema.safeParse({ ...form, kind: initialKind });
     if (!parsed.success) {
       setError(t.required);
       return;
@@ -100,61 +106,281 @@ export default function Composer({
         </button>
       </div>
     );
-  return (
-    <form className="compose-form" onSubmit={(event) => void submit(event)}>
-      <p className="dialog-intro">{t.composeIntro}</p>
-      <label className="field">
-        {t.type}
+  const kind = initialKind;
+  const moods = choiceOptions('mood', locale);
+  const categories = choiceOptions('category', locale);
+  const quickCategories = categories
+    .filter((option) => option.value !== form.category)
+    .slice(0, 2);
+  const moodPicker = (
+    <div className="compose-moods">
+      <span className="compose-caption">{c.moods}</span>
+      <div className="compose-tag-line">
+        {form.moods.map((m) => (
+          <button
+            className="compose-tag is-picked"
+            type="button"
+            key={m}
+            aria-pressed="true"
+            onClick={() => {
+              if (form.moods.length > 1)
+                set(
+                  'moods',
+                  form.moods.filter((v) => v !== m),
+                );
+            }}
+          >
+            {choiceLabel('mood', m, locale)}
+            {form.moods.length > 1 && <Icon name="close" size={12} />}
+          </button>
+        ))}
         <GlassChoice
+          compact
           locale={locale}
-          label={t.type}
-          value={form.kind}
-          options={kinds
-            .filter(
-              (kind) =>
-                settings.modules[kind].enabled &&
-                settings.modules[kind].submissions,
-            )
-            .map((value) => ({ value, label: t[value] }))}
-          onChange={(value) => set('kind', value as Kind)}
+          label={c.moods}
+          value=""
+          options={moods.filter((option) => !form.moods.includes(option.value))}
+          scope="mood"
+          className="compose-add-mood"
+          onChange={(m) => {
+            if (!form.moods.includes(m))
+              set(
+                'moods',
+                form.moods.length < 8
+                  ? [...form.moods, m]
+                  : [m, ...form.moods.slice(1)],
+              );
+          }}
         />
-      </label>
-      <label className="field">
-        {t.title}
-        <input
-          autoComplete="off"
-          value={form.title}
-          minLength={2}
-          maxLength={80}
-          required
-          onChange={(e) => set('title', e.target.value)}
-        />
-        <span className="field-count">{form.title.length}/80</span>
-      </label>
-      {form.kind === 'patch' && (
-        <label className="field">
-          {t.bug}
+      </div>
+    </div>
+  );
+  return (
+    <form
+      className={'compose-form compose-' + kind}
+      onSubmit={(event) => void submit(event)}
+    >
+      <div className="compose-hello">
+        <p>{c.intro[kind]}</p>
+        <ComposeArt kind={kind} />
+      </div>
+      <div className="compose-paper">
+        {kind === 'letter' && (
+          <div className="compose-address">
+            <span>{c.to}</span>
+            <GlassChoice
+              compact
+              locale={locale}
+              label={t.audience}
+              value={form.condition}
+              scope="condition"
+              onChange={(v) => set('condition', v)}
+            />
+            <span className="compose-postmark" aria-hidden="true">
+              <Icon name="leaf" size={20} />
+            </span>
+          </div>
+        )}
+        <label className="compose-title-entry">
+          <span className="compose-sr-only">{t.title}</span>
           <input
-            value={form.bug}
+            aria-label={t.title}
+            autoComplete="off"
+            value={form.title}
             minLength={2}
-            maxLength={120}
+            maxLength={80}
             required
-            onChange={(e) => set('bug', e.target.value)}
+            placeholder={c.title[kind]}
+            onChange={(e) => set('title', e.target.value)}
           />
         </label>
+        {kind === 'patch' && (
+          <label className="compose-problem">
+            <span>
+              <Icon name="patch" size={14} />
+              {c.problem}
+            </span>
+            <input
+              aria-label={t.bug}
+              value={form.bug}
+              minLength={2}
+              maxLength={120}
+              required
+              placeholder={t.bug}
+              onChange={(e) => set('bug', e.target.value)}
+            />
+          </label>
+        )}
+        <label className="compose-body-entry">
+          <span className="compose-sr-only">{t.body}</span>
+          <textarea
+            aria-label={t.body}
+            value={form.body}
+            rows={4}
+            minLength={5}
+            maxLength={600}
+            required
+            placeholder={c.body[kind]}
+            onChange={(e) => set('body', e.target.value)}
+          />
+        </label>
+        <div className="compose-paper-foot">
+          <span className="compose-paper-detail" aria-hidden="true">
+            <Icon
+              name={
+                kind === 'borrow'
+                  ? 'sun'
+                  : kind === 'found'
+                    ? 'leaf'
+                    : kind === 'patch'
+                      ? 'heart'
+                      : 'letter'
+              }
+              size={15}
+            />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="compose-count">
+            {form.body.length}
+            <span> / 600</span>
+          </span>
+        </div>
+        {kind === 'borrow' && (
+          <div className="compose-time" role="group" aria-label={t.minutes}>
+            <span>
+              <Icon name="clock" size={16} />
+              {c.minutes}
+            </span>
+            <div className="compose-time-options">
+              {[3, 5, 10, 15, 20, 30, 45, 60].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-label={n + ' ' + t.timeUnit}
+                  aria-pressed={form.minutes === n}
+                  className={form.minutes === n ? 'is-picked' : ''}
+                  onClick={() => set('minutes', n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <small>{t.timeUnit}</small>
+          </div>
+        )}
+      </div>
+      {kind === 'found' && (
+        <div
+          className="compose-category-line"
+          role="group"
+          aria-label={t.category}
+        >
+          <span className="compose-caption">{c.category}</span>
+          <button
+            type="button"
+            className="compose-tag is-picked"
+            aria-pressed="true"
+          >
+            <Icon name="leaf" size={14} />
+            {choiceLabel('category', form.category, locale)}
+          </button>
+          {quickCategories.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="compose-tag"
+              aria-pressed="false"
+              onClick={() => set('category', option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+          <GlassChoice
+            compact
+            locale={locale}
+            label={t.category}
+            value={form.category}
+            scope="category"
+            className="compose-more-category"
+            onChange={(v) => set('category', v)}
+          />
+        </div>
       )}
-      <label className="field">
-        {t.body}
-        <textarea
-          value={form.body}
-          rows={5}
-          minLength={5}
-          maxLength={600}
-          required
-          onChange={(e) => set('body', e.target.value)}
-        />
-        <span className="field-count">{form.body.length}/600</span>
-      </label>
+      {kind === 'patch' && moodPicker}
+      {kind === 'borrow' && (
+        <details className="compose-extras">
+          <summary>
+            <Icon name="tune" size={15} />
+            <span>{c.details}</span>
+            <Icon name="plus" size={14} />
+          </summary>
+          <div className="compose-extra-content">
+            <div className="compose-practical">
+              <GlassChoice
+                compact
+                locale={locale}
+                label={t.budget}
+                value={form.cost}
+                options={[0, 10, 20, 50, 100].map((n) => ({
+                  value: String(n),
+                  label: n === 0 ? t.free : '≤ ¥' + n,
+                }))}
+                onChange={(n) => set('cost', Number(n))}
+              />
+              <button
+                type="button"
+                className="compose-tag"
+                aria-label={
+                  t.outdoors + ': ' + (form.outdoors ? t.goOutside : t.indoors)
+                }
+                onClick={() => set('outdoors', !form.outdoors)}
+              >
+                <Icon name={form.outdoors ? 'sun' : 'pocket'} size={15} />
+                {form.outdoors ? t.goOutside : t.indoors}
+              </button>
+              <button
+                type="button"
+                className="compose-tag"
+                aria-label={
+                  t.energy + ': ' + (form.energy === 'low' ? t.low : t.medium)
+                }
+                onClick={() =>
+                  set('energy', form.energy === 'low' ? 'medium' : 'low')
+                }
+              >
+                <Icon name="spark" size={15} />
+                {form.energy === 'low' ? t.low : t.medium}
+              </button>
+            </div>
+            {moodPicker}
+          </div>
+        </details>
+      )}
+      {kind === 'letter' && (
+        <div className="compose-delivery" role="group" aria-label={t.delay}>
+          <span className="compose-caption">{c.timing}</span>
+          <div>
+            {([0, 7, 30, 90] as const).map((n, i) => (
+              <button
+                key={n}
+                type="button"
+                aria-label={
+                  t[
+                    ('delay' + n) as 'delay0' | 'delay7' | 'delay30' | 'delay90'
+                  ]
+                }
+                aria-pressed={form.delayDays === n}
+                className={form.delayDays === n ? 'is-picked' : ''}
+                onClick={() => set('delayDays', n)}
+              >
+                {c.delay[i]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="honeypot" aria-hidden="true">
         <label>
           Website
@@ -167,162 +393,41 @@ export default function Composer({
           />
         </label>
       </div>
-      {form.kind === 'borrow' && (
-        <>
-          <div className="field-row">
-            <label className="field">
-              {t.minutes}
-              <GlassChoice
-                locale={locale}
-                label={t.minutes}
-                value={form.minutes}
-                options={[3, 5, 10, 15, 20, 30, 45, 60].map((n) => ({
-                  value: String(n),
-                  label: n + ' ' + t.timeUnit,
-                }))}
-                onChange={(n) => set('minutes', Number(n))}
-              />
-            </label>
-            <label className="field">
-              {t.budget}
-              <GlassChoice
-                locale={locale}
-                label={t.budget}
-                value={form.cost}
-                options={[0, 10, 20, 50, 100].map((n) => ({
-                  value: String(n),
-                  label: n === 0 ? t.free : '≤ ¥' + n,
-                }))}
-                onChange={(n) => set('cost', Number(n))}
-              />
-            </label>
-          </div>
-          <div className="field-row">
-            <label className="field">
-              {t.outdoors}
-              <GlassChoice
-                locale={locale}
-                label={t.outdoors}
-                value={String(form.outdoors)}
-                options={[
-                  { value: 'false', label: t.indoors },
-                  { value: 'true', label: t.goOutside },
-                ]}
-                onChange={(v) => set('outdoors', v === 'true')}
-              />
-            </label>
-            <label className="field">
-              {t.energy}
-              <GlassChoice
-                locale={locale}
-                label={t.energy}
-                value={form.energy}
-                options={[
-                  { value: 'low', label: t.low },
-                  { value: 'medium', label: t.medium },
-                ]}
-                onChange={(v) => set('energy', v as 'low' | 'medium')}
-              />
-            </label>
-          </div>
-        </>
-      )}
-      {(form.kind === 'borrow' || form.kind === 'patch') && (
-        <div className="field">
-          <span>{t.mood}</span>
-          <div className="selected-terms">
-            {form.moods.map((m) => (
-              <button
-                className="selected-term"
-                type="button"
-                key={m}
-                onClick={() => {
-                  if (form.moods.length > 1)
-                    set(
-                      'moods',
-                      form.moods.filter((v) => v !== m),
-                    );
-                }}
-              >
-                {choiceLabel('mood', m, locale)}
-                <Icon name="close" size={12} />
-              </button>
-            ))}
-          </div>
-          <GlassChoice
-            locale={locale}
-            label={t.mood}
-            value={form.moods[0] ?? 'tired'}
-            scope="mood"
-            onChange={(m) => {
-              if (!form.moods.includes(m))
-                set(
-                  'moods',
-                  form.moods.length < 8
-                    ? [...form.moods, m]
-                    : [m, ...form.moods.slice(1)],
-                );
-            }}
-          />
-        </div>
-      )}
-      {form.kind === 'found' && (
-        <label className="field">
-          {t.category}
-          <GlassChoice
-            locale={locale}
-            label={t.category}
-            value={form.category}
-            scope="category"
-            onChange={(v) => set('category', v)}
-          />
-        </label>
-      )}
-      {form.kind === 'letter' && (
-        <div className="field-row">
-          <label className="field">
-            {t.audience}
-            <GlassChoice
-              locale={locale}
-              label={t.audience}
-              value={form.condition}
-              scope="condition"
-              onChange={(v) => set('condition', v)}
-            />
-          </label>
-          <label className="field">
-            {t.delay}
-            <GlassChoice
-              locale={locale}
-              label={t.delay}
-              value={form.delayDays}
-              options={([0, 7, 30, 90] as const).map((n) => ({
-                value: String(n),
-                label: t[`delay${n}`],
-              }))}
-              onChange={(n) =>
-                set('delayDays', Number(n) as Contribution['delayDays'])
-              }
-            />
-          </label>
-        </div>
-      )}
-      <p className="fine-print moderation-note">
-        <Icon name="leaf" size={17} />
-        {t.moderationNote}
-      </p>
       {error && (
         <p role="alert" className="error-message">
           {error}
         </p>
       )}
-      <div className="form-actions">
-        <button type="button" className="text-button" onClick={onClose}>
+      <div className="compose-bottom">
+        <p className="compose-private" title={t.composeIntro}>
+          <Icon name="leaf" size={13} />
+          {t.moderationNote}
+        </p>
+        <button type="button" className="compose-cancel" onClick={onClose}>
           {t.cancel}
         </button>
-        <button className="button primary" disabled={busy || paused}>
-          {paused ? t.submissionsPaused : busy ? t.submitting : t.submit}
-          <Icon name="arrow" size={17} />
+        <button className="compose-send" disabled={busy || paused}>
+          <span>
+            {paused
+              ? t.submissionsPaused
+              : busy
+                ? t.submitting
+                : c.action[kind]}
+          </span>
+          <span className="compose-send-icon">
+            <Icon
+              name={
+                kind === 'letter'
+                  ? 'letter'
+                  : kind === 'found'
+                    ? 'leaf'
+                    : kind === 'patch'
+                      ? 'patch'
+                      : 'arrow'
+              }
+              size={19}
+            />
+          </span>
         </button>
       </div>
     </form>

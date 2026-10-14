@@ -1,6 +1,19 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  AnimatePresence,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ComponentProps,
+} from 'react';
+import { flushSync } from 'react-dom';
+import {
+  warmPocket,
+  takePocketSnapshot,
+  type PocketSnapshot,
+} from '../features/pocket/pocket-resource';
+import {
   motion,
   MotionConfig,
   useMotionValue,
@@ -21,25 +34,41 @@ import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
 import { useSiteControls } from '../lib/site-controls';
 const Composer = lazy(() => import('../features/compose/Composer'));
-const Pocket = lazy(() => import('../features/pocket/Pocket'));
-const Workshop = lazy(() => import('../features/game/Workshop'));
+const loadPocket = () => import('../features/pocket/Pocket');
+const Pocket = lazy(loadPocket);
+const loadWorkshop = () => import('../features/game/Workshop');
+const Workshop = lazy(loadWorkshop);
 const icons = {
   borrow: 'sun',
   found: 'leaf',
   patch: 'patch',
   letter: 'letter',
 } as const;
+type ReturnView = { search: string; hash: string; state: unknown };
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
   const reduced = useReducedMotion();
   const [entered, setEntered] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [pocketOpen, setPocketOpen] = useState(false);
+  const [changingRoom, setChangingRoom] = useState(false);
+  const pocketReturn = useRef<ReturnView>({
+    search: '?place=garden',
+    hash: '',
+    state: null,
+  });
+  const sceneLock = useRef(false);
+  const [pocketData, setPocketData] = useState<PocketSnapshot>();
+  const [PocketView, setPocketView] = useState<
+    ComponentType<ComponentProps<typeof Pocket>>
+  >(() => Pocket);
+  const [WorkshopView, setWorkshopView] = useState<
+    ComponentType<ComponentProps<typeof Workshop>>
+  >(() => Workshop);
   const [active, setActive] = useState<Kind | null>(null);
   const [ready, setReady] = useState(false);
-  const [dialog, setDialog] = useState<'about' | 'compose' | 'pocket' | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<'about' | 'compose' | null>(null);
   const [composeKind, setComposeKind] = useState<Kind>('borrow');
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -47,7 +76,7 @@ export default function Site({ locale }: { locale: Locale }) {
       setActive(null);
       const url = new URL(location.href);
       url.searchParams.delete('corner');
-      history.replaceState(null, '', url);
+      history.replaceState(history.state, '', url);
       setNotice(t.moduleClosed);
     }
   }, [active, settings, t.moduleClosed]);
@@ -59,8 +88,21 @@ export default function Site({ locale }: { locale: Locale }) {
   useEffect(() => {
     const sync = () => {
       const params = new URLSearchParams(location.search);
-      setEntered(['garden', 'play'].includes(params.get('place') ?? ''));
+      setEntered(
+        ['garden', 'play', 'pocket'].includes(params.get('place') ?? ''),
+      );
       setPlaying(params.get('place') === 'play');
+      setPocketOpen(params.get('place') === 'pocket');
+      if (params.get('place') === 'pocket') {
+        setPocketData(undefined);
+        const saved = history.state?.pocketReturn as ReturnView | undefined;
+        if (
+          saved &&
+          typeof saved.search === 'string' &&
+          typeof saved.hash === 'string'
+        )
+          pocketReturn.current = saved;
+      }
       const next = params.get('corner');
       setActive(kinds.includes(next as Kind) ? (next as Kind) : null);
     };
@@ -74,13 +116,60 @@ export default function Site({ locale }: { locale: Locale }) {
     const timer = window.setTimeout(() => setNotice(''), 6500);
     return () => clearTimeout(timer);
   }, [notice]);
-  function navigate(enter: boolean, corner: Kind | null = null, play = false) {
+  useEffect(() => {
+    const preload = () => {
+      void loadPocket().catch(() => {});
+      void loadWorkshop().catch(() => {});
+    };
+    const timer = window.setTimeout(preload, 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  async function changeScene(update: () => void) {
+    if (sceneLock.current) return;
+    sceneLock.current = true;
+    setChangingRoom(true);
+    try {
+      if (!reduced && typeof document.startViewTransition === 'function') {
+        document.documentElement.classList.add('scene-switching');
+        const transition = document.startViewTransition(() => {
+          flushSync(update);
+        });
+        await transition.finished.catch(() => {});
+      } else {
+        if (!reduced) document.documentElement.classList.add('scene-fallback');
+        flushSync(update);
+        if (!reduced) await new Promise((resolve) => setTimeout(resolve, 320));
+      }
+    } finally {
+      document.documentElement.classList.remove('scene-fallback');
+      document.documentElement.classList.remove('scene-switching');
+      sceneLock.current = false;
+      setChangingRoom(false);
+    }
+  }
+  function warmPocketRoom() {
+    if (pocketOpen || changingRoom || sceneLock.current) return;
+    void loadPocket().catch(() => {});
+    void warmPocket().catch(() => {});
+  }
+
+  function applyNavigate(
+    enter: boolean,
+    corner: Kind | null = null,
+    play = false,
+    pocket = false,
+  ) {
     setEntered(enter);
     setPlaying(play);
+    setPocketOpen(pocket);
     setActive(corner);
     const url = new URL(location.href);
     url.search = '';
-    if (enter) url.searchParams.set('place', play ? 'play' : 'garden');
+    if (enter)
+      url.searchParams.set(
+        'place',
+        pocket ? 'pocket' : play ? 'play' : 'garden',
+      );
     if (corner) url.searchParams.set('corner', corner);
     history.pushState(null, '', url);
     if (enter)
@@ -89,6 +178,91 @@ export default function Site({ locale }: { locale: Locale }) {
       );
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
+  function navigate(
+    enter: boolean,
+    corner: Kind | null = null,
+    play = false,
+    pocket = false,
+  ) {
+    if (sceneLock.current || changingRoom) return;
+    const changesScene =
+      enter !== entered || play !== playing || pocket !== pocketOpen;
+    if (changesScene) {
+      void (async () => {
+        setChangingRoom(true);
+        const workshop = play ? await loadWorkshop() : null;
+        await changeScene(() => {
+          if (workshop) setWorkshopView(() => workshop.default);
+          applyNavigate(enter, corner, play, pocket);
+        });
+      })().catch(() => {
+        setChangingRoom(false);
+        setNotice(t.error);
+      });
+    } else applyNavigate(enter, corner, play, pocket);
+  }
+  async function showPocket(open: boolean) {
+    if (sceneLock.current || changingRoom) return;
+    setDialog(null);
+    try {
+      if (open) {
+        const previous = {
+          search: location.search,
+          hash: location.hash,
+          state: history.state,
+        };
+        setChangingRoom(true);
+        const [module, data] = await Promise.all([
+          loadPocket(),
+          takePocketSnapshot().catch(() => undefined),
+        ]);
+        pocketReturn.current = previous;
+        await changeScene(() => {
+          setPocketView(() => module.default);
+          setPocketData(data);
+          applyNavigate(true, active, false, true);
+          history.replaceState({ pocketReturn: previous }, '', location.href);
+        });
+      } else {
+        const previous = pocketReturn.current;
+        const workshop =
+          new URLSearchParams(previous.search).get('place') === 'play'
+            ? await loadWorkshop()
+            : null;
+        await changeScene(() => {
+          if (workshop) setWorkshopView(() => workshop.default);
+          const url = new URL(location.href);
+          url.search = previous.search;
+          url.hash = previous.hash;
+          history.pushState(previous.state, '', url);
+          window.dispatchEvent(
+            new PopStateEvent('popstate', { state: previous.state }),
+          );
+        });
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLButtonElement>('.pocket-button')
+            ?.focus({ preventScroll: true }),
+        );
+      }
+    } catch {
+      setChangingRoom(false);
+      setNotice(t.error);
+    }
+  }
+  useEffect(() => {
+    if (!pocketOpen) return;
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      )
+        showPocket(false);
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [pocketOpen, changingRoom, active, reduced]);
   useEffect(() => registerGardenTools((corner) => navigate(true, corner)), []);
   function compose(kind: Kind) {
     if (
@@ -102,11 +276,13 @@ export default function Site({ locale }: { locale: Locale }) {
     setComposeKind(kind);
     setDialog('compose');
   }
-  const query = playing
-    ? '?place=play'
-    : entered
-      ? `?place=garden${active ? `&corner=${active}` : ''}`
-      : '';
+  const query = pocketOpen
+    ? `?place=pocket${active ? `&corner=${active}` : ''}`
+    : playing
+      ? '?place=play'
+      : entered
+        ? `?place=garden${active ? `&corner=${active}` : ''}`
+        : '';
   return (
     <MotionConfig
       reducedMotion="user"
@@ -115,7 +291,7 @@ export default function Site({ locale }: { locale: Locale }) {
       <div
         inert={!ready}
         data-ready={ready}
-        className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''}`}
+        className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''}`}
         onPointerMove={(event) => {
           if (reduced || entered || event.pointerType !== 'mouse') return;
           pointerX.set((event.clientX / window.innerWidth - 0.5) * -16);
@@ -165,6 +341,9 @@ export default function Site({ locale }: { locale: Locale }) {
               aria-label={t.game}
               title={t.game}
               aria-pressed={playing}
+              disabled={changingRoom}
+              onPointerEnter={() => void loadWorkshop().catch(() => {})}
+              onFocus={() => void loadWorkshop().catch(() => {})}
               onClick={() => navigate(true, null, !playing)}
             >
               <PlayMark />
@@ -173,23 +352,24 @@ export default function Site({ locale }: { locale: Locale }) {
               className="icon-button header-tool pocket-button"
               aria-label={t.my}
               title={t.my}
-              onClick={() => setDialog('pocket')}
+              aria-pressed={pocketOpen}
+              disabled={changingRoom}
+              onPointerEnter={warmPocketRoom}
+              onFocus={warmPocketRoom}
+              onClick={() => void showPocket(!pocketOpen)}
             >
               <PocketMark />
             </button>
           </div>
         </header>
-        <main id="main-content">
-          <AnimatePresence mode="wait" initial={false}>
-            {playing ? (
-              <motion.section
-                key="play"
-                className="play-room"
-                initial={{ opacity: 0, y: reduced ? 0 : 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
-              >
+        <main
+          id="main-content"
+          className="scene-stage"
+          aria-busy={changingRoom}
+        >
+          <>
+            {pocketOpen ? (
+              <section key="pocket" className="garden pocket-stage">
                 <ChunkBoundary message={t.error} retry={t.retry}>
                   <Suspense
                     fallback={
@@ -198,9 +378,28 @@ export default function Site({ locale }: { locale: Locale }) {
                       </p>
                     }
                   >
-                    <Workshop
+                    <PocketView
                       locale={locale}
-                      suspended={dialog !== null}
+                      notify={setNotice}
+                      onClose={() => void showPocket(false)}
+                      initialData={pocketData}
+                    />
+                  </Suspense>
+                </ChunkBoundary>
+              </section>
+            ) : playing ? (
+              <section key="play" className="garden game-stage">
+                <ChunkBoundary message={t.error} retry={t.retry}>
+                  <Suspense
+                    fallback={
+                      <p className="loading" role="status">
+                        {t.loading}
+                      </p>
+                    }
+                  >
+                    <WorkshopView
+                      locale={locale}
+                      suspended={dialog !== null || changingRoom}
                       onClose={() => {
                         navigate(true);
                         requestAnimationFrame(() =>
@@ -212,20 +411,9 @@ export default function Site({ locale }: { locale: Locale }) {
                     />
                   </Suspense>
                 </ChunkBoundary>
-              </motion.section>
+              </section>
             ) : !entered ? (
-              <motion.section
-                key="entrance"
-                className="entrance"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{
-                  opacity: 0,
-                  y: reduced ? 0 : -35,
-                  filter: reduced ? 'none' : 'blur(8px)',
-                }}
-                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-              >
+              <section key="entrance" className="entrance">
                 <div className="portal-light" aria-hidden="true" />
                 <div className="entrance-copy">
                   <h1>
@@ -260,20 +448,9 @@ export default function Site({ locale }: { locale: Locale }) {
                     </span>
                   </motion.button>
                 </div>
-              </motion.section>
+              </section>
             ) : (
-              <motion.section
-                key="garden"
-                className="garden"
-                initial={{
-                  opacity: 0,
-                  scale: reduced ? 1 : 0.94,
-                  y: reduced ? 0 : 30,
-                }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97 }}
-                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-              >
+              <section key="garden" className="garden">
                 <h1 className="sr-only" tabIndex={-1} ref={gardenRef}>
                   {t.greeting}
                 </h1>
@@ -292,7 +469,7 @@ export default function Site({ locale }: { locale: Locale }) {
                         {active === kind ? (
                           <motion.div
                             className="active-room"
-                            initial={{ opacity: 0 }}
+                            initial={false}
                             animate={{ opacity: 1 }}
                             transition={{
                               opacity: {
@@ -353,24 +530,21 @@ export default function Site({ locale }: { locale: Locale }) {
                     {t.moduleClosed}
                   </p>
                 )}
-              </motion.section>
+              </section>
             )}
-          </AnimatePresence>
+          </>
         </main>
       </div>
       {dialog && (
         <Dialog
-          title={
-            dialog === 'compose'
-              ? t.composeTitle
-              : dialog === 'pocket'
-                ? t.myTitle
-                : t.aboutTitle
-          }
+          title={dialog === 'compose' ? t[composeKind] : t.aboutTitle}
           closeLabel={t.close}
           onClose={() => setDialog(null)}
-          wide={dialog === 'compose'}
-          className={dialog === 'pocket' ? 'dialog-pocket' : ''}
+          className={
+            dialog === 'compose'
+              ? `dialog-compose dialog-compose-${composeKind}`
+              : ''
+          }
         >
           <ChunkBoundary key={dialog} message={t.error} retry={t.retry}>
             <Suspense
@@ -382,13 +556,12 @@ export default function Site({ locale }: { locale: Locale }) {
             >
               {dialog === 'compose' ? (
                 <Composer
+                  key={composeKind}
                   locale={locale}
                   initialKind={composeKind}
                   onClose={() => setDialog(null)}
                   settings={settings}
                 />
-              ) : dialog === 'pocket' ? (
-                <Pocket locale={locale} notify={setNotice} />
               ) : (
                 <div className="about-content">
                   <p>{t.aboutBody}</p>
@@ -397,7 +570,7 @@ export default function Site({ locale }: { locale: Locale }) {
                   <p>{t.retention}</p>
                   <button
                     className="button secondary"
-                    onClick={() => setDialog('pocket')}
+                    onClick={() => showPocket(true)}
                   >
                     {t.my}
                     <Icon name="pocket" size={18} />

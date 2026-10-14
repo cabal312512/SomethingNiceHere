@@ -1,0 +1,776 @@
+/* Four small writing objects. The controls belong to the object, not a form grid. */
+.dialog.dialog-compose {
+  width: min(610px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  border-radius: 29px 33px 29px 32px;
+  background: linear-gradient(135deg, #e9fcffc9, #e0faf1a6 66%, #dcf7ffc2);
+  box-shadow:
+    0 25px 90px #12507538,
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #ffffffb3;
+}
+.dialog-compose .dialog-inner {
+  padding: 22px 25px 21px;
+}
+.dialog-compose .dialog-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+.dialog-compose .dialog-heading h2 {
+  font-size: 1.04rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.dialog-compose .dialog-heading .icon-button {
+  width: 33px;
+  height: 33px;
+  min-height: 33px;
+}
+.dialog-compose .dialog-body {
+  padding: 4px 8px 6px;
+  margin: -4px -8px -6px;
+  scrollbar-gutter: auto;
+}
+.compose-form {
+  --compose-accent: #357f91;
+  color: #285d72;
+}
+.compose-form button,
+.compose-form input,
+.compose-form textarea {
+  font-family: inherit;
+}
+.compose-hello {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 84px;
+  gap: 12px;
+}
+.compose-hello p {
+  max-width: 370px;
+  margin: 0;
+  padding-right: 5px;
+  font-size: 0.81rem;
+  line-height: 1.9;
+  color: #517f89;
+}
+.compose-art {
+  flex: 0 0 92px;
+  width: 92px;
+  height: 80px;
+  margin-left: auto;
+  overflow: visible;
+}
+.compose-clock-dot {
+  transform-origin: 50px 42px;
+  transform-box: view-box;
+  animation: compose-tick 16s linear infinite;
+}
+.compose-art-leaf {
+  transform-origin: 40px 48px;
+  transition:
+    fill 0.35s,
+    transform 0.5s var(--ease);
+}
+.compose-found:focus-within .compose-art-leaf,
+.compose-found:hover .compose-art-leaf {
+  fill: #7ed0a98f;
+  transform: rotate(-7deg);
+}
+.compose-art-spark {
+  transform-origin: 18px 55px;
+  transition: transform 0.5s var(--ease);
+}
+.compose-found:hover .compose-art-spark {
+  transform: rotate(16deg) scale(1.2);
+}
+.compose-art-heart {
+  transition: fill 0.3s;
+}
+.compose-patch:focus-within .compose-art-heart {
+  fill: #96d5c688;
+}
+.compose-art-seal {
+  transition: transform 0.4s var(--ease);
+  transform-origin: 52px 53px;
+}
+.compose-letter:hover .compose-art-seal {
+  transform: scale(1.13);
+}
+.compose-paper {
+  position: relative;
+  padding: 20px 22px 14px;
+  border: 1px solid #ffffffd6;
+  border-radius: 19px;
+  background: linear-gradient(125deg, #fbffffb5, #f1fffb62 75%);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 8px 26px -16px #377d974d;
+  transition:
+    box-shadow 0.25s,
+    background 0.25s;
+}
+.compose-paper:focus-within {
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 9px 30px -16px #367b9566;
+  background-color: #f7fffc18;
+}
+.compose-title-entry,
+.compose-body-entry {
+  display: block;
+}
+.compose-form
+  :is(
+    .compose-title-entry input,
+    .compose-body-entry textarea,
+    .compose-problem input
+  ) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #23566c;
+  box-shadow: none;
+  outline: 0;
+  transition: color 0.2s;
+  font-weight: 400;
+}
+.compose-title-entry input {
+  height: 42px;
+  min-height: 0;
+  font-size: 1.16rem;
+  line-height: 1.6;
+}
+.compose-title-entry input::placeholder {
+  color: #507e8aa6;
+}
+.compose-title-entry {
+  border-bottom: 1px solid #5d9b9b23;
+  margin-bottom: 14px;
+  padding-bottom: 7px;
+}
+.compose-form .compose-body-entry textarea {
+  font-size: 0.9rem;
+  line-height: 1.95;
+  min-height: 128px;
+  max-height: 230px;
+  field-sizing: content;
+  resize: vertical;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.compose-body-entry textarea::placeholder {
+  color: #5b82909e;
+}
+.compose-paper-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 9px;
+  gap: 12px;
+}
+.compose-count {
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  color: #668f98;
+}
+.compose-count > span {
+  opacity: 0.6;
+}
+.compose-paper-detail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #6aada9;
+}
+.compose-paper-detail i {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.5;
+  border-radius: 50%;
+}
+.compose-paper-detail i:last-child {
+  opacity: 0.2;
+}
+.compose-caption {
+  color: #5d8790;
+  font-size: 0.73rem;
+}
+.compose-tag-line,
+.compose-practical,
+.compose-category-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.compose-form .compose-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 4px 10px;
+  border: 1px solid #ffffff70;
+  border-radius: 11px;
+  background: #effffa26;
+  color: #407785;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  box-shadow: none;
+  transition:
+    background 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.compose-form .compose-tag:hover {
+  background: #f6fffd91;
+  transform: translateY(-1px);
+}
+.compose-form .compose-tag.is-picked {
+  border-color: #ffffffba;
+  background: #f1fffd9e;
+  box-shadow: 0 3px 7px -5px #276f7b80;
+  color: #267d83;
+}
+.compose-form .glass-choice {
+  width: auto;
+  max-width: 100%;
+  min-height: 31px;
+  padding: 4px 9px;
+  border-radius: 11px;
+  font-size: 0.74rem;
+  box-shadow: inset 0 1px 0 #ffffff7a;
+}
+.compose-form .glass-choice > svg {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+}
+.compose-form :is(.compose-add-mood, .compose-more-category) {
+  width: 31px;
+  padding: 5px;
+  gap: 0;
+  font-size: 0;
+  justify-content: center;
+}
+.compose-form :is(.compose-add-mood, .compose-more-category) > span {
+  display: none;
+}
+.compose-form .compose-add-mood > svg {
+  display: none;
+}
+.compose-form .compose-add-mood::after {
+  content: '+';
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1;
+}
+.compose-moods {
+  margin-top: 14px;
+}
+.compose-moods > .compose-caption {
+  display: block;
+  margin-bottom: 7px;
+}
+.compose-bottom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.compose-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto 0 0;
+  font-size: 0.65rem;
+  color: #61888d;
+}
+.compose-cancel {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  color: #4b7c88;
+  font-size: 0.77rem;
+}
+.compose-form .compose-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 17px;
+  min-height: 43px;
+  padding: 5px 6px 5px 17px;
+  border: 1px solid #eaffffa6;
+  border-radius: 16px;
+  color: #f6ffff;
+  background: linear-gradient(125deg, #3c91a4e8, #297a91e8);
+  box-shadow:
+    inset 0 1px 1px #eaffff7a,
+    0 5px 16px -10px #1b566f88;
+  font-size: 0.82rem;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s;
+}
+.compose-send-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 11px;
+  background: #ffffff1c;
+  transition:
+    transform 0.3s var(--ease),
+    background 0.3s;
+}
+.compose-send:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 1px #eaffff7a,
+    0 8px 20px -10px #1b566f99;
+}
+.compose-send:hover .compose-send-icon {
+  transform: translateX(2px) rotate(-6deg);
+  background: #ffffff30;
+}
+.compose-send:active:not(:disabled) {
+  transform: translateY(0);
+}
+.compose-form button:focus-visible {
+  outline: 2px solid #308c9f;
+  outline-offset: 3px;
+}
+.compose-title-entry:focus-within {
+  border-bottom-color: #4b9c9d6b;
+}
+.compose-body-entry:focus-within {
+  border-radius: 4px;
+  box-shadow: -3px 0 0 -1px #7cb9b772;
+}
+.compose-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Time ticket: a quiet perforation, direct duration picks, extra clues folded away. */
+.compose-borrow .compose-paper {
+  border-radius: 18px 18px 12px 12px;
+}
+.compose-time {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px -22px -14px;
+  padding: 13px 16px;
+  border-top: 1px dashed #669fa54d;
+}
+.compose-time > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  color: #5c8791;
+}
+.compose-time small {
+  font-size: 0.66rem;
+  color: #72959d;
+}
+.compose-time-options {
+  display: flex;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.compose-time-options button {
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: #477e8d;
+  font-size: 0.75rem;
+  transition:
+    background 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.compose-time-options button:hover {
+  background: #fff8;
+  transform: translateY(-2px);
+}
+.compose-time-options button.is-picked {
+  background: #f4ffffd1;
+  border-color: white;
+  color: #278296;
+  box-shadow: 0 3px 8px #448e9d26;
+}
+.compose-extras {
+  margin-top: 14px;
+}
+.compose-extras summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 4px 0;
+  cursor: pointer;
+  font-size: 0.74rem;
+  color: #50828d;
+  list-style: none;
+}
+.compose-extras summary::-webkit-details-marker {
+  display: none;
+}
+.compose-extras summary > svg:last-child {
+  margin-left: 3px;
+  transition: transform 0.25s;
+}
+.compose-extras[open] summary > svg:last-child {
+  transform: rotate(45deg);
+}
+.compose-extra-content {
+  padding-top: 9px;
+  animation: compose-unfold 0.25s ease-out;
+}
+
+/* Found postcard: a tucked corner and a small gallery caption. */
+.compose-found .compose-paper {
+  padding-top: 25px;
+  border-radius: 6px 22px 22px 22px;
+}
+.compose-found .compose-paper::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 24px;
+  width: 49px;
+  height: 13px;
+  border: 1px solid #ffffff8c;
+  background: #c0e9d975;
+  transform: rotate(-8deg);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.compose-found .compose-body-entry textarea {
+  min-height: 146px;
+}
+.compose-category-line {
+  margin-top: 15px;
+  gap: 6px;
+}
+.compose-category-line > .compose-caption {
+  margin-right: 2px;
+}
+
+/* Patch note: a stitched edge and one small problem above the remedy. */
+.compose-patch .compose-paper {
+  border-radius: 21px 12px 23px 12px;
+  padding-left: 26px;
+}
+.compose-patch .compose-paper::before {
+  content: '';
+  position: absolute;
+  top: 19px;
+  bottom: 19px;
+  left: 10px;
+  width: 1px;
+  border-left: 1px dashed #66a6a17d;
+  pointer-events: none;
+}
+.compose-problem {
+  display: block;
+  margin: 2px 0 14px;
+  padding: 8px 11px 9px;
+  border-radius: 9px;
+  background: #b0e4d426;
+  border-left: 2px solid #92c7b77a;
+}
+.compose-problem > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  color: #66938a;
+  font-size: 0.67rem;
+}
+.compose-form .compose-problem input {
+  min-height: 27px;
+  font-size: 0.82rem;
+}
+.compose-patch .compose-body-entry textarea {
+  min-height: 105px;
+}
+.compose-patch .compose-send {
+  background: linear-gradient(125deg, #4b9695ed, #327e88ed);
+}
+
+/* Future letter: a stamp, generous writing lines and a small delivery strip. */
+.compose-letter .compose-paper {
+  border-radius: 7px 18px 18px 18px;
+  padding-top: 16px;
+}
+.compose-address {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 35px;
+  margin-bottom: 15px;
+  font-size: 0.74rem;
+  color: #699198;
+}
+.compose-address .glass-choice {
+  border: 0;
+  border-bottom: 1px solid #76a8ac4d;
+  border-radius: 0;
+  padding-inline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.compose-postmark {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  width: 37px;
+  height: 43px;
+  border: 1px dashed #70a99b80;
+  border-radius: 3px;
+  background: #b8e5d638;
+  transform: rotate(7deg);
+  color: #63a092;
+}
+.compose-letter .compose-title-entry {
+  border-bottom-style: dashed;
+}
+.compose-letter .compose-body-entry textarea {
+  min-height: 132px;
+  line-height: 31px;
+  background: repeating-linear-gradient(
+    transparent 0 30px,
+    #609eac13 30px 31px
+  );
+}
+.compose-delivery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+.compose-delivery > div {
+  display: flex;
+  gap: 3px;
+}
+.compose-delivery button {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #628994;
+  font-size: 0.71rem;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.compose-delivery button:hover {
+  background: #ffffff57;
+}
+.compose-delivery button.is-picked {
+  background: #eafff7a3;
+  color: #398681;
+  box-shadow: inset 0 0 0 1px #ffffff94;
+}
+.compose-letter .compose-send {
+  border-radius: 10px 17px 17px 10px;
+}
+@keyframes compose-tick {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes compose-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 600px) {
+  .dialog.dialog-compose {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 24px;
+  }
+  .dialog-compose .dialog-inner {
+    padding: 16px 17px 17px;
+  }
+  .dialog-compose .dialog-heading h2 {
+    font-size: 0.94rem;
+    letter-spacing: 0.04em;
+  }
+  .compose-hello {
+    min-height: 75px;
+  }
+  .compose-hello p {
+    font-size: 0.75rem;
+    line-height: 1.8;
+  }
+  .compose-art {
+    flex-basis: 74px;
+    width: 74px;
+    height: 68px;
+  }
+  .compose-paper {
+    padding: 15px 15px 12px;
+  }
+  .compose-title-entry input {
+    font-size: 1rem;
+    height: 39px;
+  }
+  .compose-title-entry {
+    margin-bottom: 11px;
+  }
+  .compose-form .compose-body-entry textarea {
+    font-size: 0.85rem;
+    min-height: 123px;
+  }
+  .compose-time {
+    flex-wrap: wrap;
+    margin: 10px -15px -12px;
+    padding: 10px 11px;
+    gap: 5px;
+  }
+  .compose-time > span {
+    font-size: 0.65rem;
+  }
+  .compose-time-options {
+    order: 2;
+    flex-basis: 100%;
+    margin-top: 3px;
+  }
+  .compose-time small {
+    margin-left: auto;
+  }
+  .compose-time-options button {
+    width: 32px;
+  }
+  .compose-found .compose-body-entry textarea {
+    min-height: 144px;
+  }
+  .compose-patch .compose-paper {
+    padding-left: 23px;
+  }
+  .compose-patch .compose-body-entry textarea {
+    min-height: 100px;
+  }
+  .compose-letter .compose-body-entry textarea {
+    min-height: 124px;
+  }
+  .compose-bottom {
+    gap: 9px;
+    margin-top: 18px;
+  }
+  .compose-form .compose-send {
+    gap: 9px;
+    min-height: 42px;
+    padding-left: 12px;
+    font-size: 0.77rem;
+  }
+  .compose-cancel {
+    font-size: 0.72rem;
+  }
+  .compose-private {
+    font-size: 0.6rem;
+    gap: 3px;
+  }
+  .compose-category-line .compose-tag {
+    font-size: 0.7rem;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 690px) and (min-width: 601px) {
+  .dialog-compose .dialog-inner {
+    padding-block: 16px;
+  }
+  .compose-hello {
+    min-height: 66px;
+  }
+  .compose-art {
+    height: 64px;
+  }
+  .compose-form .compose-body-entry textarea {
+    min-height: 100px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compose-form *,
+  .compose-form *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .compose-category-line > .compose-tag[aria-pressed='false']:nth-of-type(3) {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (max-height: 650px) {
+  .dialog-compose .dialog-inner {
+    padding-block: 12px;
+  }
+  .compose-hello {
+    min-height: 53px;
+  }
+  .compose-art {
+    height: 49px;
+  }
+  .compose-form .compose-body-entry textarea {
+    min-height: 85px;
+  }
+  .compose-title-entry {
+    margin-bottom: 8px;
+  }
+  .compose-title-entry input {
+    height: 33px;
+  }
+  .compose-bottom {
+    margin-top: 13px;
+  }
+  .compose-address {
+    margin-bottom: 9px;
+  }
+  .compose-patch .compose-paper {
+    padding-block: 11px;
+  }
+  .compose-patch .compose-problem {
+    margin-bottom: 9px;
+    padding-block: 5px;
+  }
+  .compose-patch .compose-body-entry textarea {
+    min-height: 68px;
+  }
+  .compose-patch .compose-moods {
+    margin-top: 10px;
+  }
+}

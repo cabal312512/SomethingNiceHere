@@ -59,6 +59,7 @@ export class Game {
   spawnFlyingSaucer(): unknown;
   spawnEggBatch(kind: 'rocket' | 'flower' | 'mushroom'): unknown;
   pause(reason: string): void;
+  renderOnce(): void;
   resume(reason: string): void;
   dispose(): void;
 }

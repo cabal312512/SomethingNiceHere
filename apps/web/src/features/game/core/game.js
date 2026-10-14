@@ -5,6 +5,7 @@ import { Sound } from './audio.js';
 import { Effects } from './effects.js';
 import { Renderer } from './render.js';
 import { installGameExtras } from './game-extras.js';
+import { installSceneToys } from './scene-toys.js';
 
 const { Body, World, SoftBody, area, centroid, pointIn, hull, split } = Physics;
 const { rand, pick, clamp, dist } = math;
@@ -95,6 +96,9 @@ class Game {
   get paused() {
     return this.pauseReasons.size > 0;
   }
+  renderOnce() {
+    this.renderer.draw(performance.now() / 1000);
+  }
   pause(reason) {
     this.pauseReasons.add(reason);
     cancelAnimationFrame(this.frame);
@@ -114,14 +118,22 @@ class Game {
     // Canvas 的 CSS 尺寸不包含场景外框，保持物理坐标与触摸坐标一致。
     const r = this.canvas.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
-    const oldW = this.W,
-      oldH = this.H;
-    this.W = r.width;
-    this.H = r.height;
     const dpr = Math.min(
       window.devicePixelRatio || 1,
       this.settings.lowPower ? 1.25 : 2,
     );
+    // ResizeObserver also fires on mount; don't clear and redraw an unchanged canvas.
+    if (
+      this.renderer &&
+      this.canvas.width === Math.round(r.width * dpr) &&
+      this.canvas.height === Math.round(r.height * dpr) &&
+      this.dpr === dpr
+    )
+      return;
+    const oldW = this.W,
+      oldH = this.H;
+    this.W = r.width;
+    this.H = r.height;
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
     this.dpr = dpr;
@@ -394,60 +406,11 @@ class Game {
     this.setTool('hand');
     this.updateGravity();
     const W = this.W,
-      H = this.H,
-      floor = H - 16,
-      s = clamp(W / 420, 0.8, 1.25);
+      H = this.H;
     if (id === 'welcome') {
-      this.house(W * 0.73, floor, 92 * s, true);
-      for (let row = 0; row < 4; row++)
-        for (let col = 0; col < 3; col++) {
-          const q = this.spawn(
-            row % 2 ? 'glass' : 'candy',
-            W * 0.19 + (col - 1) * 27 * s,
-            floor - 14 * s - row * 26 * s,
-            26 * s,
-            'square',
-            { color: config.palette[(row * 3 + col) % config.palette.length] },
-          );
-          if (q) q.detail = row % 2 ? '' : 'stud';
-        }
-      this.spawn(
-        'jelly',
-        W * 0.5,
-        H * 0.36,
-        Math.min(145 * s, H * 0.36),
-        'circle',
-        { color: '#FF69B4' },
-      );
-      this.spawn('jelly', W * 0.2, H * 0.23, 53 * s, 'circle', {
-        color: '#62E999',
-      });
-      this.spawn('rubber', W * 0.8, H * 0.3, 39 * s, 'circle', {
-        color: '#A078FF',
-      });
-      this.spawn('glass', W * 0.68, H * 0.14, 38 * s, 'hexagon', {
-        color: '#3CD8F1',
-      });
-      this.spawn('candy', W * 0.35, H * 0.19, 36 * s, 'triangle', {
-        color: '#FFD43B',
-      });
-      this.spawn('rubber', W * 0.4, H * 0.72, 29 * s, 'circle', {
-        color: '#409CFF',
-      });
+      this.buildWelcomeStudio();
     } else if (id === 'glass') {
-      const cols = 10,
-        sz = Math.min((W - 48) / cols, (H * 0.69) / 10, 36),
-        startX = (W - (cols - 1) * (sz + 2)) / 2;
-      for (let row = 0; row < 10; row++)
-        for (let col = 0; col < 10; col++)
-          this.spawn(
-            'glass',
-            startX + col * (sz + 2),
-            floor - sz * 0.47 - row * (sz + 2),
-            sz,
-            'square',
-            { color: config.palette[(col + row * 3) % config.palette.length] },
-          );
+      this.buildGlassStudio();
     } else if (id === 'jelly') {
       const rx = (W - 36) * 0.5,
         ry = Math.max(20, (H - this.world.ceiling - 35) * 0.5),
@@ -500,32 +463,9 @@ class Game {
     } else if (id === 'castle') {
       this.buildCastle();
     } else if (id === 'clay') {
-      for (const [i, material] of ['clay', 'clay', 'foam', 'jelly'].entries())
-        this.spawn(
-          material,
-          W * (i % 2 ? 0.7 : 0.3),
-          H * (i < 2 ? 0.3 : 0.65),
-          Math.min(W * 0.34, H * 0.25),
-          'circle',
-        );
+      this.buildClayStudio();
     } else if (id === 'space') {
-      for (let i = 0; i < 22; i++) {
-        const x = 35 + Math.random() * (W - 70),
-          y = 35 + Math.random() * (H - 100),
-          e = this.spawn(
-            i % 7 === 0 ? 'jelly' : i % 3 === 0 ? 'rubber' : 'glass',
-            x,
-            y,
-            rand(24, 45),
-            pick(['circle', 'hexagon', 'triangle']),
-          );
-        if (e)
-          for (const b of this.bodies(e)) {
-            b.vx = rand(-65, 65);
-            b.vy = rand(-65, 65);
-            b.omega = rand(-2, 2);
-          }
-      }
+      this.buildFloatingStudio();
     }
     this.renderer?.draw(this.time);
     this.onChange();
@@ -1343,5 +1283,6 @@ class Game {
 }
 
 installGameExtras(Game, Renderer);
+installSceneToys(Game, Renderer);
 
 export { Game };

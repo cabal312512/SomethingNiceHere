@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../../components/Icon';
+import { ContentTitle } from '../../components/ContentTitle';
 import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel, choiceOptions } from '../../lib/choices';
 import { useTags } from '../../lib/use-tags';
@@ -181,7 +182,7 @@ export function GalleryExperience({
                     tabIndex={0}
                     aria-label={item.title}
                   >
-                    <h3 dir="auto">{item.title}</h3>
+                    <ContentTitle item={item} locale={state.locale} />
                     <p className="result-body" dir="auto">
                       {item.body}
                     </p>

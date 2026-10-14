@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../../components/Icon';
+import { ContentTitle } from '../../components/ContentTitle';
 import { GlassChoice } from '../../components/GlassChoice';
 import type { ExperienceProps } from './use-discovery';
 import {
@@ -136,7 +137,7 @@ export function BorrowExperience({
                       tabIndex={0}
                       aria-label={item.title}
                     >
-                      <h3 dir="auto">{item.title}</h3>
+                      <ContentTitle item={item} locale={state.locale} />
                       <p className="result-body" dir="auto">
                         {item.body}
                       </p>

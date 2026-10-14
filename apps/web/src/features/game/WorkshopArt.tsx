@@ -13,11 +13,27 @@ const tones = {
   wood: '#d9b99b',
   ice: '#b6ebef',
 };
+const vividTones = {
+  ...tones,
+  blue: '#49B7FF',
+  mint: '#38DCA8',
+  pink: '#FF658F',
+  lilac: '#A477FF',
+  sun: '#FFD43B',
+  ice: '#38D7E8',
+};
 
-function Art({ children }: { children: (paint: Paint) => ReactNode }) {
+function Art({
+  children,
+  vivid = false,
+}: {
+  children: (paint: Paint) => ReactNode;
+  vivid?: boolean;
+}) {
   const prefix = useId().replace(/:/g, '');
+  const palette = vivid ? vividTones : tones;
   const paint = Object.fromEntries(
-    Object.keys(tones).map((tone) => [tone, `url(#${prefix}-${tone})`]),
+    Object.keys(palette).map((tone) => [tone, `url(#${prefix}-${tone})`]),
   ) as Paint;
   return (
     <svg
@@ -29,7 +45,7 @@ function Art({ children }: { children: (paint: Paint) => ReactNode }) {
       fill="none"
     >
       <defs>
-        {Object.entries(tones).map(([tone, color]) => (
+        {Object.entries(palette).map(([tone, color]) => (
           <linearGradient
             key={tone}
             id={`${prefix}-${tone}`}
@@ -39,8 +55,16 @@ function Art({ children }: { children: (paint: Paint) => ReactNode }) {
             y2="1"
           >
             <stop stopColor="#f8ffff" />
-            <stop offset=".3" stopColor={color} stopOpacity=".94" />
-            <stop offset="1" stopColor={color} stopOpacity=".65" />
+            <stop
+              offset={vivid ? '.18' : '.3'}
+              stopColor={color}
+              stopOpacity=".94"
+            />
+            <stop
+              offset="1"
+              stopColor={color}
+              stopOpacity={vivid ? '.9' : '.65'}
+            />
           </linearGradient>
         ))}
       </defs>
@@ -87,27 +111,34 @@ function Spark({
 
 export function SceneArt({ name }: { name: string }) {
   return (
-    <Art>
+    <Art vivid={['welcome', 'glass', 'space', 'clay'].includes(name)}>
       {(p) => {
         switch (name) {
           case 'glass':
             return (
               <>
-                <path d="m15 32 15-9 16 9v19l-16 9-15-9Z" fill={p.ice} />
                 <path
-                  d="m15 32 15 9 16-9M30 41v19"
-                  stroke="#f4ffff"
-                  strokeWidth="1.8"
+                  d="M25 56V33a16 16 0 0 1 32 0v23"
+                  stroke={p.blue}
+                  strokeWidth="9"
                 />
-                <path d="m39 17 13-8 14 8v17l-14 8-13-8Z" fill={p.blue} />
                 <path
-                  d="m39 17 13 8 14-8M52 25v17m-7-23 7 4"
-                  stroke="#f4ffff"
-                  strokeWidth="1.6"
+                  d="m25 44 1-10m3-12 7-4m10 0 7 5m4 11v10"
+                  stroke={p.pink}
+                  strokeWidth="8"
                 />
-                <path d="m52 45 8-5 9 5v10l-9 5-8-5Z" fill={p.mint} />
-                <path d="m52 45 8 5 9-5M60 50v10" stroke="#f4ffff" />
-                <Spark x={19} y={16} />
+                <path
+                  d="M21 44h8m-8 10h8m24-10h8m-8 10h8M33 19l3 7m10-7-3 7"
+                  stroke="#f5ffff"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M7 56V43h4v13m5 0V36h4v20m46 0V45h9v11m-5-11v-8h-9v8"
+                  fill={p.mint}
+                />
+                <circle cx="39" cy="52" r="5" fill={p.pink} />
+                <path d="m62 10 5 8-5 8-5-8Z" fill={p.ice} />
+                <Spark x={16} y={20} />
               </>
             );
           case 'jelly':
@@ -208,23 +239,18 @@ export function SceneArt({ name }: { name: string }) {
             return (
               <>
                 <path
-                  d="M12 46c-2-12 4-18 13-16 3-17 20-23 28-9 14-1 21 12 14 21 4 14-13 17-27 13-14 6-30 2-28-9Z"
+                  d="M13 31 15 15l12 8q7-3 14 0l12-8 2 16c8 28-47 28-42 0Z"
                   fill={p.lilac}
                   stroke="#ab9dce"
                 />
+                <Face x={34} y={35} />
                 <path
-                  d="M24 40q18-7 32-2m-31 9q15-5 27-2"
-                  stroke="#eeeaff"
-                  strokeWidth="2"
+                  d="m62 26 4 7 8 2-6 6 1 9-7-4-8 4 2-9-6-6 9-2Z"
+                  fill={p.pink}
                 />
-                <path
-                  d="M31 26q4-7 10-7"
-                  stroke="#fff"
-                  strokeWidth="3"
-                  opacity=".62"
-                />
-                <circle cx="17" cy="20" r="4" fill={p.sun} />
-                <Spark x={64} y={18} color="#9cd6c7" />
+                <path d="M20 58h39" stroke="#c7a885" strokeWidth="4" />
+                <rect x="28" y="54" width="23" height="8" rx="3" fill={p.sun} />
+                <Spark x={63} y={16} color="#9cd6c7" />
               </>
             );
           case 'orbit':
@@ -334,19 +360,29 @@ export function SceneArt({ name }: { name: string }) {
           default:
             return (
               <>
-                <path d="M13 34h23v23H13m27-31h26v31H40" fill={p.pink} />
+                <path d="M18 57V33m-7 24h14" stroke="#a4cfc4" strokeWidth="3" />
                 <path
-                  d="m9 34 16-17 16 17m-5-8 17-17 17 17"
-                  fill={p.lilac}
-                  stroke="#a598ce"
+                  d="m18 33-6-8 7-9 5 9Zm0 0 8-6 9 7-9 5Zm0 0 6 8-7 9-5-9Zm0 0-8 6-9-7 9-5Z"
+                  fill={p.ice}
                 />
-                <path d="M23 57V42h8v15m20 0V41h8v16" fill="#f4ffff" />
-                <path d="M17 38h5v7h-5m24-15h6v8h-6m13-8h6v8h-6" fill={p.ice} />
-                <circle cx="9" cy="48" r="7" fill={p.mint} />
-                <circle cx="72" cy="48" r="6" fill={p.mint} />
-                <path d="M9 48v10m63-10v10" />
-                <path d="m49 6 4-3 4 3" stroke="#9cc7d5" />
-                <Spark x={15} y={11} color="#edcf93" />
+                <circle cx="18" cy="33" r="3" fill={p.sun} />
+                <path d="M50 38h22v19H50m-5-19 16-14 16 14Z" fill={p.lilac} />
+                <path
+                  d="M58 57V45h7v12m-12-15h3v5h-3m12-5h3v5h-3"
+                  fill={p.ice}
+                />
+                <path
+                  d="M29 55h15m-14-5v8m12-8v8"
+                  stroke="#b3d5ca"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M32 17c-4-7 2-12 7-9 4-8 14-4 12 3 8-1 10 10 2 11H36q-8 0-4-5Z"
+                  fill="#edfaff"
+                  stroke="#acdce9"
+                />
+                <circle cx="67" cy="11" r="6" fill={p.sun} />
+                <Spark x={12} y={12} color="#edcf93" />
               </>
             );
         }

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import type { Locale } from '@snh/contracts';
 import { GlassChoice } from '../../components/GlassChoice';
 import { Icon } from '../../components/Icon';
@@ -80,12 +86,13 @@ export default function Workshop({
         ? t.tiltDenied
         : '';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvas.current) return;
     const game = new Game(canvas.current, {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     engine.current = game;
+    game.renderOnce();
     game.onChange = () => {
       setTool(game.tool);
       setAutomatic(game.autoSpawn);
@@ -97,7 +104,7 @@ export default function Workshop({
       game.dispose();
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (suspended || panel || sceneOpen) engine.current?.pause('overlay');
     else engine.current?.resume('overlay');
   }, [suspended, panel, sceneOpen]);
@@ -116,8 +123,8 @@ export default function Workshop({
   }
   function chooseScene(next: Preset) {
     setPreset(next);
-    engine.current?.loadPreset(next);
     gravity.change({ x: 0, y: next === 'space' || next === 'orbit' ? 0 : 0.5 });
+    engine.current?.loadPreset(next);
   }
   function addSpecial(next: Special) {
     const game = engine.current;
@@ -201,61 +208,65 @@ export default function Workshop({
             onOpenChange={setSceneOpen}
           />
           <div className="workshop-actions">
-            <button
-              className="workshop-action"
-              title={t.reset}
-              aria-label={t.reset}
-              onClick={() => engine.current?.loadPreset(preset)}
-            >
-              <Icon name="refresh" />
-            </button>
-            <button
-              className="workshop-action"
-              title={t.clear}
-              aria-label={t.clear}
-              onClick={() => engine.current?.clear()}
-            >
-              <WorkshopIcon name="clear" size={20} />
-            </button>
-            <button
-              className="workshop-action"
-              title={t.sound}
-              aria-label={t.sound}
-              aria-pressed={sound}
-              onClick={() => {
-                const next = !sound;
-                setSound(next);
-                engine.current?.audio.setEnabled(next);
-                if (next) engine.current?.audio.init();
-              }}
-            >
-              <WorkshopIcon name={sound ? 'sound' : 'mute'} size={20} />
-            </button>
-            <button
-              className="workshop-action"
-              title={t.slow}
-              aria-label={t.slow}
-              aria-pressed={slow}
-              onClick={() => engine.current?.setSlow(!slow)}
-            >
-              <WorkshopIcon name="slow" size={20} />
-            </button>
-            <button
-              className="workshop-action"
-              title={paused ? t.resume : t.pause}
-              aria-label={paused ? t.resume : t.pause}
-              onClick={() => setPaused(!paused)}
-            >
-              <Icon name={paused ? 'play' : 'pause'} />
-            </button>
-            <span className="workshop-action-divider" aria-hidden="true" />
+            <div className="workshop-action-group">
+              <button
+                className="workshop-action"
+                title={t.reset}
+                aria-label={t.reset}
+                onClick={() => engine.current?.loadPreset(preset)}
+              >
+                <Icon name="refresh" size={18} />
+              </button>
+              <button
+                className="workshop-action"
+                title={t.clear}
+                aria-label={t.clear}
+                onClick={() => engine.current?.clear()}
+              >
+                <WorkshopIcon name="clear" size={18} />
+              </button>
+            </div>
+            <div className="workshop-action-group">
+              <button
+                className="workshop-action"
+                title={t.sound}
+                aria-label={t.sound}
+                aria-pressed={sound}
+                onClick={() => {
+                  const next = !sound;
+                  setSound(next);
+                  engine.current?.audio.setEnabled(next);
+                  if (next) engine.current?.audio.init();
+                }}
+              >
+                <WorkshopIcon name={sound ? 'sound' : 'mute'} size={18} />
+              </button>
+              <button
+                className="workshop-action"
+                title={t.slow}
+                aria-label={t.slow}
+                aria-pressed={slow}
+                onClick={() => engine.current?.setSlow(!slow)}
+              >
+                <WorkshopIcon name="slow" size={18} />
+              </button>
+              <button
+                className="workshop-action"
+                title={paused ? t.resume : t.pause}
+                aria-label={paused ? t.resume : t.pause}
+                aria-pressed={paused}
+                onClick={() => setPaused(!paused)}
+              >
+                <Icon name={paused ? 'play' : 'pause'} size={18} />
+              </button>
+            </div>
             <button
               className="workshop-action workshop-close"
               title={t.close}
               aria-label={t.close}
               onClick={onClose}
             >
-              <Icon name="close" />
+              <Icon name="close" size={18} />
             </button>
           </div>
         </div>

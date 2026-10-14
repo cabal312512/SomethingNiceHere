@@ -6,6 +6,7 @@ export default ts.config(
     ignores: [
       '**/dist/**',
       '**/.astro/**',
+      '**/.cache/**',
       '**/migrations/**',
       '**/node_modules/**',
     ],

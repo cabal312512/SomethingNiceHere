@@ -1,3 +1,119 @@
+/* Changing scenes share one canvas while the outgoing room loses focus. */
+.world main.scene-stage {
+  display: grid;
+  isolation: isolate;
+}
+.scene-stage > section {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* Each card has its own snapshot. The sky, gaps and header stay in the static root. */
+.scene-switching .corner-borrow {
+  view-transition-name: garden-borrow;
+}
+.scene-switching .corner-found {
+  view-transition-name: garden-found;
+}
+.scene-switching .corner-patch {
+  view-transition-name: garden-patch;
+}
+.scene-switching .corner-letter {
+  view-transition-name: garden-letter;
+}
+.scene-switching .workspace-overview {
+  view-transition-name: pocket-overview;
+}
+.scene-switching .workspace-account {
+  view-transition-name: pocket-account;
+}
+.scene-switching .workspace-posts {
+  view-transition-name: pocket-posts;
+}
+.scene-switching .workspace-profile {
+  view-transition-name: pocket-profile;
+}
+.scene-switching .workspace-data {
+  view-transition-name: pocket-data;
+}
+.scene-switching .workshop-panel {
+  view-transition-name: game-desk;
+}
+.scene-switching .entrance-copy {
+  view-transition-name: entrance-copy;
+}
+::view-transition-group(*) {
+  animation: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-old(*) {
+  mix-blend-mode: normal;
+  animation: scene-snapshot-out 0.22s ease-out both;
+}
+::view-transition-new(*) {
+  mix-blend-mode: normal;
+  animation: scene-snapshot-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+::view-transition-new(root) {
+  animation: none;
+  filter: none;
+  mix-blend-mode: normal;
+}
+@keyframes scene-snapshot-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes scene-snapshot-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@supports not (view-transition-name: site-scene) {
+  .scene-stage :is(.corner, .workspace-card, .workshop-panel, .entrance-copy) {
+    animation: scene-simple-in 0.3s ease-out;
+  }
+}
+.scene-fallback
+  .scene-stage
+  :is(.corner, .workspace-card, .workshop-panel, .entrance-copy) {
+  animation: scene-simple-in 0.3s ease-out;
+}
+.world:has(.scene-stage[aria-busy='true']) .header-tool:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+@keyframes scene-simple-in {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-stage :is(.corner, .workspace-card, .workshop-panel, .entrance-copy) {
+    animation: none !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+  }
+}
 /* The glass frame never scrolls; long forms scroll inside its padded body. */
 .dialog {
   overflow: hidden;

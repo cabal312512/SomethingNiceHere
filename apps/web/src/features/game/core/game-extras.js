@@ -1637,38 +1637,36 @@ export function installGameExtras(Game, Renderer) {
       settle(
         this.buildToy(
           'train',
-          W * 0.76,
+          W * 0.79,
           H - 49 * unit,
-          Math.min(W * 0.42, 235 * unit),
+          Math.min(W * 0.32, 190 * unit),
         ),
       );
       settle(
-        this.makeEggToy('mushroom', W * 0.88, H - 65 * unit, 68 * unit, 2, 0, [
+        this.makeEggToy('mushroom', W * 0.87, H * 0.38, 68 * unit, 2, 0, [
           '#F0B9CD',
           '#FAE0DC',
           '#A7D9D0',
         ]),
       );
       settle(
-        this.makeEggToy('flower', W * 0.09, H - 60 * unit, 70 * unit, 3, 0.12, [
+        this.makeEggToy('flower', W * 0.11, H * 0.26, 70 * unit, 3, 0.12, [
           '#C0ACEA',
           '#EDDFFB',
           '#F3D18F',
         ]),
       );
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 6; i++) {
+        const size = Math.max(9, 14 * unit);
         const e = this.spawn(
           'rubber',
-          W * 0.85 + rand(-W * 0.075, W * 0.06),
-          H - 38 * unit + rand(-20 * unit, 0),
-          rand(15, 28) * Math.max(0.7, unit),
+          10 + size * 0.5 + (i % 2) * (size + 2),
+          H - 16 - size * 0.5 - Math.floor(i / 2) * (size + 2),
+          size,
           'circle',
           { color: colors[i % 8] },
         );
-        if (e) {
-          e.body.vx = rand(-25, 25);
-          e.body.vy = rand(-60, 0);
-        }
+        if (e) settle([e]);
       }
     };
 
@@ -3294,6 +3292,7 @@ export function installGameExtras(Game, Renderer) {
         entity.ufo ||
         entity.eggPart ||
         entity.buildDetail ||
+        (entity.sceneToy && entity.kind === 'rigid') ||
         entity.detail === 'kit'
       ))
         continue;

@@ -1,0 +1,819 @@
+/* Same garden canvas; an asymmetric desk replaces the four corner cards. */
+.garden.pocket-stage {
+  overflow: hidden;
+}
+.pocket-dashboard.pocket-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+  position: relative;
+}
+.pocket-workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 51px;
+  gap: 16px;
+  padding: 0 3px;
+}
+.workspace-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.workspace-pocket-mark {
+  display: block;
+  width: 48px;
+  height: 49px;
+  flex-shrink: 0;
+}
+.workspace-pocket-mark .pocket-emblem {
+  width: 100%;
+  height: 100%;
+}
+.workspace-identity h1 {
+  margin: 0;
+  outline: 0;
+  font-size: 1.12rem;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: #154e70;
+  text-shadow: 0 1px 0 #ffffff52;
+}
+.workspace-identity p {
+  margin: 2px 0 0;
+  color: #356d85;
+  font-size: 0.72rem;
+}
+.workspace-identity h1:focus {
+  outline: 0;
+  box-shadow: none;
+}
+.workspace-identity p span {
+  padding: 0 8px;
+  opacity: 0.5;
+}
+.workspace-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 8px 13px;
+  border: 1px solid #ffffff8c;
+  border-radius: 13px;
+  background: #eaffff36;
+  color: #28637c;
+  font-size: 0.76rem;
+  box-shadow: inset 0 1px 0 #ffffff73;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.workspace-return:hover {
+  background: #eaffff75;
+  box-shadow:
+    inset 0 1px 0 #ffffffa6,
+    0 5px 13px -9px #17567866;
+}
+.workspace-return svg {
+  transition: transform 0.25s var(--ease);
+}
+.workspace-return:hover svg {
+  transform: translateX(-3px);
+}
+.pocket-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.95fr) minmax(230px, 0.85fr) minmax(
+      240px,
+      0.9fr
+    );
+  grid-template-rows: 75px minmax(160px, 0.8fr) minmax(190px, 1fr);
+  gap: 17px;
+  flex: 1;
+  min-height: 0;
+}
+.workspace-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #f3ffffa6;
+  border-radius: 25px;
+  background: linear-gradient(125deg, #efffff3d, #d3f9ef1c 64%, #d4f3ff29);
+  backdrop-filter: blur(8px) saturate(1.08);
+  box-shadow:
+    inset 0 1px 1px #ffffffd6,
+    inset 0 -1px 1px #ffffff5c,
+    0 12px 35px -24px #145a8857;
+  animation: none;
+  transition:
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+.workspace-card::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  border: 1px solid #f1ffff1c;
+  pointer-events: none;
+  z-index: -1;
+}
+.workspace-card:hover {
+  border-color: #efffffe0;
+  box-shadow:
+    inset 0 1px 1px #ffffffeb,
+    inset 0 -1px 1px #ffffff73,
+    0 12px 35px -24px #145a8873;
+}
+.workspace-overview {
+  grid-column: 1;
+  grid-row: 1;
+  border-radius: 25px 22px 19px 20px;
+}
+.workspace-overview > .pocket-workspace-heading {
+  flex: 1;
+  padding: 11px 17px;
+}
+.workspace-overview .workspace-identity {
+  gap: 7px;
+}
+.workspace-overview .workspace-identity h1 {
+  font-size: 1rem;
+}
+.workspace-overview .workspace-return {
+  padding: 7px 9px;
+  gap: 5px;
+  font-size: 0.65rem;
+}
+.workspace-overview .workspace-pocket-mark {
+  width: 42px;
+  height: 45px;
+}
+.workspace-account > .workspace-card-heading {
+  padding-block: 13px 11px;
+}
+.workspace-account {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  border-radius: 21px 21px 27px 23px;
+}
+.workspace-posts {
+  grid-column: 2 / 4;
+  grid-row: 1 / 3;
+  border-radius: 21px 29px 23px 21px;
+}
+.workspace-profile {
+  grid-column: 2;
+  grid-row: 3;
+  border-radius: 23px 20px 20px 28px;
+}
+.workspace-data {
+  grid-column: 3;
+  grid-row: 3;
+  border-radius: 20px 24px 28px 20px;
+}
+.workspace-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid #ffffff45;
+  flex: 0 0 auto;
+}
+.workspace-card-heading h2 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+.workspace-section-symbol {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  background: linear-gradient(135deg, #edffff4d, #cefff326);
+  border: 1px solid #ffffff80;
+  border-radius: 10px;
+  color: #3c8b98;
+  box-shadow: inset 0 1px 0 #ffffff8c;
+}
+.workspace-profile .workspace-section-symbol {
+  border-radius: 50%;
+}
+.workspace-data .workspace-section-symbol {
+  border-radius: 8px 11px 8px 11px;
+}
+.workspace-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: #53848c;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+.workspace-status i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #77bfa9;
+  box-shadow: 0 0 0 3px #d3fff329;
+}
+.workspace-count {
+  margin-left: auto;
+  color: #4f8294;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-card-body {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 16px 18px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4b9ca54d transparent;
+}
+.workspace-card-body::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.workspace-card-body::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: #4b9ca54d;
+}
+.workspace-error {
+  margin: 0;
+  flex-shrink: 0;
+}
+.pocket-workspace .pocket-secret {
+  right: 4px;
+  bottom: 4px;
+  z-index: 5;
+}
+.pocket-workspace input:focus-visible,
+.pocket-workspace button:focus-visible {
+  outline: 2px solid #2f93a2;
+  outline-offset: 3px;
+}
+.pocket-workspace .button {
+  font-size: 0.75rem;
+  padding: 8px 12px;
+  min-height: 36px;
+  gap: 7px;
+  border-radius: 12px;
+}
+.pocket-workspace .text-button {
+  font-size: 0.71rem;
+}
+.pocket-workspace input:not([type='checkbox']):not([type='radio']) {
+  --pocket-input-height: 40px;
+  --pocket-input-radius: 11px;
+  --pocket-input-font-size: 0.8rem;
+  background: #efffff57;
+  border-color: #ffffffb3;
+  box-shadow: inset 0 1px 1px #ffffff4d;
+}
+.pocket-workspace .account-welcome {
+  padding: 0;
+  max-width: none;
+}
+.pocket-workspace .account-welcome-heading {
+  margin: 0 0 15px;
+}
+.pocket-workspace .account-welcome-art {
+  display: none;
+}
+.pocket-workspace .account-welcome-copy h3 {
+  display: none;
+}
+.pocket-workspace .account-welcome-copy p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.8;
+}
+.pocket-workspace .account-mode-switch {
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 3px;
+  border-radius: 13px;
+  background: #c7f0ed26;
+}
+.pocket-workspace .account-mode-switch button {
+  flex: 1;
+  padding: 6px 12px;
+  font-size: 0.77rem;
+  border-radius: 10px;
+}
+.pocket-workspace .account-mode-switch button[aria-selected='true'] {
+  background: #efffffbf;
+}
+.pocket-workspace .account-form {
+  gap: 12px;
+}
+.pocket-workspace .account-field {
+  gap: 5px;
+}
+.pocket-workspace .account-field > span:first-child {
+  font-size: 0.72rem;
+}
+.pocket-workspace .account-field small {
+  font-size: 0.63rem;
+}
+.pocket-workspace .password-toggle {
+  top: 0;
+  width: 37px;
+  height: 40px;
+}
+.pocket-workspace .captcha-row {
+  grid-template-columns: minmax(138px, 1fr) minmax(85px, 0.85fr);
+  gap: 8px;
+  max-width: none;
+}
+.pocket-workspace .captcha-image {
+  height: 44px;
+  border-radius: 11px;
+  gap: 2px;
+  padding: 2px 4px;
+}
+.pocket-workspace .captcha-image img {
+  height: 38px;
+  width: 128px;
+}
+.pocket-workspace .captcha-refresh {
+  width: 25px;
+  height: 27px;
+}
+.pocket-workspace .captcha-row input {
+  height: 44px;
+  --pocket-input-height: 44px;
+  letter-spacing: 0.12em;
+}
+.pocket-workspace .account-check {
+  font-size: 0.7rem;
+  margin: 0;
+  gap: 7px;
+  align-items: flex-start;
+}
+.pocket-workspace .account-check input {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.pocket-workspace .account-actions {
+  margin-top: 0;
+  gap: 9px;
+}
+.pocket-workspace .account-label-with-help {
+  flex-wrap: wrap;
+}
+.pocket-workspace .account-identity {
+  padding: 0 0 10px;
+  margin: 0;
+  gap: 10px;
+}
+.pocket-workspace .account-identity h3 {
+  font-size: 1.2rem;
+  margin: 3px 0;
+}
+.pocket-workspace .account-identity .account-eyebrow {
+  display: none;
+}
+.pocket-workspace .account-section {
+  padding: 10px 0;
+  margin: 0;
+}
+.pocket-workspace .account-contact {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.pocket-workspace .account-contact > form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: end;
+}
+.pocket-workspace .account-contact .account-field {
+  grid-column: 1;
+  grid-row: 1;
+}
+.pocket-workspace .account-contact .account-field-footer {
+  display: contents;
+}
+.pocket-workspace .account-contact .account-field-footer > span {
+  grid-column: 1;
+  grid-row: 2;
+}
+.pocket-workspace .account-contact .account-field-footer > button {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 40px;
+}
+.pocket-workspace .account-field-footer {
+  gap: 8px;
+}
+.pocket-workspace .account-field-footer > span {
+  font-size: 0.63rem;
+}
+.pocket-workspace .security-title {
+  margin: 0 0 9px;
+  padding: 0;
+}
+.pocket-workspace .security-title h3 {
+  font-size: 0.78rem;
+}
+.pocket-workspace .account-security-grid {
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.pocket-workspace .account-security-grid .account-disclosure {
+  border-radius: 12px;
+  background: #ecfffc2b;
+}
+.pocket-workspace .account-security-grid .account-disclosure summary {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 0.72rem;
+}
+.pocket-workspace .account-disclosure > p {
+  font-size: 0.69rem;
+  line-height: 1.85;
+}
+.pocket-workspace .account-merge,
+.pocket-workspace .account-recovery-code {
+  padding: 13px;
+  margin-bottom: 15px;
+  border-radius: 14px;
+  background: #eafff845;
+}
+.pocket-workspace .account-recovery-code code {
+  font-size: 0.75rem;
+  padding: 9px;
+}
+.pocket-workspace .account-close {
+  padding-top: 10px;
+}
+.pocket-workspace .account-device {
+  padding: 10px 0;
+  gap: 8px;
+}
+.pocket-workspace .account-device strong {
+  font-size: 0.72rem;
+}
+.pocket-workspace .account-device small {
+  font-size: 0.62rem;
+}
+.pocket-workspace .pocket-location {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pocket-workspace .pocket-location-header {
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.pocket-workspace .pocket-location-art {
+  flex-shrink: 0;
+  width: 72px;
+  height: 65px;
+  margin: 0;
+}
+.pocket-workspace .pocket-location-copy h4 {
+  font-size: 0.67rem;
+  margin-bottom: 3px;
+}
+.pocket-workspace .pocket-location-copy strong {
+  font-size: 0.92rem;
+}
+.pocket-workspace .pocket-origin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pocket-workspace .pocket-origin-controls .glass-choice {
+  flex: 1;
+  width: auto;
+  min-height: 36px;
+  font-size: 0.74rem;
+  padding: 6px 10px;
+  border-radius: 11px;
+}
+.pocket-workspace .pocket-origin-controls > .button {
+  width: auto;
+}
+.pocket-workspace .pocket-origin-controls > input {
+  flex-basis: 100%;
+  order: 1;
+  min-width: 0;
+}
+.pocket-workspace
+  .pocket-location[data-mode='custom']
+  .pocket-origin-controls
+  > .button {
+  grid-column: auto;
+}
+.workspace-profile .account-disclosure {
+  margin-top: 15px;
+  padding-block: 11px;
+}
+.workspace-profile .account-disclosure summary {
+  font-size: 0.7rem;
+}
+.pocket-workspace .pocket-backup-card {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pocket-workspace .pocket-backup-card .account-section-title {
+  display: none;
+}
+.pocket-workspace .pocket-backup-card > p {
+  font-size: 0.71rem;
+  line-height: 1.85;
+  margin: 0 0 13px;
+  color: #4c7c88;
+}
+.pocket-workspace .pocket-backup-card .account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pocket-workspace .pocket-backup-card .button {
+  font-size: 0.71rem;
+  padding-inline: 6px;
+}
+.pocket-workspace .pocket-data-security {
+  margin-top: 15px;
+  gap: 7px;
+}
+.pocket-workspace .pocket-data-security > .text-button {
+  font-size: 0.66rem;
+  padding-block: 3px;
+  text-align: left;
+}
+.pocket-workspace .backup-preview {
+  padding: 12px;
+  margin-top: 13px;
+  border-radius: 12px;
+}
+.pocket-workspace .backup-preview > p {
+  font-size: 0.69rem;
+  line-height: 1.8;
+}
+.pocket-workspace .pocket-post-filters {
+  margin: 0 0 13px;
+  gap: 10px;
+}
+.pocket-workspace .pocket-post-filters > input {
+  max-width: 280px;
+  height: 34px;
+  min-height: 34px;
+  font-size: 0.75rem;
+}
+.pocket-workspace .pocket-filter-tabs {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pocket-workspace .pocket-filter-tabs button {
+  font-size: 0.67rem;
+  padding: 5px 9px;
+  border-radius: 9px;
+}
+.pocket-workspace .pocket-post-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pocket-workspace .pocket-post {
+  padding: 12px 13px;
+  margin: 0;
+  border-radius: 14px;
+  background: #edfffb38;
+  box-shadow: inset 0 1px 0 #ffffff57;
+  border-color: #ffffff66;
+}
+.pocket-workspace .pocket-post h4 {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+.pocket-workspace .pocket-post > p {
+  font-size: 0.73rem;
+  line-height: 1.8;
+  margin-block: 7px;
+  overflow-wrap: anywhere;
+}
+.pocket-workspace .pocket-post-meta {
+  font-size: 0.59rem;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pocket-workspace .pocket-post-meta time {
+  margin-left: auto;
+  font-size: 0.58rem;
+}
+.pocket-workspace .pocket-post-remove {
+  padding-block: 2px;
+  font-size: 0.64rem;
+}
+.pocket-workspace .pocket-empty {
+  min-height: 130px;
+  gap: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.pocket-workspace .pocket-empty p {
+  max-width: 310px;
+  font-size: 0.76rem;
+  line-height: 1.8;
+}
+.pocket-workspace .confirm-box {
+  padding: 10px;
+  font-size: 0.73rem;
+}
+@media (max-width: 1023px) and (min-width: 761px) {
+  .pocket-workspace-grid {
+    grid-template-columns: minmax(290px, 1fr) minmax(300px, 1.12fr);
+    grid-template-rows: 75px minmax(420px, 1fr) minmax(230px, 0.85fr);
+    overflow: auto;
+  }
+  .workspace-account {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .workspace-posts {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .workspace-profile {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .workspace-data {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .pocket-workspace .pocket-post-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .pocket-dashboard.pocket-workspace {
+    gap: 12px;
+  }
+  .pocket-workspace-heading {
+    flex-basis: 49px;
+    padding-inline: 2px;
+    gap: 8px;
+  }
+  .workspace-pocket-mark {
+    width: 40px;
+    height: 42px;
+  }
+  .workspace-identity {
+    gap: 7px;
+  }
+  .workspace-identity h1 {
+    font-size: 0.96rem;
+  }
+  .workspace-identity p {
+    font-size: 0.64rem;
+  }
+  .workspace-return {
+    gap: 5px;
+    padding: 7px 9px;
+    font-size: 0.65rem;
+    border-radius: 11px;
+  }
+  .workspace-return svg {
+    width: 15px;
+  }
+  .pocket-workspace-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    gap: 13px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #529eaa52 transparent;
+    padding: 2px 3px 8px 1px;
+  }
+  .workspace-card {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 0;
+    border-radius: 22px;
+    flex-shrink: 0;
+  }
+  .workspace-account {
+    order: 1;
+  }
+  .workspace-overview {
+    order: 0;
+    min-height: 75px;
+  }
+  .workspace-posts {
+    order: 2;
+  }
+  .workspace-profile {
+    order: 3;
+  }
+  .workspace-data {
+    order: 4;
+  }
+  .workspace-card-heading {
+    padding: 13px 15px 10px;
+  }
+  .workspace-card-heading h2 {
+    font-size: 0.82rem;
+  }
+  .workspace-card-body {
+    padding: 14px 15px 16px;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .pocket-workspace .pocket-post-list {
+    grid-template-columns: 1fr;
+  }
+  .pocket-workspace .account-form {
+    gap: 11px;
+  }
+  .pocket-workspace .account-welcome-copy p {
+    font-size: 0.73rem;
+  }
+  .pocket-workspace .pocket-location-art {
+    width: 75px;
+    height: 68px;
+  }
+  .pocket-workspace .pocket-empty {
+    min-height: 115px;
+  }
+  .pocket-workspace .pocket-secret {
+    right: 5px;
+    bottom: 6px;
+  }
+}
+@media (max-height: 760px) and (min-width: 1024px) {
+  .pocket-workspace-grid {
+    grid-template-rows: 71px minmax(140px, 0.8fr) minmax(180px, 1fr);
+  }
+  .workspace-card-heading {
+    padding-block: 11px 9px;
+  }
+  .workspace-card-body {
+    padding-top: 12px;
+  }
+  .pocket-workspace .account-welcome-heading {
+    margin-bottom: 11px;
+  }
+  .pocket-workspace .account-mode-switch {
+    margin-bottom: 11px;
+  }
+  .pocket-workspace .account-form {
+    gap: 9px;
+  }
+  .workspace-account .workspace-card-body {
+    padding-bottom: 12px;
+  }
+  .pocket-workspace .account-identity {
+    padding-bottom: 6px;
+  }
+  .pocket-workspace .account-section {
+    padding-block: 7px;
+  }
+  .pocket-workspace .account-security-grid {
+    margin-bottom: 10px;
+  }
+  .pocket-workspace .account-security-grid .account-disclosure summary {
+    min-height: 32px;
+    padding-block: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-card {
+    animation: none;
+  }
+  .workspace-card,
+  .workspace-return,
+  .workspace-return svg {
+    transition: none;
+  }
+}

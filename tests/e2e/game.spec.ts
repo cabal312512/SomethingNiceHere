@@ -158,6 +158,10 @@ test('glass play space replaces the garden, tools are unlocked and gravity is ad
   await expect(page.locator('.workshop')).toHaveCount(0);
   await page.getByRole('button', { name: '让心情浮一会儿' }).click();
   await expect(page.locator('.workshop canvas')).toBeVisible();
+  await expect(page.locator('#main-content')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
   await page.keyboard.press('Escape');
   await expect(page.locator('.garden-grid')).toBeVisible();
   expect(errors).toEqual([]);

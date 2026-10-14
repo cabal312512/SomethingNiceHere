@@ -66,7 +66,7 @@ async function fixed(page: Page) {
   ).toBe(true);
   expect(
     await page
-      .locator('.dialog-pocket')
+      .locator('.pocket-workspace')
       .evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
   ).toBe(true);
   expect(
@@ -112,7 +112,7 @@ test('optional registration upgrades guest posts; login offers merging and email
   await fixed(page);
   await mkdir('.cache/previews', { recursive: true });
   await page.screenshot({ path: '.cache/previews/pocket-account-desktop.png' });
-  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
+  await page.locator('.workspace-posts').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('heading', { name: '账号测试：窗边的阳光' }),
   ).toBeVisible();
@@ -122,7 +122,7 @@ test('optional registration upgrades guest posts; login offers merging and email
     ),
   );
   expect(own).toContain(first);
-  await page.getByRole('button', { name: '账号', exact: true }).click();
+  await page.locator('.workspace-account').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: '退出登录', exact: true }).click();
   await expect(
     page.getByRole('tab', { name: '登录', exact: true }),
@@ -145,7 +145,7 @@ test('optional registration upgrades guest posts; login offers merging and email
   await expect(
     page.getByRole('heading', { name: '本设备还有一个匿名小口袋' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: '我的投稿', exact: true }).click();
+  await page.locator('.workspace-posts').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('heading', { name: '账号测试：独立的小口袋' }),
   ).toBeVisible();
@@ -155,7 +155,7 @@ test('optional registration upgrades guest posts; login offers merging and email
     ),
   );
   expect(ids).toEqual(expect.arrayContaining([first, second]));
-  await page.getByRole('button', { name: '账号', exact: true }).click();
+  await page.locator('.workspace-account').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: '注销账号', exact: true }).click();
   await page
     .locator('.account-close input[type=password]')
@@ -180,7 +180,7 @@ test('mobile pocket has complete controls and keeps outer layout fixed in four l
   await fixed(page);
   await mkdir('.cache/previews', { recursive: true });
   await page.screenshot({ path: '.cache/previews/pocket-account-mobile.png' });
-  await page.getByRole('button', { name: '个人资料', exact: true }).click();
+  await page.locator('.workspace-profile').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('button', { name: '我来自: 大致地区' }),
   ).toBeVisible();

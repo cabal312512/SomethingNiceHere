@@ -4,6 +4,7 @@ import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel } from '../../lib/choices';
 import { uiCopy } from '../../lib/ui-copy';
 import { Icon } from '../../components/Icon';
+import { ContentTitle } from '../../components/ContentTitle';
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
 
@@ -103,7 +104,7 @@ function PatchBoard({
                 tabIndex={0}
                 aria-label={item.title}
               >
-                <h3 dir="auto">{item.title}</h3>
+                <ContentTitle item={item} locale={state.locale} />
                 <p className="result-body" dir="auto">
                   {item.body}
                 </p>

@@ -75,15 +75,16 @@ class Renderer {
     bg.addColorStop(1, '#B8EEDC1A');
     x.fillStyle = bg;
     x.fillRect(0, 0, W, H);
-    const floor = x.createLinearGradient(0, H - 16, 0, H);
-    floor.addColorStop(0, '#F1FFFF45');
-    floor.addColorStop(1, '#83CACA25');
-    x.fillStyle = floor;
-    x.fillRect(0, H - 16, W, 16);
-    x.strokeStyle = '#FFFFFF80';
+    // A faint contact edge follows the physics floor without a solid bottom strip.
+    const edge = x.createLinearGradient(0, 0, W, 0);
+    edge.addColorStop(0, '#FFFFFF00');
+    edge.addColorStop(0.08, '#FFFFFF38');
+    edge.addColorStop(0.92, '#FFFFFF38');
+    edge.addColorStop(1, '#FFFFFF00');
+    x.strokeStyle = edge;
     x.beginPath();
-    x.moveTo(0, H - 16);
-    x.lineTo(W, H - 16);
+    x.moveTo(0, H - 15);
+    x.lineTo(W, H - 15);
     x.stroke();
     this.background = c;
   }
