@@ -196,6 +196,15 @@ test('square status distinguishes personal invitations, writing, guests and fail
     const status = page.locator('.relay-entry-status');
     await expect(status).toHaveClass(new RegExp('is-' + state));
     await expect(status).toContainText(label!);
+    // The state label updates before its background-color transition finishes.
+    await status.evaluate(async (el) => {
+      const transitions = el
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition);
+      await Promise.all(
+        transitions.map((animation) => animation.finished.catch(() => {})),
+      );
+    });
     appearances.add(
       await status.evaluate((el) => getComputedStyle(el).background),
     );
