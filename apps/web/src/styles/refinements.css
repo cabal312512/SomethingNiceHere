@@ -528,16 +528,23 @@ button[aria-pressed='true'],
 .quiet-menu {
   position: relative;
   margin-left: auto;
+  display: flex;
+  align-items: center;
 }
 .quiet-more {
-  min-width: 32px;
-  min-height: 28px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   color: #437185b3;
-  letter-spacing: 2px;
-  border-radius: 20px;
-  font-size: 16px;
+  letter-spacing: normal;
+  border-radius: 50%;
+  line-height: 1;
 }
-.quiet-more:hover {
+.quiet-more:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: #ffffff5c;
 }
 .quiet-report {

@@ -120,6 +120,112 @@ async function accountWrite<T = { ok: boolean }>(
   return result;
 }
 export const api = {
+  canvasTicket: () => write(async headers => read<{ ticket: string }>(await fetch('/api/canvas/ticket', { method: 'POST', credentials: 'same-origin', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' }))),
+  habitat: (day: string, accountId: string) =>
+    identityRead(async () =>
+      read<import('@snh/contracts/companions').HabitatRecord | null>(
+        await fetch(`/api/journal/habitat/${day}`, {
+          credentials: 'same-origin',
+          headers: { 'X-Journal-Account': accountId },
+        }),
+      ),
+    ),
+  habitatAction: (
+    day: string,
+    input: import('@snh/contracts/companions').HabitatAction,
+    accountId: string,
+  ) =>
+    write(async (headers) =>
+      read<import('@snh/contracts/companions').HabitatRecord>(
+        await fetch(`/api/journal/habitat/${day}`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: true,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'X-Journal-Account': accountId,
+          },
+          body: JSON.stringify(input),
+        }),
+      ),
+    ),
+  journalRandom: (accountId: string, exclude?: string) =>
+    identityRead(async () =>
+      read<import('@snh/contracts/journal').JournalEntry | null>(
+        await fetch(
+          '/api/journal/random' +
+            (exclude ? '?' + new URLSearchParams({ exclude }) : ''),
+          {
+            credentials: 'same-origin',
+            headers: { 'X-Journal-Account': accountId },
+          },
+        ),
+      ),
+    ),
+  journal: (from: string, to: string) =>
+    identityRead(async () =>
+      read<import('@snh/contracts/journal').JournalView>(
+        await fetch(`/api/journal?${new URLSearchParams({ from, to })}`, {
+          credentials: 'same-origin',
+        }),
+      ),
+    ),
+  journalSave: (
+    day: string,
+    input: import('@snh/contracts/journal').JournalSave,
+    accountId: string,
+  ) =>
+    write(async (headers) =>
+      read<import('@snh/contracts/journal').JournalEntry>(
+        await fetch(`/api/journal/${day}`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'X-Journal-Account': accountId,
+          },
+          body: JSON.stringify(input),
+        }),
+      ),
+    ),
+  journalDelete: (day: string, version: number, accountId: string) =>
+    write(async (headers) =>
+      read<{ ok: boolean }>(
+        await fetch(`/api/journal/${day}`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'X-Journal-Account': accountId,
+          },
+          body: JSON.stringify({ version }),
+        }),
+      ),
+    ),
+  relayPublic: async () =>
+    read<import('@snh/contracts/relay').RelayView>(
+      await fetch('/api/relay/public', { credentials: 'same-origin' }),
+    ),
+  relayView: () =>
+    identityRead(async () =>
+      read<import('@snh/contracts/relay').RelayView>(
+        await fetch('/api/relay/view', { credentials: 'same-origin' }),
+      ),
+    ),
+  relayAction: (action: import('@snh/contracts/relay').RelayAction) =>
+    write(async (headers) =>
+      read<import('@snh/contracts/relay').RelayView>(
+        await fetch('/api/relay/action', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(action),
+        }),
+      ),
+    ),
   account: () =>
     accountRead<import('@snh/contracts/account').AccountContext>('view'),
   captcha: (purpose: 'login' | 'register' | 'reset') =>

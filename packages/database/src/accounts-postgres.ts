@@ -4,6 +4,8 @@ import type { AccountRepository } from '@snh/domain/accounts';
 import { DomainError, publicOrigin } from '@snh/domain';
 import { profileSchema } from '@snh/contracts';
 import * as s from './schema';
+import { eraseRelayAccount } from '@snh/domain/relay';
+import { postgresCanvasIdentity } from './canvas-identity';
 
 type QueryDb = Pick<
   PostgresJsDatabase,
@@ -54,6 +56,12 @@ export function postgresAccounts(db: PostgresJsDatabase): AccountRepository {
     return { posts: p!.n, interactions: b!.n, receipts: r!.n };
   }
   return {
+    async adminCreate(a){
+      try{return await db.transaction(async tx=>{
+        await tx.insert(s.sessions).values({id:a.userId,tokenHash:'account:'+a.id,createdAt:a.createdAt,expiresAt:0,profile:profileSchema.parse({}),geo:{},provenance:{origin:'admin',adminEdited:false,editedAt:null}});
+        const [row]=await tx.insert(s.accounts).values(a).returning();return row!;
+      })}catch(error){const cause=error as{code?:string;cause?:{code?:string}};if((cause.code??cause.cause?.code)==='23505')throw new DomainError('USERNAME_UNAVAILABLE',409);throw error}
+    },
     async byUsername(name) {
       const [a] = await db
         .select()
@@ -298,6 +306,7 @@ export function postgresAccounts(db: PostgresJsDatabase): AccountRepository {
               );
         }
         await invalidate(tx, guestId);
+        await postgresCanvasIdentity(tx, guestId, a.userId);
         await tx
           .update(s.sessions)
           .set({ mergedIntoId: a.userId })
@@ -358,6 +367,18 @@ export function postgresAccounts(db: PostgresJsDatabase): AccountRepository {
       await db.transaction(async (tx) => {
         const a = await lockAccount(tx, id, version);
         await lockIdentity(tx, a.userId);
+        const [relay] = await tx
+          .select()
+          .from(s.relayWorkspace)
+          .where(eq(s.relayWorkspace.id, 1))
+          .for('update');
+        if (relay) {
+          eraseRelayAccount(relay.state, id, mode !== 'keep');
+          await tx
+            .update(s.relayWorkspace)
+            .set({ state: relay.state })
+            .where(eq(s.relayWorkspace.id, 1));
+        }
         await invalidate(tx, a.userId);
         await tx.delete(s.accounts).where(eq(s.accounts.id, id));
         if (mode === 'keep')
@@ -366,6 +387,7 @@ export function postgresAccounts(db: PostgresJsDatabase): AccountRepository {
             .set({ tokenHash })
             .where(eq(s.sessions.id, a.userId));
         else {
+          await postgresCanvasIdentity(tx, a.userId);
           const erased =
             await tx.execute(sql`select id::text from sessions where id=${a.userId} or merged_into_id=${a.userId}
             union select id::text from content where owner_id=${a.userId}

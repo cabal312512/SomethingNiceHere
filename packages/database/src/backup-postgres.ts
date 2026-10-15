@@ -2,6 +2,10 @@ import type { Sql } from 'postgres';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import type { BackupRepository, SiteSnapshot } from '@snh/domain/backup';
 import * as schema from './schema';
+import { relayStateSchema } from '@snh/contracts/relay';
+import { journalEntrySchema } from '@snh/contracts/journal';
+import { habitatRecordSchema } from '@snh/contracts/companions';
+import { validateCanvasBackup } from './canvas-backup';
 import {
   actor,
   array,
@@ -35,6 +39,7 @@ import {
 // used to build SQL. Drizzle's migration ledger is infrastructure, not app data,
 // and remains untouched by both export and restore.
 const appTables: PgTable[] = [
+  schema.sharedCanvas, schema.canvasObjects, schema.canvasSnapshots,
   schema.sessions,
   schema.credentials,
   schema.accounts,
@@ -49,8 +54,15 @@ const appTables: PgTable[] = [
   schema.seedBatches,
   schema.limits,
   schema.tags,
+  schema.relayWorkspace,
+  schema.journalEntries,
+  schema.dailyHabitats,
 ];
 const jsonShapes: Record<string, Record<string, Shape>> = {
+  shared_canvas: { settings: 'json' }, canvas_objects: { body: 'json' }, canvas_snapshots: { objects: 'json', settings: 'json' },
+  daily_habitats: { state: 'json' },
+  journal_entries: { data: 'json' },
+  relay_workspace: { state: 'json' },
   sessions: { profile, geo, provenance },
   content: { payload, provenance },
   borrows: { review_flags: array(text), provenance },
@@ -209,6 +221,40 @@ function validate(snapshot: SiteSnapshot) {
         data.get(key.table)!,
         key.references,
       );
+  const relay = data.get('relay_workspace')!;
+  validateCanvasBackup(data.get('shared_canvas')!, data.get('canvas_objects')!.map(o => ({ id: o.id, ownerId: o.owner_id, x: o.x, y: o.y, body: o.body, version: o.version, revision: o.revision, deleted: o.deleted, createdAt: Number(o.created_at), updatedAt: Number(o.updated_at) })), data.get('canvas_snapshots')!.map(s => ({ id: s.id, name: s.name, objects: s.objects, settings: s.settings, createdAt: Number(s.created_at) })));
+  for (const row of data.get('daily_habitats')!) {
+    if (
+      !habitatRecordSchema.safeParse({
+        id: row.id,
+        accountId: row.account_id,
+        day: row.day,
+        state: row.state,
+        version: row.version,
+        updatedAt: Number(row.updated_at),
+      }).success
+    )
+      invalid();
+  }
+  for (const row of data.get('journal_entries')!) {
+    const entry = {
+      id: row.id,
+      accountId: row.account_id,
+      day: row.day,
+      data: row.data,
+      version: row.version,
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at),
+    };
+    if (!journalEntrySchema.safeParse(entry).success) invalid();
+  }
+  if (
+    relay.length > 1 ||
+    relay.some(
+      (r) => r.id !== 1 || !relayStateSchema.safeParse(r.state).success,
+    )
+  )
+    invalid();
   return data;
 }
 

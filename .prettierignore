@@ -9,7 +9,6 @@ packages/database/src/migrations.generated.ts
 .data
 dist
 .astro
-AI写的提示词
 test-results
 playwright-report
 packages/database/migrations

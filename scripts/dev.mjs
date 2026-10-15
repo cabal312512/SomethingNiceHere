@@ -34,17 +34,17 @@ const processes = [
   }),
   spawn(
     process.execPath,
-    [
-      '--watch',
-      '--import',
-      'tsx',
-      'apps/api/src/server.ts',
-    ],
+    ['--watch', '--import', 'tsx', 'apps/api/src/server.ts'],
     { cwd: root, env, stdio: 'inherit', windowsHide: true },
   ),
   spawn(
     process.execPath,
-    ['node_modules/astro/bin/astro.mjs', 'dev', '--host', '127.0.0.1'],
+    [
+      resolve('apps/web/node_modules/astro/bin/astro.mjs'),
+      'dev',
+      '--host',
+      '127.0.0.1',
+    ],
     { cwd: resolve('apps/web'), env, stdio: 'inherit', windowsHide: true },
   ),
 ];

@@ -24,6 +24,11 @@ import { createPostgresAdmin } from './admin-postgres';
 import { postgresTags } from './tags-postgres';
 import { postgresAccounts, lockIdentity } from './accounts-postgres';
 import { postgresBackup } from './backup-postgres';
+import { postgresJournal } from './journal-postgres';
+import { postgresHabitats } from './habitats';
+import { postgresCanvas } from './canvas';
+import { postgresCanvasIdentity } from './canvas-identity';
+import { emptyRelay } from '@snh/contracts/relay';
 const fromRow = ({
   payload,
   provenance: _provenance,
@@ -73,6 +78,46 @@ export function createPostgresRepository(url: string, max = 5) {
   });
   const db = drizzle(client);
   const repo: Repository = {
+    canvas: postgresCanvas(db),
+    habitats:postgresHabitats(db),
+    journal: postgresJournal(db),
+    relay: {
+      async read() {
+        const [row] = await db
+          .select()
+          .from(schema.relayWorkspace)
+          .where(eq(schema.relayWorkspace.id, 1));
+        return row?.state ?? emptyRelay();
+      },
+      async atomic(change, accountId) {
+        return db.transaction(async (tx) => {
+          if (accountId) {
+            const [account] = await tx
+              .select({ id: schema.accounts.id })
+              .from(schema.accounts)
+              .where(eq(schema.accounts.id, accountId))
+              .for('key share');
+            if (!account) throw new DomainError('ACCOUNT_REQUIRED', 403);
+          }
+          await tx
+            .insert(schema.relayWorkspace)
+            .values({ id: 1, state: emptyRelay() })
+            .onConflictDoNothing();
+          const [row] = await tx
+            .select()
+            .from(schema.relayWorkspace)
+            .where(eq(schema.relayWorkspace.id, 1))
+            .for('update');
+          const state = row!.state;
+          const result = change(state);
+          await tx
+            .update(schema.relayWorkspace)
+            .set({ state })
+            .where(eq(schema.relayWorkspace.id, 1));
+          return result;
+        });
+      },
+    },
     backup: postgresBackup(client),
     tags: postgresTags(db),
     accounts: postgresAccounts(db),
@@ -444,6 +489,7 @@ export function createPostgresRepository(url: string, max = 5) {
           .from(schema.accounts)
           .where(eq(schema.accounts.userId, id));
         if (a) throw new DomainError('ACCOUNT_PASSWORD_REQUIRED', 403);
+        await postgresCanvasIdentity(tx, id);
         await tx.delete(schema.sessions).where(eq(schema.sessions.id, id));
       });
     },

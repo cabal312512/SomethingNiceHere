@@ -41,6 +41,23 @@ jobs:
           TEST_DATABASE_URL: postgres://snh_test:ci-only-disposable-database@127.0.0.1:5432/snh_test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Prepare disposable browser-test administrator
+        run: |
+          node --import tsx --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import { passwordHash } from './apps/api/src/password.ts';
+          const username = 'ci_browser_owner';
+          const password = randomBytes(24).toString('hex');
+          const encoded = await passwordHash(password);
+          appendFileSync(process.env.GITHUB_ENV, [
+            `ADMIN_USERNAME=${username}`,
+            `ADMIN_PASSWORD_HASH=${encoded}`,
+            `TEST_ADMIN_USERNAME=${username}`,
+            `TEST_ADMIN_PASSWORD=${password}`,
+            '',
+          ].join('\n'));
+          NODE
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

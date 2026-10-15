@@ -1,0 +1,508 @@
+/* The entry has independent actions, with one clear wind path between them. */
+.plaza-relay-entry {
+  display: grid;
+  grid-template-rows: 27px minmax(0, 1fr) 29px;
+  gap: 3px;
+  padding: 12px 16px 12px;
+  cursor: default;
+  text-align: left;
+}
+.plaza-relay-entry .plaza-card-heading {
+  padding: 0;
+  pointer-events: none;
+}
+.plaza-relay-entry h2 {
+  font-size: 16px;
+}
+.relay-entry-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  color: inherit;
+}
+.relay-entry-open:focus-visible {
+  outline: 2px solid #31899d;
+  outline-offset: -5px;
+  background: #efffff0b;
+}
+.relay-entry-scene {
+  position: relative;
+  z-index: 0;
+  min-height: 0;
+  min-width: 0;
+  pointer-events: none;
+}
+.relay-entry-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.plaza-relay-entry .plaza-round-arrow {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.plaza-relay-entry:focus-within .plaza-round-arrow {
+  background: #eefff9b3;
+  border-color: #fff;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 3px 9px #2c7f8722;
+}
+.plaza-relay-entry:focus-within .plaza-round-arrow svg {
+  transform: translateX(1.5px);
+}
+.relay-entry-actions {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: max-content;
+  max-width: 100%;
+}
+.relay-entry-status,
+.relay-entry-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  border: 1px solid #ecffffad;
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    0 2px 6px #35798909;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+  padding: 5px 9px;
+  color: #3a7589;
+  background: #e6f8ff47;
+}
+.relay-entry-status {
+  flex: none;
+  border-radius: 9px;
+  justify-content: flex-start;
+  max-width: 150px;
+  letter-spacing: 0.01em;
+}
+.relay-entry-status > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.relay-status-symbol {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.relay-entry-start {
+  flex: none;
+  border-radius: 13px 13px 13px 5px;
+  background: linear-gradient(135deg, #f3fff3a1, #d3f7e668);
+  border-color: #f3fff2c9;
+  color: #357b72;
+  white-space: nowrap;
+}
+.relay-entry-start svg {
+  transition: transform 0.25s;
+}
+.relay-entry-status.is-empty {
+  color: #447f9b;
+  background: linear-gradient(135deg, #eafaff88, #c5e8ff40);
+  border-color: #e9f8ffbd;
+}
+.relay-entry-status.is-empty .relay-status-symbol svg {
+  display: none;
+}
+.relay-entry-status.is-empty .relay-status-symbol::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1px solid #609aba;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #e7faff66;
+}
+.relay-entry-status.is-guest {
+  color: #637f91;
+  background: #e2eaf737;
+  border-color: #ebf3fa8c;
+  border-style: dashed;
+}
+.relay-entry-status.is-loading {
+  color: #5b8fa4;
+  background: #dcefff38;
+  border-style: dashed;
+}
+.relay-entry-status.is-loading .relay-status-symbol svg {
+  display: none;
+}
+.relay-entry-status.is-loading .relay-status-symbol::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #83b3c54f;
+  border-top-color: #5196ad;
+}
+.relay-entry-status.is-invited {
+  color: #927034;
+  background: linear-gradient(135deg, #fff7d5bd, #f7e9b980);
+  border-color: #fff5d2;
+  box-shadow:
+    inset 0 1px 1px #fffce7,
+    0 2px 8px #bd9c3520;
+}
+.relay-entry-status.is-invited .relay-status-symbol::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #d8a24a;
+  border: 1px solid #fff6d7;
+}
+.relay-entry-status.is-writing {
+  color: #327d69;
+  background: linear-gradient(135deg, #e3ffe9c2, #b9e8d475);
+  border-color: #e4fff0;
+  box-shadow:
+    inset 0 1px 1px #f1fff4,
+    0 2px 7px #4b9c7920;
+}
+.relay-entry-status.is-writing .relay-status-symbol {
+  border-radius: 50%;
+  background: #75bd9f20;
+  box-shadow: inset 0 0 0 1px #6bb39442;
+}
+.relay-entry-status.is-paused {
+  color: #7d7c9d;
+  background: #e8e4f570;
+  border-color: #f3edffb0;
+}
+.relay-entry-status.is-error {
+  color: #9d6857;
+  background: #ffe6d282;
+  border-color: #fff0e1;
+  border-style: dashed;
+}
+@media (hover: hover) {
+  .relay-entry-status:hover,
+  .relay-entry-start:hover {
+    border-color: #fff;
+    box-shadow:
+      inset 0 1px 1px #fff,
+      0 4px 10px #35798921;
+    transform: translateY(-1px);
+  }
+  .relay-entry-start:hover {
+    background: #f0fff2cd;
+  }
+  .relay-entry-start:hover svg {
+    transform: rotate(90deg);
+  }
+}
+.relay-entry-status:active,
+.relay-entry-start:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: inset 0 1px 3px #35798920;
+}
+.relay-entry-status:focus-visible,
+.relay-entry-start:focus-visible {
+  outline: 2px solid #37869c;
+  outline-offset: 2px;
+}
+.relay-entry-start:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.relay-wind-note {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* SVG parents shrink each successive note. Compensate in local coordinates
+   so the small folds still move several visible pixels on the card. */
+.note-drifting {
+  --paper-drift-x: 12px;
+  --paper-drift-y: -15px;
+  --paper-drift-angle: 10deg;
+}
+.note-tumbling {
+  --paper-drift-x: 18px;
+  --paper-drift-y: -22px;
+  --paper-drift-angle: 17deg;
+}
+.note-folding {
+  --paper-drift-x: 28px;
+  --paper-drift-y: -32px;
+  --paper-drift-angle: 24deg;
+}
+.note-last-fold {
+  --paper-drift-x: 38px;
+  --paper-drift-y: -40px;
+  --paper-drift-angle: 28deg;
+}
+.plaza-relay-entry .relay-folded-plane {
+  transform-origin: 195px 103px;
+}
+.plaza-relay-entry .relay-entry-plane-float {
+  transform-origin: 195px 103px;
+}
+.relay-entry-plane-shadow {
+  transform-origin: 491px 111px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note-anchor {
+    animation: relay-paper-anchor 4.8s ease-in-out -0.7s infinite;
+    transform-origin: 50% 12%;
+  }
+  .note-origin {
+    animation: relay-paper-origin 4.8s ease-in-out -0.25s infinite;
+  }
+  .relay-anchor-corner {
+    animation: relay-paper-corner 4.8s ease-in-out -0.7s infinite;
+    transform-origin: 47px 1px;
+  }
+  .relay-notes-wind {
+    animation: relay-entry-trail 8s linear infinite;
+  }
+  .note-drifting {
+    animation: relay-paper-drift 4.8s ease-in-out infinite;
+  }
+  .note-tumbling {
+    animation: relay-paper-drift 4.8s ease-in-out -4.45s infinite;
+  }
+  .note-folding {
+    animation: relay-paper-drift 4.8s ease-in-out -4.1s infinite;
+  }
+  .note-last-fold {
+    animation: relay-paper-drift 4.8s ease-in-out -3.75s infinite;
+  }
+  .relay-entry-plane-float {
+    animation: relay-entry-float 5.8s ease-in-out infinite;
+  }
+  .relay-entry-dust {
+    animation: relay-entry-spark 5.2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .dust-two {
+    animation-delay: -1.7s;
+  }
+  .dust-three {
+    animation-delay: -3.2s;
+  }
+  .plaza-relay-entry:is(:hover, :focus-within) .relay-entry-wing-light {
+    animation: relay-entry-shine 2.6s ease-out infinite;
+  }
+  .relay-entry-status.is-loading .relay-status-symbol::before {
+    animation: relay-status-spin 1.2s linear infinite;
+  }
+  .relay-entry-status.is-invited .relay-status-symbol::after {
+    animation: relay-status-pulse 2.6s ease-in-out infinite;
+  }
+}
+@keyframes relay-paper-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-4deg);
+  }
+  38% {
+    transform: translate(var(--paper-drift-x), var(--paper-drift-y))
+      rotate(var(--paper-drift-angle));
+  }
+  72% {
+    transform: translate(0, 4px) rotate(-10deg);
+  }
+}
+@keyframes relay-paper-anchor {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translate(1px, -6px) rotate(-3deg);
+  }
+}
+@keyframes relay-paper-origin {
+  0%,
+  100% {
+    transform: translate(0, 1px) rotate(-2deg);
+  }
+  42% {
+    transform: translate(5px, -10px) rotate(7deg);
+  }
+  75% {
+    transform: translate(-1px, 2px) rotate(-4deg);
+  }
+}
+@keyframes relay-paper-corner {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-1px, 2px) skewY(-8deg);
+  }
+}
+@keyframes relay-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes relay-status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #d8a24a00;
+  }
+  50% {
+    box-shadow: 0 0 0 3px #d8a24a26;
+  }
+}
+@media (min-width: 1700px) {
+  .plaza-relay-entry {
+    padding: 14px 20px;
+    grid-template-rows: 30px minmax(0, 1fr) 32px;
+  }
+  .relay-entry-status,
+  .relay-entry-start {
+    font-size: 11px;
+  }
+}
+@media (max-width: 1000px) {
+  .plaza-relay-entry {
+    padding: 10px 12px;
+    grid-template-rows: 25px minmax(0, 1fr) 27px;
+    gap: 2px;
+  }
+  .plaza-relay-entry h2 {
+    font-size: 15px;
+  }
+  .plaza-relay-entry .plaza-round-arrow {
+    width: 28px;
+    height: 28px;
+  }
+  .relay-entry-status,
+  .relay-entry-start {
+    font-size: 9px;
+    padding: 4px 7px;
+    gap: 4px;
+  }
+  .relay-entry-actions {
+    gap: 5px;
+  }
+}
+@media (max-width: 600px) {
+  .plaza-relay-entry {
+    padding: 9px 9px 8px;
+    grid-template-rows: 23px minmax(0, 1fr) 25px;
+    gap: 2px;
+  }
+  .plaza-relay-entry h2 {
+    font-size: 14px;
+  }
+  .plaza-relay-entry .plaza-round-arrow {
+    width: 25px;
+    height: 25px;
+  }
+  .relay-entry-status,
+  .relay-entry-start {
+    font-size: 9px;
+    padding: 4px 5px;
+    gap: 3px;
+  }
+  .relay-status-symbol {
+    width: 12px;
+    height: 12px;
+  }
+  .relay-status-symbol svg {
+    width: 11px;
+    height: 11px;
+  }
+  .relay-entry-start > svg {
+    display: none;
+  }
+  .relay-entry-actions {
+    gap: 4px;
+  }
+  .relay-entry-status {
+    border-radius: 7px;
+  }
+  .relay-entry-start {
+    border-radius: 9px 9px 9px 4px;
+  }
+}
+@media (min-width: 601px) and (max-width: 1000px) and (max-height: 500px) {
+  .relay-entry-plane-placement {
+    translate: 0 -36px;
+  }
+}
+@media (max-width: 600px) and (max-height: 680px) {
+  .relay-entry-plane-placement {
+    translate: 0 -12px;
+  }
+  .plaza-grid {
+    grid-template-rows:
+      minmax(100px, 1.1fr) minmax(72px, 0.7fr) minmax(100px, 0.85fr)
+      minmax(96px, 0.8fr);
+  }
+  .plaza-relay-entry {
+    padding: 7px;
+    grid-template-rows: 21px minmax(0, 1fr) 23px;
+  }
+  .plaza-relay-entry h2 {
+    font-size: 12px;
+  }
+  .plaza-relay-entry .plaza-round-arrow {
+    width: 23px;
+    height: 23px;
+  }
+  .relay-entry-status,
+  .relay-entry-start {
+    font-size: 8px;
+    padding: 3px 4px;
+    gap: 2px;
+  }
+  .relay-status-symbol {
+    width: 9px;
+    height: 11px;
+  }
+  .relay-status-symbol svg {
+    width: 9px;
+    height: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaza-relay-entry *,
+  .plaza-relay-entry *::before,
+  .plaza-relay-entry *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .plaza-relay-entry .relay-folded-plane {
+    transform: none;
+  }
+}

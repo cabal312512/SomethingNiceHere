@@ -1,5 +1,9 @@
 import type { BackupRepository, SiteSnapshot } from '@snh/domain/backup';
 import type { Store } from './memory';
+import { relayStateSchema } from '@snh/contracts/relay';
+import { journalEntrySchema } from '@snh/contracts/journal';
+import { habitatRecordSchema } from '@snh/contracts/companions';
+import { validateCanvasBackup } from './canvas-backup';
 import {
   actor,
   array,
@@ -36,6 +40,26 @@ import {
 // Local records retain their original optional fields instead of fabricating
 // PostgreSQL defaults. This also preserves older local stores faithfully.
 const rowShapes: Record<string, Shape> = {
+  shared_canvas: object({ id: integer, epoch: text, revision: integer, settings: 'json' }),
+  canvas_objects: object({ id: text, ownerId: nullable(text), x: integer, y: integer, body: 'json', version: integer, revision: integer, deleted: bool, createdAt: integer, updatedAt: integer }),
+  canvas_snapshots: object({ id: text, name: text, createdAt: integer, objects: 'json', settings: 'json' }),
+  daily_habitats: object({
+    id: text,
+    accountId: text,
+    day: text,
+    state: 'json',
+    version: integer,
+    updatedAt: integer,
+  }),
+  journal_entries: object({
+    id: text,
+    accountId: text,
+    day: text,
+    data: 'json',
+    version: integer,
+    createdAt: integer,
+    updatedAt: integer,
+  }),
   sessions: object(
     {
       id: text,
@@ -175,8 +199,13 @@ const rowShapes: Record<string, Shape> = {
     version: integer,
     provenance,
   }),
+  relay_workspace: object({ id: integer, state: 'json' }),
 };
 const uniqueKeys: Record<string, string[][]> = {
+  shared_canvas: [['id']], canvas_objects: [['id']], canvas_snapshots: [['id']],
+  daily_habitats: [['id'], ['accountId', 'day']],
+  journal_entries: [['id'], ['accountId', 'day']],
+  relay_workspace: [['id']],
   sessions: [['id'], ['tokenHash']],
   credentials: [['tokenHash']],
   content: [['id']],
@@ -192,6 +221,8 @@ const uniqueKeys: Record<string, string[][]> = {
   tags: [['id'], ['scope', 'value'], ['scope', 'normalized']],
 };
 const relations: [string, string, string, string][] = [
+  ['daily_habitats', 'accountId', 'accounts', 'id'],
+  ['journal_entries', 'accountId', 'accounts', 'id'],
   ['credentials', 'sessionId', 'sessions', 'id'],
   ['content', 'ownerId', 'sessions', 'id'],
   ['borrows', 'contentId', 'content', 'id'],
@@ -211,7 +242,11 @@ const fingerprints = schemaFingerprints({
   relations,
 });
 const storeKeys = [
+  'canvasBoard', 'canvasObjects', 'canvasSnapshots',
+  'habitats',
+  'journal',
   'version',
+  'relay',
   'sessions',
   'credentials',
   'content',
@@ -235,6 +270,19 @@ function validate(snapshot: SiteSnapshot) {
     for (const columns of uniqueKeys[name] ?? []) unique(rows, columns);
   }
   if (tables.get('site_controls')!.length > 1) invalid();
+  validateCanvasBackup(tables.get('shared_canvas')!, tables.get('canvas_objects')!, tables.get('canvas_snapshots')!);
+  for (const entry of tables.get('daily_habitats')!)
+    if (!habitatRecordSchema.safeParse(entry).success) invalid();
+  for (const entry of tables.get('journal_entries')!)
+    if (!journalEntrySchema.safeParse(entry).success) invalid();
+  const relay = tables.get('relay_workspace')!;
+  if (
+    relay.length > 1 ||
+    relay.some(
+      (r) => r.id !== 1 || !relayStateSchema.safeParse(r.state).success,
+    )
+  )
+    invalid();
   for (const row of tables.get('rate_limits')!)
     if (['__proto__', 'constructor', 'prototype'].includes(row.key as string))
       invalid();
@@ -267,6 +315,11 @@ export function memoryBackup(
       // Drop only explicitly undefined optional properties, as JSON itself does.
       // Unknown properties are checked before serialization below.
       const rows: Record<string, unknown> = {
+        shared_canvas: state.canvasBoard ? [state.canvasBoard] : [],
+        canvas_objects: state.canvasObjects ?? [], canvas_snapshots: state.canvasSnapshots ?? [],
+        journal_entries: state.journal ?? [],
+        daily_habitats: state.habitats ?? [],
+        relay_workspace: state.relay ? [{ id: 1, state: state.relay }] : [],
         sessions: state.sessions,
         credentials: state.credentials ?? [],
         content: state.content,
@@ -315,7 +368,14 @@ export function memoryBackup(
     async restore(snapshot) {
       const tables = validate(snapshot);
       const next = {
+        ...(tables.get('shared_canvas')!.length ? { canvasBoard: tables.get('shared_canvas')![0] } : {}),
+        canvasObjects: tables.get('canvas_objects')!, canvasSnapshots: tables.get('canvas_snapshots')!,
+        journal: tables.get('journal_entries')!,
+        habitats: tables.get('daily_habitats')!,
         version: 1,
+        ...(tables.get('relay_workspace')!.length
+          ? { relay: tables.get('relay_workspace')![0]!.state }
+          : {}),
         sessions: tables.get('sessions')!,
         credentials: tables.get('credentials')!,
         content: tables.get('content')!,

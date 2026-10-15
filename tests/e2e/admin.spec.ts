@@ -101,7 +101,10 @@ test('hidden entry, login, review, controls and logout work together', async ({
     await admin.getByLabel('搜索操作记录').fill(id);
     await admin.getByRole('button', { name: '搜索', exact: true }).click();
     await expect(
-      admin.locator('.audit-entry').filter({ hasText: '通过' }),
+      admin
+        .locator('.audit-entry')
+        .filter({ hasText: id })
+        .filter({ hasText: '通过' }),
     ).toBeVisible();
     await admin.getByRole('button', { name: '概览', exact: true }).click();
     await expect(admin.locator('.metrics')).toBeVisible();

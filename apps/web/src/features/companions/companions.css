@@ -1,0 +1,572 @@
+.journal-stage .j-habitat {
+  padding: 0;
+  gap: 0;
+  isolation: isolate;
+  background: linear-gradient(160deg, #ecffef16, #cef7e80a);
+}
+.j-habitat .habitat-heading {
+  height: 35px;
+  flex: none;
+  position: relative;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 13px;
+  color: #4c8179;
+}
+.habitat-heading h2 {
+  font-size: 12px !important;
+  margin: 0 !important;
+  letter-spacing: 0.06em;
+}
+.habitat-slot-count {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: auto;
+}
+.habitat-slot-count > i {
+  height: 5px;
+  width: 5px;
+  border: 1px solid #f4ffe8aa;
+  border-radius: 50%;
+  background: #d7f0dd18;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+.habitat-slot-count > i.is-filled {
+  background: #d8f7b9;
+  box-shadow: 0 0 4px #ddffc55c;
+}
+.j-habitat .habitat-reroll {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #edffec6b;
+  border-radius: 8px;
+  background: #ecfff422;
+  color: #5b8b7b;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    rotate 0.2s;
+}
+.j-habitat .habitat-reroll:hover:not(:disabled) {
+  background: #ecfff482;
+  rotate: -15deg;
+}
+.j-habitat .habitat-reroll:disabled {
+  opacity: 0.4;
+}
+.habitat-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  touch-action: none;
+  isolation: isolate;
+  contain: layout paint;
+}
+.habitat-sunspot {
+  position: absolute;
+  width: 135px;
+  height: 135px;
+  left: -30px;
+  top: -22px;
+  border-radius: 50%;
+  background: radial-gradient(#fffbd925, transparent 70%);
+  pointer-events: none;
+}
+.habitat-hill {
+  position: absolute;
+  bottom: 8px;
+  border-radius: 50% 50% 0 0;
+  pointer-events: none;
+  z-index: -2;
+}
+.habitat-hill.hill-back {
+  width: 86%;
+  height: 36px;
+  left: -10%;
+  background: #c7e5a42b;
+  rotate: -5deg;
+}
+.habitat-hill.hill-front {
+  width: 79%;
+  height: 25px;
+  right: -8%;
+  background: #c6e3b340;
+  rotate: 3deg;
+}
+.habitat-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  background: linear-gradient(#d2e8ae65, #b1d9a25c);
+  border-top: 1px solid #e9f3bd91;
+  pointer-events: none;
+  z-index: 1;
+}
+.habitat-ground:before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 15px;
+  top: 4px;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    #f7f6c78c 0 2px,
+    transparent 2px 23px
+  );
+}
+.habitat-ground i {
+  position: absolute;
+  bottom: 14px;
+  left: 36%;
+  width: 6px;
+  height: 8px;
+  border-left: 1px solid #b3d39c;
+  border-right: 1px solid #cce7a1;
+  border-radius: 50% 50% 0 0;
+  rotate: -12deg;
+}
+.habitat-ground i:nth-child(2) {
+  left: 64%;
+  height: 6px;
+  rotate: 15deg;
+}
+.habitat-ground i:nth-child(3) {
+  left: 91%;
+  height: 9px;
+  rotate: -3deg;
+}
+.habitat-entity {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 56%;
+  will-change: transform;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  z-index: 3;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 2px 1px #416e7b18);
+}
+.habitat-entity > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.habitat-entity.entity-machine {
+  z-index: 2;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 4px 2px #5479731c);
+}
+.habitat-entity.entity-capsule {
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #7c92773b);
+}
+.habitat-entity.entity-companion {
+  z-index: 4;
+}
+.habitat-entity.is-legendary {
+  filter: drop-shadow(0 0 5px #9effd957) drop-shadow(0 2px 1px #367c851c);
+}
+.habitat-entity.is-held {
+  cursor: grabbing;
+  z-index: 9;
+  filter: drop-shadow(0 5px 3px #387e7c30);
+}
+.habitat-entity:focus-visible:after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1px dashed #f4ffe5;
+  border-radius: 45%;
+  pointer-events: none;
+}
+.habitat-entity.is-hit {
+  filter: brightness(1.4);
+}
+.habitat-machine {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.capsule-machine-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.j-habitat .habitat-crank {
+  position: absolute;
+  left: 30.7%;
+  top: 56.2%;
+  width: 38.3%;
+  height: 28.8%;
+  display: grid;
+  place-items: center;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline-offset: 1px;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  opacity: 1;
+  color: #609b8b;
+  transition: filter 0.2s;
+}
+.habitat-crank > svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #517a6d40);
+}
+.habitat-crank:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+.habitat-crank:focus-visible {
+  outline: 2px solid #e9fff0 !important;
+}
+.habitat-crank:disabled {
+  cursor: default;
+  filter: saturate(0.65);
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .habitat-machine.is-turning .habitat-crank > svg {
+    animation: habitat-turn 0.65s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+  }
+  .habitat-machine.is-turning .habitat-bowl-ball {
+    animation: habitat-ball-rattle 0.22s ease-in-out alternate infinite;
+  }
+  .habitat-machine.is-turning .habitat-bowl-ball:nth-child(even) {
+    animation-delay: -0.13s;
+  }
+}
+@keyframes habitat-turn {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes habitat-ball-rattle {
+  from {
+    translate: -1px 2px;
+  }
+  to {
+    translate: 2px -3px;
+  }
+}
+.habitat-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.habitat-rope {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+.habitat-rope path {
+  fill: none;
+  stroke-linecap: round;
+}
+.habitat-rope-shadow {
+  stroke: #498a7c26;
+  stroke-width: 4;
+}
+.habitat-rope-cord {
+  stroke: #c7dfb0;
+  stroke-width: 2.4;
+}
+.habitat-rope-glint {
+  stroke: #f4ffe0a6;
+  stroke-width: 0.65;
+  translate: -0.5px 0;
+}
+.habitat-rope-knot {
+  fill: #e4edbf;
+  stroke: #9bb995;
+  stroke-width: 0.8;
+}
+.habitat-profile {
+  position: absolute;
+  top: 14px;
+  right: 13px;
+  width: 42%;
+  max-width: 151px;
+  min-height: 121px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 9px 10px;
+  background: linear-gradient(145deg, #f7ffdf7a, #ddf0cf36);
+  border: 1px solid #f4ffdcad;
+  border-radius: 3px 10px 11px 4px;
+  box-shadow: 2px 3px 0 #d1e5bd25;
+  color: #658d77;
+  pointer-events: auto;
+}
+.habitat-profile:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, transparent 50%, #edfbdc9c 51%);
+  border-radius: 0 0 9px;
+}
+.habitat-profile-clip {
+  position: absolute;
+  left: calc(50% - 15px);
+  top: -4px;
+  width: 30px;
+  height: 8px;
+  background: #f5e9b9a3;
+  border-inline: 1px dashed #fbffd59c;
+  rotate: -3deg;
+}
+.habitat-profile strong {
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.habitat-profile .habitat-personality {
+  font-size: 8px;
+  line-height: 1.4;
+  color: #628878;
+  text-align: center;
+}
+.habitat-profile p {
+  font-size: 9px;
+  line-height: 1.65;
+  text-align: left;
+  color: #5a7e73;
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.habitat-profile-art {
+  width: 49px;
+  height: 53px;
+  margin-top: 0;
+}
+.habitat-profile-doodle {
+  height: 62px;
+  width: 62px;
+  color: #78a492;
+  opacity: 0.65;
+  margin: 4px 0 6px;
+}
+.habitat-profile-doodle svg {
+  width: 100%;
+  height: 100%;
+}
+.habitat-profile:not(.has-companion) > span:last-child {
+  font-size: 9px;
+  color: #729782;
+  line-height: 1.5;
+  text-align: center;
+}
+.habitat-profile.is-rare {
+  border-color: #f9f6bd;
+  background: linear-gradient(145deg, #fff3bd7a, #c2f6db4d);
+  box-shadow:
+    0 0 9px #efffc529,
+    2px 3px 0 #d1e5bd25;
+}
+.habitat-profile .habitat-rarity {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #9b8c4c;
+  font-size: 7px;
+  line-height: 1.3;
+}
+.habitat-roster {
+  position: absolute;
+  right: 12px;
+  top: 174px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 44%;
+  z-index: 5;
+  border: 1px solid #f1ffe442;
+  border-radius: 11px;
+  background: #e4ffdf14;
+  padding: 2px 4px;
+}
+.j-habitat .habitat-roster > button {
+  display: block;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  width: 23px;
+  height: 25px;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.j-habitat .habitat-roster > button.is-selected {
+  border-color: #f7ffe7b0;
+  background: #faffdf36;
+}
+.j-habitat .habitat-roster > button:hover {
+  background: #f9ffe86b;
+}
+.j-habitat .habitat-roster > button.is-gone {
+  opacity: 0.3;
+  filter: grayscale(1);
+  cursor: default;
+}
+.habitat-day-status {
+  position: absolute;
+  bottom: 3px;
+  left: 10px;
+  font-size: 7px;
+  color: #729b75;
+  z-index: 6;
+  pointer-events: none;
+  letter-spacing: 0.04em;
+}
+.j-habitat .habitat-error {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  font-size: 9px;
+  line-height: 1.5;
+  border: 1px solid #eec7a0;
+  border-radius: 6px;
+  color: #956444;
+  background: #fff2dcdb;
+  padding: 4px 6px;
+  z-index: 10;
+  cursor: pointer;
+}
+@media (max-height: 800px) and (min-width: 701px) {
+  .habitat-profile {
+    top: 10px;
+    min-height: 105px;
+    padding: 8px 8px 8px;
+    gap: 3px;
+  }
+  .habitat-profile-art {
+    width: 39px;
+    height: 43px;
+  }
+  .habitat-profile strong {
+    font-size: 12px;
+  }
+  .habitat-profile p {
+    font-size: 8px;
+    line-height: 1.5;
+  }
+  .habitat-roster {
+    top: 153px;
+  }
+}
+@media (max-width: 1000px) and (min-width: 701px) {
+  .habitat-heading {
+    padding-inline: 10px !important;
+  }
+  .habitat-profile {
+    right: 9px;
+    width: 42%;
+    padding-inline: 5px;
+  }
+  .habitat-profile p {
+    font-size: 7px;
+  }
+  .habitat-roster {
+    right: 8px;
+    gap: 1px;
+    padding-inline: 2px;
+  }
+  .j-habitat .habitat-roster > button {
+    width: 20px;
+    height: 23px;
+  }
+}
+@media (max-width: 700px) {
+  .journal-stage .j-habitat {
+    min-height: clamp(360px, 102vw, 430px);
+  }
+  .habitat-stage {
+    touch-action: pan-y;
+  }
+  .j-habitat .habitat-heading {
+    height: 31px;
+    padding-inline: 12px;
+  }
+  .habitat-profile {
+    top: 12px;
+    right: 14px;
+    min-height: 124px;
+    max-width: 156px;
+    padding: 10px 10px 11px;
+    gap: 4px;
+  }
+  .habitat-profile-art {
+    width: 42px;
+    height: 46px;
+  }
+  .habitat-profile-doodle {
+    width: 43px;
+    height: 43px;
+    margin-block: 1px 2px;
+  }
+  .habitat-profile strong {
+    font-size: 12px;
+  }
+  .habitat-profile p {
+    font-size: 9px;
+    line-height: 1.6;
+    margin-top: 2px;
+  }
+  .habitat-profile .habitat-personality {
+    font-size: 8px;
+  }
+  .habitat-roster {
+    top: 173px;
+    right: 14px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .j-habitat .habitat-roster > button {
+    width: 20px;
+    height: 22px;
+  }
+}

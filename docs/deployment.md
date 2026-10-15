@@ -4,6 +4,8 @@
 
 ## 所有正式部署共用
 
+「一起画」的实时连接由常驻 Node 服务提供，目前按一个 Node 进程部署。下方列出的普通 HTTP Serverless 入口不会自动提供这个 WebSocket 服务；需要完整使用此功能时选择 Node / Docker 部署，详情见 [一起画部署条件](shared-canvas.md#部署条件)。
+
 ```dotenv
 APP_ENV=production
 APP_ORIGIN=https://your-domain.example

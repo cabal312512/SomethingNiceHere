@@ -25,6 +25,11 @@ import {
 } from '@snh/contracts/admin';
 import { hash, sign, verify, randomToken, type ApiEnv } from './security';
 import { createBackupFeature } from './backup';
+import { relayAdminActionSchema } from '@snh/contracts/relay';
+import { adminRelay } from '@snh/domain/relay';
+import { createJournalAdminApp } from './journal';
+import { createCanvasAdminApp, type CanvasLive } from './canvas';
+import {adminAccountCreateSchema,accountView} from '@snh/contracts/account';
 
 type AdminEnv = {
   Variables: ApiEnv['Variables'] & {
@@ -39,6 +44,7 @@ export function createAdminApp(
   config: AppConfig,
   address: (request: Request) => string,
   backupApp = createBackupFeature(repo).app,
+  canvasLive?: CanvasLive,
 ) {
   const cookie =
     config.APP_ENV === 'production' ? '__Host-snh_admin' : 'snh_admin_dev';
@@ -213,6 +219,40 @@ export function createAdminApp(
         );
         deleteCookie(c, cookie, cookieOptions);
         return c.json({ ok: true });
+      })
+      .post('/accounts',async c=>{
+        if(c.get('admin').role!=='owner')throw new DomainError('FORBIDDEN',403);
+        const input=adminAccountCreateSchema.parse(await c.req.json()),now=Date.now(),code=randomToken();
+        const created=await repo.accounts.adminCreate({id:crypto.randomUUID(),userId:crypto.randomUUID(),username:input.username,email:input.email||null,passwordHash:await passwordHash(input.password),recoveryHash:await hash('account-recovery:'+code),version:0,createdAt:now,updatedAt:now,passwordChangedAt:now,recoveryUpdatedAt:now});
+        await repo.admin.audit(auditEntry(c.get('admin').username,'account.create','accounts',created.id,null,{username:created.username}));
+        return c.json({account:accountView(created),recoveryCode:code},201);
+      })
+      .route('/journal', createJournalAdminApp(repo))
+      .route('/canvas', createCanvasAdminApp(repo, canvasLive))
+      .get('/relay', async (c) => {
+        if (c.get('admin').role !== 'owner')
+          throw new DomainError('FORBIDDEN', 403);
+        return c.json(await repo.relay.read());
+      })
+      .post('/relay', async (c) => {
+        if (c.get('admin').role !== 'owner')
+          throw new DomainError('FORBIDDEN', 403);
+        const input = relayAdminActionSchema.parse(await c.req.json());
+        const result = await repo.relay.atomic((s) => {
+          adminRelay(s, input, Date.now());
+          return s;
+        });
+        await repo.admin.audit(
+          auditEntry(
+            c.get('admin').username,
+            `relay.${input.action}`,
+            'relay',
+            'storyId' in input ? input.storyId : undefined,
+            null,
+            input,
+          ),
+        );
+        return c.json(result);
       })
       .route('/backup', backupApp)
       .get('/overview', async (c) => c.json(await repo.admin.overview()))

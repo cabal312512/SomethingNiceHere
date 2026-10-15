@@ -472,6 +472,9 @@ describe('owner site backups', () => {
     expect(snapshot.storage).toBe('local');
     expect(new Set(snapshot.tables.map((table) => table.name))).toEqual(
       new Set([
+        'shared_canvas',
+        'canvas_objects',
+        'canvas_snapshots',
         'sessions',
         'credentials',
         'content',
@@ -486,6 +489,9 @@ describe('owner site backups', () => {
         'seed_batches',
         'rate_limits',
         'tags',
+        'relay_workspace',
+        'journal_entries',
+        'daily_habitats',
       ]),
     );
     expect(JSON.stringify(snapshot)).toContain('backup-fixture@example.test');
@@ -579,7 +585,8 @@ describe('owner site backups', () => {
     const edited = await rewrite(
       bytes,
       (file) => {
-        file.snapshot.tables[0]!.rows = [];
+        file.snapshot.tables.find((table) => table.name === 'sessions')!.rows =
+          [];
       },
       false,
     );

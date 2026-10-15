@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./canvas": "./src/canvas.ts",
+    "./companions": "./src/companions.ts",
+    "./journal": "./src/journal.ts",
+    "./relay": "./src/relay.ts",
     "./account": "./src/account.ts",
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts"

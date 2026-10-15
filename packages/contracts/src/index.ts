@@ -338,6 +338,7 @@ export type ContentStats = {
   receipts: { id: string; body: string; origin?: Origin }[];
 };
 export type Session = {
+  provenance?:import('./admin').RecordProvenance;
   mergedIntoId?: string | null;
   id: string;
   tokenHash: string;

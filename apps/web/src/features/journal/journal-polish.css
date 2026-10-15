@@ -1,0 +1,796 @@
+.journal-layout {
+  grid-template-columns: minmax(215px, 0.85fr) minmax(320px, 1.55fr) minmax(
+      205px,
+      0.9fr
+    );
+  grid-template-rows: 58px minmax(0, 1.03fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.j-header {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.j-wordmark.j-card {
+  width: max-content;
+  max-width: 62%;
+  height: 100%;
+  padding: 9px 16px;
+  gap: 10px;
+  border-radius: 20px;
+}
+.j-header-actions.j-card {
+  padding: 8px 10px 8px 15px;
+  height: 48px;
+  border-radius: 18px;
+  gap: 10px;
+  background: linear-gradient(115deg, #f0ffff35, #defff22b);
+}
+.j-wordmark h1 {
+  font-size: 17px;
+}
+.j-private {
+  font-size: 9px;
+  max-width: 140px;
+  white-space: normal;
+  line-height: 1.5;
+}
+.j-book-mark {
+  width: 33px;
+  height: 34px;
+}
+.j-feeling,
+.j-moments {
+  padding: 15px 16px;
+  gap: 7px;
+}
+.j-feeling .j-card-label {
+  gap: 4px;
+}
+.j-feeling .j-card-label > span {
+  font-size: 9px;
+}
+.j-orb {
+  min-height: 54px;
+}
+.j-orb > .j-mood-face {
+  width: 78px;
+  height: 78px;
+}
+.j-mood-picker .j-mood-face {
+  max-width: 35px;
+}
+.j-weather button {
+  padding: 3px;
+}
+.j-energy button {
+  max-width: 24px;
+}
+.j-moments {
+  gap: 11px;
+}
+.j-activities {
+  gap: 7px 4px;
+}
+.j-activities button {
+  padding: 5px 1px;
+  background: #f0ffff0f;
+}
+.j-activities button[aria-pressed='true'] {
+  background: linear-gradient(140deg, #f5ffdc9c, #c8e9ce70);
+  box-shadow:
+    inset 0 1px #ffffe4,
+    0 2px 6px #6c9a7514;
+}
+.j-board-card {
+  padding: 15px 17px 12px;
+  gap: 9px;
+}
+.j-board-card .j-card-label {
+  margin-bottom: 1px;
+}
+.j-paper-number {
+  letter-spacing: 0.07em;
+}
+.j-creative-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 7px;
+  border: 1px solid #f1ffff8c;
+  border-radius: 15px;
+  background: linear-gradient(115deg, #eeffff41, #eefff51f);
+  flex: none;
+  box-shadow: inset 0 1px #fff7;
+}
+.j-creative-toolbar button {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  padding: 0;
+  color: #60929c;
+}
+.j-creative-toolbar button.is-selected {
+  background: linear-gradient(140deg, #fffce7c4, #d4f0e08c);
+  border-color: #fff9;
+  box-shadow: 0 2px 5px #447f8e1b;
+  color: #397d81;
+  translate: 0 -1px;
+}
+.j-creative-toolbar button:nth-child(3) {
+  color: #b29656;
+}
+.j-creative-toolbar button:nth-child(9) {
+  color: #b2917d;
+}
+.j-tool-options {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  padding: 0 5px;
+  flex: none;
+}
+.j-tool-options .j-ink-set {
+  justify-content: flex-start;
+  gap: 8px;
+  flex: 0 1 auto;
+  margin-right: auto;
+  padding: 0 4px;
+}
+.j-tool-options .j-ink-set button {
+  width: 14px;
+  height: 14px;
+}
+.j-stroke-sizes,
+.j-history-tools {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.j-stroke-sizes {
+  border-left: 1px solid #f1ffff75;
+  border-right: 1px solid #f1ffff75;
+  padding: 0 7px;
+}
+.j-stroke-sizes button,
+.j-history-tools button {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #68959f;
+}
+.j-stroke-sizes i {
+  display: block;
+  background: #68959f;
+  border-radius: 50%;
+}
+.j-stroke-sizes button[aria-pressed='true'] {
+  background: #f1fff685;
+  border-color: #fff8;
+}
+.j-history-tools {
+  margin-left: auto;
+}
+.j-block-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.j-block-tools button {
+  width: 27px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.j-block-tools svg {
+  width: 23px;
+  height: 23px;
+}
+.j-block-tools small {
+  font-size: 9px;
+  color: #66929c;
+  white-space: nowrap;
+}
+.j-paper {
+  box-shadow:
+    inset 0 1px 1px #ffffeece,
+    0 5px 12px #3f7b8e1b,
+    3px 3px 0 #eef7d33d;
+  border-color: #fffce6d1;
+  background-size: 19px 19px;
+  border-radius: 5px 13px 22px 5px;
+}
+.paper-mint {
+  --paper-color: #edf7dda8;
+}
+.paper-sky {
+  --paper-color: #e3f4f7ad;
+}
+.paper-peach {
+  --paper-color: #f9e6d2b3;
+}
+.paper-lilac {
+  --paper-color: #eee2f4b0;
+}
+.j-paper-guide {
+  gap: 10px;
+  opacity: 0.7;
+}
+.j-paper-guide > .j-sticker-art {
+  width: 46px;
+  height: 46px;
+  rotate: 13deg;
+  opacity: 0.7;
+}
+.j-paper-guide > span {
+  width: 45px;
+}
+.j-paper.mode-pencil,
+.j-paper.mode-marker,
+.j-paper.mode-rect,
+.j-paper.mode-ellipse,
+.j-paper.mode-line {
+  cursor: crosshair;
+}
+.j-paper.mode-eraser {
+  cursor: cell;
+}
+.j-stamp {
+  width: 54px;
+  height: 54px;
+  filter: drop-shadow(1px 3px 2px #48728424);
+  border-radius: 10px;
+}
+.j-stamp svg {
+  fill: none;
+  width: 100%;
+  height: 100%;
+}
+.j-stamp.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 1px dashed #5e9f9c99;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.j-stamp-tray {
+  padding: 4px 8px;
+  gap: 7px;
+  border-radius: 12px;
+  background: linear-gradient(#f3fff54f, #e3f5dd29);
+  box-shadow: inset 0 1px #fff5;
+}
+.j-stamp-tray button {
+  padding: 2px;
+  border-radius: 8px;
+  flex: 1;
+  max-width: 42px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.j-stamp-tray button > .j-sticker-art {
+  width: 100%;
+  height: 100%;
+  max-width: 34px;
+  max-height: 34px;
+  filter: drop-shadow(0 2px 1px #4776851c);
+}
+.j-sticker-options {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 4;
+  padding: 3px 5px 3px 8px;
+  border: 1px solid #fffce9;
+  border-radius: 10px;
+  background: #f1f7e8e6;
+  box-shadow: 0 2px 6px #497d7d18;
+  font-size: 9px;
+  color: #759382;
+  touch-action: manipulation;
+}
+.j-sticker-options button {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+}
+.j-block-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 3;
+}
+.j-block {
+  position: absolute;
+  translate: -50% -50%;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  border-radius: 6px;
+  pointer-events: none;
+  touch-action: none;
+  filter: drop-shadow(0 3px 2px #4b71872a);
+  transition: none !important;
+  cursor: grab !important;
+  transform-origin: center;
+}
+.j-block-layer.is-active .j-block {
+  pointer-events: auto;
+}
+.j-block svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.j-block:disabled {
+  opacity: 1 !important;
+}
+.j-block:active {
+  cursor: grabbing !important;
+  translate: -50% -50% !important;
+}
+.journal-layout .j-block:hover {
+  translate: -50% -50% !important;
+}
+.j-calendar {
+  gap: 7px;
+  padding: 15px 14px 12px;
+}
+.j-calendar .j-card-label {
+  margin-bottom: 1px;
+}
+.j-days > button {
+  height: clamp(22px, 3.5vh, 36px);
+  aspect-ratio: auto;
+}
+.j-weekdays {
+  padding-bottom: 7px;
+}
+.j-month-nav {
+  margin: 0;
+}
+.j-history-summary {
+  padding-top: 8px;
+}
+.j-history-summary > strong {
+  font-size: 24px;
+}
+.j-heatmap {
+  grid-template-columns: repeat(12, clamp(7px, 1.05vh, 11px));
+  grid-template-rows: repeat(7, clamp(7px, 1.05vh, 11px));
+  gap: 4px;
+  justify-content: center;
+}
+.j-heatmap > button {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+.j-calendar-hint {
+  font-size: 8px;
+}
+.j-delete-day {
+  margin-top: 2px;
+}
+@media (min-width: 1001px) and (max-height: 850px) {
+  .j-feeling {
+    padding: 12px 15px;
+    gap: 4px;
+  }
+  .j-orb > .j-mood-face {
+    width: 66px;
+    height: 66px;
+  }
+  .j-mood-picker .j-mood-face {
+    max-width: 33px;
+  }
+  .j-orb {
+    min-height: 58px;
+  }
+  .j-weather {
+    padding-top: 6px;
+  }
+  .j-energy > div {
+    height: 27px;
+  }
+  .j-calendar {
+    gap: 6px;
+  }
+  .j-heatmap {
+    grid-template-rows: repeat(7, 7px);
+    grid-template-columns: repeat(12, 7px);
+    gap: 4px;
+  }
+}
+@media (min-width: 1500px) and (min-height: 850px) {
+  .journal-layout {
+    grid-template-rows: 66px minmax(0, 1.03fr) minmax(0, 1fr);
+    gap: 17px;
+  }
+  .j-feeling,
+  .j-moments,
+  .j-calendar {
+    padding: 20px;
+  }
+  .j-orb > .j-mood-face {
+    width: 110px;
+    height: 110px;
+  }
+  .j-board-card {
+    padding: 20px;
+  }
+  .j-creative-toolbar button {
+    width: 36px;
+    height: 35px;
+  }
+  .j-stamp-tray button {
+    max-width: 48px;
+  }
+  .j-stamp-tray button > .j-sticker-art {
+    max-width: 40px;
+    max-height: 40px;
+  }
+}
+@media (max-width: 1000px) {
+  .journal-layout {
+    grid-template-columns: minmax(175px, 0.85fr) minmax(235px, 1.4fr) minmax(
+        170px,
+        0.85fr
+      );
+    gap: 10px;
+    grid-template-rows: 52px minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+  .j-wordmark.j-card {
+    padding: 7px 11px;
+    gap: 7px;
+  }
+  .j-header-actions.j-card {
+    padding: 6px 8px;
+    height: 43px;
+  }
+  .j-feeling,
+  .j-moments,
+  .j-board-card,
+  .j-calendar {
+    padding: 11px;
+    gap: 7px;
+  }
+  .j-wordmark h1 {
+    font-size: 15px;
+  }
+  .j-private {
+    font-size: 8px;
+    max-width: 100px;
+  }
+  .j-creative-toolbar {
+    padding: 4px;
+    gap: 2px;
+  }
+  .j-creative-toolbar button {
+    width: 24px;
+    height: 27px;
+  }
+  .j-creative-toolbar button svg {
+    width: 17px;
+    height: 17px;
+  }
+  .j-tool-options {
+    padding: 0;
+    gap: 4px;
+  }
+  .j-tool-options .j-ink-set {
+    gap: 6px;
+  }
+  .j-tool-options .j-ink-set button {
+    width: 11px;
+    height: 11px;
+  }
+  .j-stroke-sizes {
+    padding: 0 3px;
+    gap: 0;
+  }
+  .j-stroke-sizes button {
+    width: 19px;
+  }
+  .j-history-tools {
+    gap: 0;
+  }
+  .j-history-tools button {
+    width: 23px;
+  }
+  .j-stamp-tray {
+    gap: 3px;
+    padding: 4px 3px;
+  }
+  .j-stamp {
+    width: 44px;
+    height: 44px;
+  }
+  .j-block-tools {
+    gap: 4px;
+  }
+  .j-block-tools button {
+    width: 23px;
+  }
+  .j-block-tools svg {
+    width: 21px;
+    height: 21px;
+  }
+  .j-paper-foot > span {
+    max-width: 76%;
+  }
+}
+@media (max-width: 700px) {
+  .journal-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 54px auto auto auto;
+    gap: 10px;
+  }
+  .j-header {
+    gap: 8px;
+  }
+  .j-wordmark.j-card {
+    width: auto;
+    max-width: 55%;
+    height: 100%;
+    padding: 8px 10px;
+    flex: 1;
+    gap: 3px 6px;
+    border-radius: 17px;
+  }
+  .j-header-actions.j-card {
+    height: 44px;
+    padding: 6px;
+    gap: 5px;
+    border-radius: 16px;
+  }
+  .j-wordmark h1 {
+    font-size: 14px;
+  }
+  .j-book-mark {
+    width: 24px;
+    height: 24px;
+    box-shadow: 2px 1px 0 #daefdd66;
+  }
+  .j-private {
+    font-size: 6px;
+    max-width: none;
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .j-header-actions .j-save,
+  .j-header-actions .j-return {
+    padding: 0 6px;
+    font-size: 9px !important;
+    height: 28px;
+  }
+  .j-feeling,
+  .j-moments {
+    min-height: 262px;
+  }
+  .j-feeling {
+    padding: 11px 10px;
+    gap: 6px;
+  }
+  .j-moments {
+    padding: 12px 10px;
+  }
+  .j-orb {
+    min-height: 80px;
+  }
+  .j-orb > .j-mood-face {
+    width: 74px;
+    height: 74px;
+  }
+  .j-mood-picker .j-mood-face {
+    max-width: 30px;
+  }
+  .j-weather button {
+    padding: 2px 0;
+  }
+  .j-weather button svg {
+    width: 17px;
+  }
+  .j-moments .j-activities {
+    gap: 3px;
+  }
+  .j-activities button {
+    padding: 5px 1px;
+    gap: 4px;
+  }
+  .j-board-card {
+    grid-column: 1/-1;
+    grid-row: 3;
+    min-height: 400px;
+    padding: 12px;
+  }
+  .j-creative-toolbar {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .j-creative-toolbar button {
+    width: 28px;
+    height: 29px;
+  }
+  .j-tool-options .j-ink-set {
+    gap: 8px;
+  }
+  .j-tool-options .j-ink-set button {
+    width: 13px;
+    height: 13px;
+  }
+  .j-stroke-sizes button {
+    width: 22px;
+  }
+  .j-stamp-tray {
+    padding: 3px 4px;
+    gap: 5px;
+  }
+  .j-stamp-tray button {
+    max-width: 34px;
+  }
+  .j-paper {
+    min-height: 245px;
+  }
+  .j-calendar {
+    display: grid;
+    grid-column: 1/-1;
+    grid-row: 4;
+    padding: 13px;
+    gap: 8px 16px;
+    min-height: 240px;
+  }
+  .j-heatmap {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    height: 65px;
+  }
+  .j-days > button {
+    height: 23px;
+    min-height: 0;
+  }
+  .j-notice {
+    top: 60px;
+    font-size: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .j-wordmark.j-card {
+    padding: 7px 9px;
+    max-width: 49%;
+  }
+  .j-wordmark h1 {
+    font-size: 13px;
+  }
+  .j-private {
+    font-size: 5.8px;
+  }
+  .j-header-actions.j-card {
+    padding: 5px;
+    gap: 4px;
+  }
+  .j-header-actions .j-save,
+  .j-header-actions .j-return {
+    padding: 0 5px;
+    font-size: 8px !important;
+  }
+  .j-feeling,
+  .j-moments {
+    padding: 11px 8px;
+  }
+  .j-creative-toolbar button {
+    width: 24px;
+    height: 27px;
+  }
+  .j-creative-toolbar {
+    padding: 4px 3px;
+  }
+  .j-creative-toolbar button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .j-stamp-tray {
+    gap: 2px;
+  }
+  .j-stamp-tray button {
+    max-width: 29px;
+  }
+  .j-tool-options .j-ink-set {
+    gap: 6px;
+  }
+  .j-tool-options .j-ink-set button {
+    width: 11px;
+    height: 11px;
+  }
+  .j-stroke-sizes button {
+    width: 18px;
+  }
+  .j-history-tools button {
+    width: 22px;
+  }
+  .j-paper-foot {
+    font-size: 7px;
+  }
+  .j-block-tools {
+    gap: 3px;
+  }
+  .j-block-tools button {
+    width: 22px;
+  }
+  .j-block-tools small {
+    font-size: 8px;
+  }
+}
+@media (min-width: 701px) and (max-height: 650px) {
+  .journal-layout {
+    min-height: 480px;
+    grid-template-rows: 48px minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+  .j-private {
+    display: none;
+  }
+  .j-wordmark.j-card {
+    padding: 7px 11px;
+  }
+  .j-header-actions.j-card {
+    height: 40px;
+  }
+  .j-calendar {
+    gap: 6px;
+  }
+  .j-days > button {
+    height: 21px;
+  }
+  .j-heatmap {
+    grid-template-columns: repeat(12, 6px);
+    grid-template-rows: repeat(7, 6px);
+    gap: 3px;
+  }
+  .j-feeling,
+  .j-moments {
+    padding: 11px;
+  }
+  .j-orb > .j-mood-face {
+    width: 56px;
+    height: 56px;
+  }
+  .j-paper {
+    min-height: 180px;
+  }
+}

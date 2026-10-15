@@ -10,14 +10,18 @@
     "build": "node ../../scripts/build-api.mjs"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.1",
+    "@hono/zod-validator": "^0.7.0",
     "@noble/hashes": "^2.0.1",
-    "@snh/contracts": "workspace:*",
-    "@snh/domain": "workspace:*",
-    "@snh/database": "workspace:*",
     "@snh/config": "workspace:*",
+    "@snh/contracts": "workspace:*",
+    "@snh/database": "workspace:*",
+    "@snh/domain": "workspace:*",
     "@snh/shared": "workspace:*",
     "hono": "^4.13.9",
-    "@hono/node-server": "^2.1.1",
-    "@hono/zod-validator": "^0.7.0"
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
   }
 }

@@ -1,0 +1,313 @@
+import { z } from 'zod';
+import { journalDaySchema } from './journal';
+
+export const companionKinds = [
+  'sprout',
+  'pudding',
+  'ember',
+  'cloud',
+  'pebble',
+  'tide',
+  'moss',
+  'plum',
+  'comet',
+  'lantern',
+] as const;
+export type CompanionKind = (typeof companionKinds)[number];
+export const companionCatalog = {
+  sprout: {
+    name: '小叶',
+    color: '#53ddc4',
+    shade: '#258aa6',
+    weight: 2,
+    personality: '好奇 · 自由',
+    description: '两片叶子的水滴。会弹跳，也会悄悄飞起来。',
+    hp: 100000,
+    rare: true,
+  },
+  pudding: {
+    name: '布丁',
+    color: '#f5cb67',
+    shade: '#d49052',
+    weight: 15,
+    personality: '慢性子 · 黏人',
+    description: '软软的一小团，喜欢挨着你。',
+    hp: 680,
+    rare: false,
+  },
+  ember: {
+    name: '小焰',
+    color: '#f49473',
+    shade: '#d55b77',
+    weight: 12,
+    personality: '热情 · 坐不住',
+    description: '一开心就蹦得很高，头顶的火苗会跟着晃。',
+    hp: 820,
+    rare: false,
+  },
+  cloud: {
+    name: '绵绵',
+    color: '#c7e7fb',
+    shade: '#819fcf',
+    weight: 12,
+    personality: '温和 · 爱发呆',
+    description: '蓬松的小云，偶尔会把自己飘离地面。',
+    hp: 600,
+    rare: false,
+  },
+  pebble: {
+    name: '团团',
+    color: '#a8b9df',
+    shade: '#697fae',
+    weight: 14,
+    personality: '哥哥 · 稳重',
+    description: '圆圆的石头哥哥，总想站得稳一点。',
+    hp: 1000,
+    rare: false,
+  },
+  tide: {
+    name: '圆圆',
+    color: '#9cd8d6',
+    shade: '#5b9cb5',
+    weight: 14,
+    personality: '弟弟 · 调皮',
+    description: '和团团长得很像，头发却总朝另一边翘。',
+    hp: 950,
+    rare: false,
+  },
+  moss: {
+    name: '苔米',
+    color: '#a9d685',
+    shade: '#639f7e',
+    weight: 13,
+    personality: '安静 · 爱晒太阳',
+    description: '一顶小蘑菇帽，走到哪儿都想歇一歇。',
+    hp: 740,
+    rare: false,
+  },
+  plum: {
+    name: '莓莓',
+    color: '#e7a2c6',
+    shade: '#ac77b4',
+    weight: 11,
+    personality: '害羞 · 爱整洁',
+    description: '被点到时会脸红，头上的叶结也会缩一下。',
+    hp: 650,
+    rare: false,
+  },
+  comet: {
+    name: '星仔',
+    color: '#bbabef',
+    shade: '#8379cb',
+    weight: 5,
+    personality: '机灵 · 爱冒险',
+    description: '口袋里装着星星，喜欢往高处跳。',
+    hp: 780,
+    rare: false,
+  },
+  lantern: {
+    name: '橘灯',
+    color: '#ffc489',
+    shade: '#d68976',
+    weight: 3,
+    personality: '开朗 · 夜猫子',
+    description: '肚子里亮着一盏小灯，落地时会闪一下。',
+    hp: 860,
+    rare: false,
+  },
+} as const;
+
+export const legacyCompanionHP: Record<CompanionKind, number> = {
+  sprout: 100000,
+  pudding: 12000,
+  ember: 15000,
+  cloud: 11000,
+  pebble: 18000,
+  tide: 18000,
+  moss: 13000,
+  plum: 12000,
+  comet: 14000,
+  lantern: 16000,
+};
+export const sproutTints = [
+  { main: '#53ddc4', shade: '#258aa6' },
+  { main: '#65d7de', shade: '#408eae' },
+  { main: '#76d7e8', shade: '#418ebc' },
+  { main: '#4dbfc9', shade: '#33809f' },
+  { main: '#67dabc', shade: '#34948f' },
+] as const;
+const pose = {
+  x: z.number().min(0).max(1000),
+  y: z.number().min(0).max(1000),
+  angle: z.number().min(-180).max(180),
+};
+export const companionSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: z.enum(companionKinds),
+    hp: z.number().int().min(0).max(100000),
+    ...pose,
+  })
+  .strict();
+export type Companion = z.infer<typeof companionSchema>;
+export const habitatObjectSchema = z
+  .object({
+    id: z.string().max(60),
+    kind: z.enum(['house', 'tree', 'flower', 'piece']),
+    source: z.enum(['house', 'tree', 'flower', 'machine']),
+    part: z.number().int().min(0).max(7),
+    hp: z.number().int().min(0).max(240),
+    ...pose,
+  })
+  .strict();
+export type HabitatObject = z.infer<typeof habitatObjectSchema>;
+export const habitatStateSchema = z
+  .object({
+    generation: z.string().uuid(),
+    draws: z.number().int().min(0).max(5),
+    vitalityVersion: z.literal(2).optional(),
+    members: z.array(companionSchema).max(5),
+    objects: z.array(habitatObjectSchema).max(24),
+    machine: z
+      .object({ hp: z.number().int().min(0).max(440), ...pose })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (v) =>
+      v.members.length === v.draws &&
+      (!v.machine ||
+        new Set(v.members.map((m) => m.kind)).size === v.members.length) &&
+      new Set(v.members.map((m) => m.id)).size === v.members.length &&
+      new Set(v.objects.map((o) => o.id)).size === v.objects.length &&
+      v.members.every(
+        (m) =>
+          m.hp <=
+            (v.vitalityVersion === 2
+              ? companionCatalog[m.kind].hp
+              : legacyCompanionHP[m.kind]) &&
+          (m.kind !== 'sprout' || m.hp === companionCatalog.sprout.hp),
+      ),
+    { message: 'INVALID_HABITAT' },
+  );
+export type HabitatState = z.infer<typeof habitatStateSchema>;
+export const habitatRecordSchema = z
+  .object({
+    id: z.string().uuid(),
+    accountId: z.string().uuid(),
+    day: journalDaySchema,
+    state: habitatStateSchema,
+    version: z.number().int().min(0),
+    updatedAt: z.number().int().min(0),
+  })
+  .strict();
+export type HabitatRecord = z.infer<typeof habitatRecordSchema>;
+export const habitatActionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('draw'),
+      version: z.number().int().nonnegative().nullable(),
+      offset: z.number().int().min(-840).max(840),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('reset'),
+      version: z.number().int().nonnegative().nullable(),
+      offset: z.number().int().min(-840).max(840),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('break-machine'),
+      version: z.number().int().nonnegative().nullable(),
+      offset: z.number().int().min(-840).max(840),
+      state: habitatStateSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('sync'),
+      version: z.number().int().nonnegative().nullable(),
+      offset: z.number().int().min(-840).max(840),
+      state: habitatStateSchema,
+    })
+    .strict(),
+]);
+export type HabitatAction = z.infer<typeof habitatActionSchema>;
+export function emptyHabitat(): HabitatState {
+  return {
+    generation: crypto.randomUUID(),
+    draws: 0,
+    vitalityVersion: 2,
+    members: [],
+    machine: { hp: 440, x: 240, y: 280, angle: 0 },
+    objects: [
+      {
+        id: 'house',
+        kind: 'house',
+        source: 'house',
+        part: 0,
+        hp: 240,
+        x: 465,
+        y: 900,
+        angle: 0,
+      },
+      {
+        id: 'tree',
+        kind: 'tree',
+        source: 'tree',
+        part: 0,
+        hp: 220,
+        x: 795,
+        y: 875,
+        angle: 0,
+      },
+      {
+        id: 'flower',
+        kind: 'flower',
+        source: 'flower',
+        part: 0,
+        hp: 180,
+        x: 610,
+        y: 930,
+        angle: 0,
+      },
+    ],
+  };
+}
+export const piecesFor = (source: HabitatObject['source']) =>
+  source === 'machine' ? 8 : source === 'house' ? 6 : source === 'tree' ? 5 : 4;
+export function normalizeHabitatState(value: HabitatState): HabitatState {
+  const state = structuredClone(value),
+    seen = new Set<CompanionKind>();
+  state.members = state.members.filter((m) => {
+    if (seen.has(m.kind)) return false;
+    seen.add(m.kind);
+    return true;
+  });
+  state.draws = state.members.length;
+  if (state.vitalityVersion !== 2) {
+    state.members = state.members.map((m) =>
+      m.kind === 'sprout'
+        ? m
+        : {
+            ...m,
+            hp:
+              m.hp === 0
+                ? 0
+                : Math.max(
+                    1,
+                    Math.round(
+                      (m.hp / legacyCompanionHP[m.kind]) *
+                        companionCatalog[m.kind].hp,
+                    ),
+                  ),
+          },
+    );
+    state.vitalityVersion = 2;
+  }
+  state.machine ??= { hp: 440, x: 240, y: 280, angle: 0 };
+  return state;
+}

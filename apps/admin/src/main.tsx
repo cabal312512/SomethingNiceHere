@@ -24,6 +24,9 @@ import './plain.css';
 import Database, { type DatabaseFocus } from './Database';
 import Tags from './Tags';
 import Backup from './Backup';
+import RelayAdmin from './Relay';
+import JournalAdmin from './Journal';
+import CanvasAdmin from './Canvas';
 import { SourceBadges, StatusTag } from './DataBadges';
 
 type View =
@@ -36,7 +39,10 @@ type View =
   | 'audit'
   | 'database'
   | 'backup'
-  | 'tags';
+  | 'tags'
+  | 'relay'
+  | 'canvas'
+  | 'journal';
 type Login = { actor: AdminActor; csrf: string; expiresAt: number };
 const names = {
   borrow: '借我十分钟',
@@ -1796,6 +1802,13 @@ function App() {
     ['review', '审核工作台'],
     ['content', '内容库'],
     ['tags', '标签管理'],
+    ...(login.actor.role === 'owner'
+      ? [
+          ['relay', '下一句接力'] as [View, string],
+          ['journal', '心情小记'] as [View, string],
+          ['canvas', '一起画'] as [View, string],
+        ]
+      : []),
     ['trash', '回收站'],
     ['reports', '举报处理'],
     ['controls', '运营开关'],
@@ -1904,6 +1917,12 @@ function App() {
                   : undefined
               }
             />
+          ) : view === 'canvas' ? (
+            <CanvasAdmin />
+          ) : view === 'journal' ? (
+            <JournalAdmin />
+          ) : view === 'relay' ? (
+            <RelayAdmin />
           ) : view === 'backup' ? (
             <Backup csrf={login.csrf} />
           ) : (

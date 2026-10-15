@@ -41,23 +41,28 @@ import {
 } from './security';
 import { createAdminApp } from './admin';
 import { createAccountApp } from './account';
+import { createRelayApp } from './relay';
+import { createJournalApp } from './journal';
+import { createCanvasApp, type CanvasLive } from './canvas';
 import { createBackupFeature, MAX_BACKUP_BYTES } from './backup';
 import { assertApprovedTags, tagLinks } from '@snh/domain/tags';
 
 type Options = {
+  canvasLive?: CanvasLive;
   repo: Repository;
   config: AppConfig;
   clientAddress?: (request: Request) => string;
   clientLocation?: (request: Request) => Geo;
 };
 export function createApp({
+  canvasLive,
   repo,
   config,
   clientAddress = () => 'unavailable',
   clientLocation = () => ({}),
 }: Options) {
   const service = new GardenService(repo);
-  const backups = createBackupFeature(repo);
+  const backups = createBackupFeature(repo, canvasLive);
   const requireOpen = async (kind?: Kind, write = false) => {
     const { config: settings } = await repo.admin.controls();
     if (kind && !settings.modules[kind].enabled)
@@ -93,11 +98,14 @@ export function createApp({
         maxSize:
           c.req.path === '/api/admin/backup/preview'
             ? MAX_BACKUP_BYTES
-            : c.req.path === '/api/pocket/import'
-              ? 2 * 1024 * 1024
-              : c.req.path === '/api/pocket/profile'
-                ? 24 * 1024
-                : MAX_BODY_BYTES,
+            : c.req.path.startsWith('/api/journal') ||
+                c.req.path.startsWith('/api/admin/journal')
+              ? 64 * 1024
+              : c.req.path === '/api/pocket/import'
+                ? 2 * 1024 * 1024
+                : c.req.path === '/api/pocket/profile'
+                  ? 24 * 1024
+                  : MAX_BODY_BYTES,
         onError: (c) =>
           c.json(errorBody('BODY_TOO_LARGE', c.get('requestId')), 413),
       })(c, next),
@@ -158,7 +166,10 @@ export function createApp({
         (unsafe ||
           path === '/api/mine' ||
           path.startsWith('/api/pocket/') ||
-          path.startsWith('/api/account/'))
+          path.startsWith('/api/account/') ||
+          path === '/api/relay/view' ||
+          path.startsWith('/api/canvas/') ||
+          path.startsWith('/api/journal'))
       ) {
         await loadSession(c, repo, config);
         if (
@@ -183,8 +194,34 @@ export function createApp({
             )
               throw new DomainError('RATE_LIMITED', 429);
           }
-          const action = path === '/api/contributions' ? 'publish' : 'interact';
-          const allowance = action === 'publish' ? 10 : 90;
+          // A visible square and a relay tab can both send presence. Keep their
+          // cheap heartbeats from consuming the user's actual writing quota.
+          const presence =
+            path === '/api/relay/action' &&
+            (await c.req.json<{ action?: unknown }>().catch(() => null))
+              ?.action === 'presence';
+          const habitatSave =
+            path.startsWith('/api/journal/habitat/') &&
+            (await c.req.json<{ action?: unknown }>().catch(() => null))
+              ?.action === 'sync';
+          const action = presence
+            ? 'presence'
+            : path === '/api/canvas/ticket'
+              ? 'canvas-ticket'
+              : habitatSave
+                ? 'habitat-save'
+                : path === '/api/contributions'
+                  ? 'publish'
+                  : 'interact';
+          const allowance = presence
+            ? 240
+            : path === '/api/canvas/ticket'
+              ? 120
+              : habitatSave
+                ? 1800
+                : action === 'publish'
+                  ? 10
+                  : 90;
           const identityAllowed = await repo.limit(
             `${action}:${c.get('session').id}:${hour}`,
             allowance,
@@ -458,10 +495,16 @@ export function createApp({
       clearSessionCookie(c, config);
       return c.json({ ok: true });
     })
+    .route('/api/journal', createJournalApp(repo))
+    .route(
+      '/api/canvas',
+      createCanvasApp(repo, config, clientAddress, canvasLive),
+    )
+    .route('/api/relay', createRelayApp(repo))
     .route('/api/account', createAccountApp(repo, config, clientAddress))
     .route(
       '/api/admin',
-      createAdminApp(repo, config, clientAddress, backups.app),
+      createAdminApp(repo, config, clientAddress, backups.app, canvasLive),
     )
     .notFound((c) => c.json(errorBody('NOT_FOUND', c.get('requestId')), 404))
     .onError((error, c) => {

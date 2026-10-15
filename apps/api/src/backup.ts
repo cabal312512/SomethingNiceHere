@@ -58,7 +58,10 @@ async function readLimited(stream: ReadableStream<Uint8Array>, limit: number) {
   return result;
 }
 
-export function createBackupFeature(repo: Repository) {
+export function createBackupFeature(
+  repo: Repository,
+  realtime?: { pause?(): Promise<void>; resume?(): void },
+) {
   const previews = new Map<string, Preview>();
   let restoring = false;
   let activeRequests = 0;
@@ -92,8 +95,10 @@ export function createBackupFeature(repo: Repository) {
             resolve();
           };
         });
+      await realtime?.pause?.();
       return await action();
     } finally {
+      realtime?.resume?.();
       notifyIdle = undefined;
       restoring = false;
     }

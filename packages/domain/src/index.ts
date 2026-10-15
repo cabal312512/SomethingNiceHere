@@ -43,6 +43,10 @@ export class DomainError extends Error {
   }
 }
 export interface Repository {
+  canvas: import('./canvas').CanvasRepository;
+  journal: import('./journal').JournalRepository;
+  habitats: import('./journal').HabitatRepository;
+  relay: import('./relay').RelayRepository;
   backup?: import('./backup').BackupRepository;
   accounts: import('./accounts').AccountRepository;
   tags: import('./tags').TagRepository;

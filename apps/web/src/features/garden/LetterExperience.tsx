@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel } from '../../lib/choices';
@@ -12,6 +12,7 @@ function LetterScene({
   onReport,
 }: Pick<ExperienceProps, 'state' | 'onReport'>) {
   const [opened, setOpened] = useState(false);
+  const sealTint = useId();
   const reduced = useReducedMotion();
   const { item, v, locale } = state;
   if (!item) return <EmptyState state={state} />;
@@ -88,6 +89,10 @@ function LetterScene({
             preserveAspectRatio="none"
           >
             <path d="M0 14 169 124 338 14" />
+            <path
+              className="envelope-bottom-crease"
+              d="M0 217 169 124 338 217"
+            />
           </svg>
           <span className="envelope-address">
             {choiceLabel('condition', item.condition, locale)}
@@ -103,9 +108,50 @@ function LetterScene({
           aria-label={v.openLetter}
           animate={{ opacity: opened ? 0 : 1, scale: opened ? 0.75 : 1 }}
           transition={{ duration: reduced ? 0 : 0.22 }}
-          whileHover={reduced ? {} : { scale: 1.09, rotate: -8 }}
+          whileHover={reduced ? {} : { y: -2, scale: 1.04 }}
+          whileTap={reduced ? {} : { scale: 0.96 }}
         >
-          <Icon name="spark" size={29} />
+          <svg
+            className="envelope-seal-slip"
+            width="30"
+            height="48"
+            viewBox="0 0 30 48"
+            fill="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id={sealTint}
+                x1="3"
+                y1="2"
+                x2="27"
+                y2="45"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#e3fbef" stopOpacity=".8" />
+                <stop offset=".55" stopColor="#a7dfcf" stopOpacity=".72" />
+                <stop offset="1" stopColor="#7ebfbb" stopOpacity=".68" />
+              </linearGradient>
+            </defs>
+            <path
+              className="seal-slip-paper"
+              d="M5.5 1.5h19A2.5 2.5 0 0 1 27 4v41l-12-4.5L3 45V4a2.5 2.5 0 0 1 2.5-2.5Z"
+              fill={`url(#${sealTint})`}
+              stroke="#edfff6"
+              strokeOpacity=".85"
+              strokeWidth=".9"
+            />
+            <g
+              className="seal-slip-sprig"
+              stroke="currentColor"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M13.5 32c.2-7.4 1.2-11.4 5.5-17" />
+              <path d="M14.4 26.5c-5 0-6.6-3.4-6.3-6.9 4.7.1 7.7 2.1 6.3 6.9ZM15.3 22c-.6-4.9 1.9-7.5 6.1-8.6.5 4.5-1.6 7.7-6.1 8.6Z" />
+            </g>
+          </svg>
         </motion.button>
       </motion.div>
       {!opened && (

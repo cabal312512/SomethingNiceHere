@@ -5,6 +5,7 @@ import type {
   PocketCounts,
 } from '@snh/contracts/account';
 export interface AccountRepository {
+  adminCreate(account:Account):Promise<Account>;
   byUsername(username: string): Promise<Account | undefined>;
   byUser(userId: string): Promise<Account | undefined>;
   byId(id: string): Promise<Account | undefined>;

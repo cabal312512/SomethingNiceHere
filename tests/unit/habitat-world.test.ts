@@ -1,0 +1,283 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  HabitatWorld,
+  type HabitatEntity,
+} from '../../apps/web/src/features/companions/habitat-world';
+import {
+  emptyHabitat,
+  companionCatalog,
+  type CompanionKind,
+  type HabitatState,
+} from '../../packages/contracts/src/companions';
+import { changeHabitat } from '../../packages/domain/src/companion-state';
+describe('companion scene physics', () => {
+  let clock = 0,
+    next: FrameRequestCallback | undefined,
+    world: HabitatWorld,
+    entities: HabitatEntity[] = [];
+  const advance = (ms: number) => {
+    for (let t = 0; t < ms; t += 16) {
+      clock += 16;
+      const callback = next;
+      next = undefined;
+      callback?.(clock);
+    }
+  };
+  const throwAtWall = (id: string) => {
+    const state = world.capture()!,
+      item =
+        state.objects.find((o) => o.id === id) ??
+        state.members.find((m) => m.id === id)!;
+    world.down(id, (item.x / 1000) * 320, (item.y / 1000) * 280);
+    clock += 16;
+    world.move(50, 110);
+    clock += 16;
+    world.move(295, 110);
+    world.up();
+    advance(700);
+  };
+  beforeEach(() => {
+    clock = 0;
+    entities = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      next = callback;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      next = undefined;
+    });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal('document', { hidden: false });
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    world = new HabitatWorld(
+      { clientWidth: 320, clientHeight: 280 } as HTMLElement,
+      { style: {}, getContext: () => null } as unknown as HTMLCanvasElement,
+      (v) => {
+        entities = v;
+      },
+      () => {},
+      () => {},
+      () => {},
+    );
+  });
+  afterEach(() => {
+    world.dispose();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  it('does not break scenery on arrival and leaves fixed regular fragments after repeated hard impacts', () => {
+    world.load(emptyHabitat());
+    advance(1500);
+    expect(
+      world.capture()!.objects.every((o) => o.kind !== 'piece' && o.hp > 0),
+    ).toBe(true);
+    throwAtWall('house');
+    let state = world.capture()!;
+    expect(state.objects.find((o) => o.id === 'house')!.hp).toBeGreaterThan(0);
+    expect(state.objects.find((o) => o.id === 'house')!.hp).toBeLessThan(240);
+    for (
+      let i = 0;
+      i < 38 && world.capture()!.objects.some((o) => o.id === 'house');
+      i++
+    )
+      throwAtWall('house');
+    state = world.capture()!;
+    expect(state.objects.filter((o) => o.source === 'house')).toHaveLength(6);
+    expect(
+      state.objects
+        .filter((o) => o.source === 'house')
+        .every((o) => o.kind === 'piece'),
+    ).toBe(true);
+    advance(10000);
+    expect(
+      world.capture()!.objects.filter((o) => o.source === 'house'),
+    ).toHaveLength(6);
+  });
+  it('applies damage while held against a wall, and a broken suspended machine releases its remaining distinct companions', () => {
+    const state = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0.2,
+    );
+    world.load(state);
+    advance(900);
+    const house = world.capture()!.objects.find((o) => o.id === 'house')!;
+    world.down('house', (house.x / 1000) * 320, (house.y / 1000) * 280);
+    clock += 16;
+    world.move(70, 150);
+    clock += 16;
+    world.move(400, 150);
+    expect(
+      world.capture()!.objects.find((o) => o.id === 'house')!.hp,
+    ).toBeLessThan(240);
+    world.up(true);
+    advance(500);
+    const machine = world.capture()!.machine!;
+    expect(machine.y).toBeLessThan(650);
+    world.down('machine', (machine.x / 1000) * 320, (machine.y / 1000) * 280);
+    for (let n = 0; n < 23 && entities.some((e) => e.type === 'machine'); n++) {
+      clock += 16;
+      world.move(100, 100);
+      clock += 16;
+      world.move(420, 100);
+      advance(420);
+    }
+    expect(entities.some((e) => e.type === 'machine')).toBe(false);
+    expect(world.capture()!.machine!.hp).toBe(0);
+    expect(
+      world.capture()!.objects.filter((o) => o.source === 'machine'),
+    ).toHaveLength(8);
+    const snapshot = world.capture()!,
+      opened = changeHabitat(
+        snapshot,
+        { action: 'break-machine', version: 0, offset: 0, state: snapshot },
+        () => 0.2,
+      ),
+      existing = new Set(snapshot.members.map((m) => m.id)),
+      newMembers = opened.members.filter((m) => !existing.has(m.id));
+    expect(newMembers).toHaveLength(4);
+    expect(new Set(opened.members.map((m) => m.kind)).size).toBe(5);
+    world.load(
+      opened,
+      newMembers.map((m) => m.id),
+    );
+    world.hatch(newMembers, true);
+    advance(320);
+    expect(entities.filter((e) => e.type === 'capsule')).toHaveLength(4);
+    advance(1800);
+    expect(entities.filter((e) => e.type === 'companion')).toHaveLength(5);
+  });
+  it('varies the water drop between hovering, flying and ground hops, with water particles on an impact', () => {
+    world.dispose();
+    const paths = vi.fn(),
+      context = new Proxy<Record<string, unknown>>(
+        { bezierCurveTo: paths },
+        {
+          get(target, key) {
+            if (!(key in target)) target[String(key)] = vi.fn();
+            return target[String(key)];
+          },
+          set(target, key, value) {
+            target[String(key)] = value;
+            return true;
+          },
+        },
+      ),
+      observed = new Set<string>();
+    world = new HabitatWorld(
+      { clientWidth: 320, clientHeight: 280 } as HTMLElement,
+      { style: {}, getContext: () => context } as unknown as HTMLCanvasElement,
+      (v) => {
+        entities = v;
+        for (const e of v)
+          if (e.member?.kind === 'sprout') observed.add(e.expression);
+      },
+      () => {},
+      () => {},
+      () => {},
+    );
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.58),
+      state = changeHabitat(
+        emptyHabitat(),
+        { action: 'draw', version: null, offset: 0 },
+        () => 0,
+      ),
+      id = state.members[0]!.id;
+    world.load(state);
+    advance(4500);
+    expect(observed.has('looking')).toBe(true);
+    random.mockReturnValue(0.9);
+    advance(18000);
+    expect(observed.has('flying')).toBe(true);
+    random.mockReturnValue(0.1);
+    advance(18000);
+    expect(entities.find((e) => e.id === id)!.expression).toBe('idle');
+    const p = world.capture()!.members[0]!;
+    world.down(id, (p.x / 1000) * 320, (p.y / 1000) * 280);
+    clock += 16;
+    world.move(70, 100);
+    clock += 16;
+    world.move(420, 100);
+    advance(160);
+    expect(paths).toHaveBeenCalled();
+    expect(world.capture()!.members[0]!.hp).toBe(100000);
+  });
+  it('gives ordinary companions distinct autonomous and interactive gestures without damaging the scene', () => {
+    for (const [kind, expression] of [
+      ['pudding', 'content'],
+      ['ember', 'excited'],
+      ['cloud', 'yawning'],
+      ['pebble', 'determined'],
+      ['tide', 'wink'],
+      ['moss', 'content'],
+      ['plum', 'shy'],
+      ['comet', 'twinkle'],
+      ['lantern', 'glowing'],
+    ] as [CompanionKind, string][]) {
+      const state = emptyHabitat(),
+        id = crypto.randomUUID(),
+        observed = new Set<string>();
+      state.draws = 1;
+      state.members = [
+        { id, kind, hp: companionCatalog[kind].hp, x: 920, y: 850, angle: 0 },
+      ];
+      world.load(state);
+      for (let t = 0; t < 15000; t += 80) {
+        advance(80);
+        observed.add(entities.find((e) => e.id === id)!.expression);
+      }
+      expect(observed.has(expression), kind + ' automatic gesture').toBe(true);
+      world.nudge(id, 'Enter');
+      expect(entities.find((e) => e.id === id)!.expression).toBe(expression);
+      expect(world.capture()!.members[0]!.hp).toBe(companionCatalog[kind].hp);
+      expect(world.capture()!.objects.every((o) => o.kind !== 'piece')).toBe(
+        true,
+      );
+    }
+  });
+  it('hatches into a companion, allows a depleted ordinary one to disappear and never destroys the rare water drop', () => {
+    let state: HabitatState = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0,
+    );
+    state = changeHabitat(
+      state,
+      { action: 'draw', version: 0, offset: 0 },
+      () => 0.2,
+    );
+    const core = state.members[0]!,
+      normal = state.members[1]!;
+    normal.hp = 1;
+    world.load(
+      state,
+      state.members.map((m) => m.id),
+    );
+    world.hatch(state.members);
+    expect(entities.filter((e) => e.type === 'companion')).toHaveLength(0);
+    advance(3400);
+    expect(entities.filter((e) => e.type === 'companion')).toHaveLength(2);
+    for (
+      let i = 0;
+      i < 4 && world.capture()!.members.find((m) => m.id === normal.id)!.hp;
+      i++
+    )
+      throwAtWall(normal.id);
+    expect(world.capture()!.members.find((m) => m.id === normal.id)!.hp).toBe(
+      0,
+    );
+    expect(entities.some((e) => e.id === normal.id)).toBe(false);
+    for (let i = 0; i < 12; i++) throwAtWall(core.id);
+    expect(world.capture()!.members.find((m) => m.id === core.id)!.hp).toBe(
+      100000,
+    );
+    expect(entities.some((e) => e.id === core.id)).toBe(true);
+  });
+});

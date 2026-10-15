@@ -85,7 +85,7 @@ test('entrance, garden focus and receipt work without a login screen', async ({
     fullPage: true,
   });
   await page.getByRole('button', { name: '进来坐坐', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('慢慢来');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('小广场');
   await page.screenshot({
     path: '.cache/previews/garden-desktop.png',
     fullPage: true,
@@ -112,8 +112,8 @@ test('entrance, garden focus and receipt work without a login screen', async ({
     path: '.cache/previews/borrow-desktop.png',
     fullPage: true,
   });
-  await page.getByRole('button', { name: '回到小天地', exact: true }).click();
-  await expect(page.locator('.garden-grid')).not.toHaveClass(/has-focus/);
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await expect(page.locator('.plaza-grid')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -225,9 +225,7 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .getByRole('link', { name: '日本語', exact: true })
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-  await page
-    .getByRole('button', { name: '小さな広場へ戻る', exact: true })
-    .click();
+  await page.getByRole('button', { name: '戻る', exact: true }).click();
   await expect(page.locator('.garden-grid')).not.toHaveClass(/has-focus/);
   await page.evaluate(async () => {
     let previous = '';
@@ -423,9 +421,7 @@ test('four languages and constrained viewports keep the outer canvas fixed', asy
           .getByRole('button', { name: `去看看 · ${name}`, exact: true })
           .isVisible())
       ) {
-        await page
-          .getByRole('button', { name: '回到小天地', exact: true })
-          .click();
+        await page.getByRole('button', { name: '返回', exact: true }).click();
       }
       await page
         .getByRole('button', { name: `去看看 · ${name}`, exact: true })

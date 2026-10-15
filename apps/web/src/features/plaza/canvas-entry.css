@@ -1,0 +1,375 @@
+/* The whole card is one accessible entry; the scene contains no live canvas data. */
+.plaza-canvas.canvas-entry {
+  display: block;
+  padding: 0;
+  background: linear-gradient(145deg, #edfff72c, #d5f1fa15 55%, #e5f7d52b);
+  transition:
+    border-color 0.22s,
+    box-shadow 0.22s;
+}
+.canvas-entry-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.canvas-entry-open:focus-visible {
+  outline: 2px solid #5e9fa7;
+  outline-offset: -5px;
+}
+.canvas-entry-open:active {
+  background: #eafff711;
+}
+.canvas-entry-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 16px 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.canvas-entry .canvas-entry-heading h2 {
+  margin: 0;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: 0.025em;
+  font-weight: 500;
+}
+.canvas-entry-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 28px;
+  border: 1px solid #f3fff2c9;
+  border-radius: 9px 13px 9px 5px;
+  background: linear-gradient(140deg, #f4fff482, #dcf6e930);
+  color: #3b8381;
+  box-shadow:
+    inset 0 1px 0 #ffffffa6,
+    0 2px 6px #347e7d10;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.canvas-entry-arrow svg {
+  transition: transform 0.25s ease;
+}
+.canvas-entry:is(:hover, :focus-within) {
+  border-color: #faffed;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 0 #ffffff40,
+    0 8px 23px #285f8e22;
+}
+.canvas-entry:is(:hover, :focus-within) .canvas-entry-arrow {
+  background: #efffe7a8;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 3px 8px #347e7d24;
+}
+.canvas-entry:is(:hover, :focus-within) .canvas-entry-arrow svg {
+  transform: translateX(2px) rotate(-6deg);
+}
+.canvas-entry-scene {
+  position: absolute;
+  inset: 42px 0 0;
+  pointer-events: none;
+}
+.canvas-entry-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.canvas-entry-note,
+.canvas-entry-leaf,
+.canvas-entry-pigment,
+.canvas-entry-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.canvas-entry-brush {
+  transform: translate(212px, 83px);
+  transform-origin: 0 0;
+}
+.canvas-entry-paint,
+.canvas-entry-paint-edge {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.canvas-entry-splash {
+  opacity: 0.65;
+}
+.canvas-entry-water-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-entry-water-ring {
+    animation: canvas-entry-water-ripple 3.8s ease-in-out infinite;
+  }
+  .canvas-entry-note {
+    animation: canvas-entry-paper-drift 6.4s ease-in-out infinite;
+  }
+  .canvas-entry-leaf {
+    animation: canvas-entry-leaf-sway 5.2s ease-in-out infinite;
+  }
+  .canvas-entry-paint,
+  .canvas-entry-paint-edge {
+    animation: canvas-entry-draw 8s linear infinite;
+  }
+  .canvas-entry-brush {
+    animation: canvas-entry-brush-paint 8s linear infinite;
+  }
+  .canvas-entry-pigment {
+    animation: canvas-entry-pigment-bob 4.8s ease-in-out infinite;
+  }
+  .canvas-entry-pigment.pigment-two {
+    animation-delay: -0.9s;
+  }
+  .canvas-entry-pigment.pigment-three {
+    animation-delay: -1.8s;
+  }
+  .canvas-entry-spark {
+    animation: canvas-entry-spark 4s ease-in-out infinite;
+  }
+  .canvas-entry-spark.spark-two {
+    animation-delay: -1.4s;
+  }
+  .canvas-entry-spark.spark-three {
+    animation-delay: -2.5s;
+  }
+  .canvas-entry-splash {
+    animation: canvas-entry-splash 8s ease-out infinite;
+  }
+  .canvas-entry-splash.splash-two {
+    animation-delay: 0.1s;
+  }
+  .canvas-entry-splash.splash-three {
+    animation-delay: 0.2s;
+  }
+  .canvas-entry:is(:hover, :focus-within) .canvas-entry-note {
+    animation-name: canvas-entry-paper-lift;
+  }
+  .canvas-entry:is(:hover, :focus-within) .canvas-entry-spark {
+    animation-duration: 2.2s;
+  }
+}
+@keyframes canvas-entry-water-ripple {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.8, 0.7);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1, 1.1);
+  }
+}
+@keyframes canvas-entry-paper-drift {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+@keyframes canvas-entry-paper-lift {
+  0%,
+  100% {
+    transform: translateY(-2px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1deg);
+  }
+}
+@keyframes canvas-entry-leaf-sway {
+  0%,
+  100% {
+    transform: translate(0, 1px) rotate(-4deg);
+  }
+  50% {
+    transform: translate(1px, -2px) rotate(5deg);
+  }
+}
+@keyframes canvas-entry-draw {
+  0%,
+  8% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  68%,
+  86% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  96%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes canvas-entry-brush-paint {
+  0% {
+    transform: translate(50px, 101px) rotate(-7deg);
+    opacity: 0;
+  }
+  8% {
+    transform: translate(52px, 109px) rotate(0deg);
+    opacity: 1;
+  }
+  18% {
+    transform: translate(75px, 96px) rotate(3deg);
+  }
+  28% {
+    transform: translate(100px, 112px) rotate(-4deg);
+  }
+  38% {
+    transform: translate(123px, 119px) rotate(-5deg);
+  }
+  48% {
+    transform: translate(148px, 91px) rotate(2deg);
+  }
+  58% {
+    transform: translate(176px, 75px) rotate(3deg);
+  }
+  68% {
+    transform: translate(212px, 83px) rotate(0deg);
+  }
+  76% {
+    transform: translate(218px, 74px) rotate(6deg);
+    opacity: 1;
+  }
+  88% {
+    transform: translate(223px, 71px) rotate(9deg);
+    opacity: 1;
+  }
+  96%,
+  100% {
+    transform: translate(227px, 65px) rotate(11deg);
+    opacity: 0;
+  }
+}
+@keyframes canvas-entry-pigment-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes canvas-entry-spark {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  48% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+}
+@keyframes canvas-entry-splash {
+  0%,
+  65% {
+    opacity: 0;
+    transform: translate(0, 1px);
+  }
+  72% {
+    opacity: 0.9;
+  }
+  87%,
+  100% {
+    opacity: 0;
+    transform: translate(3px, -3px);
+  }
+}
+@media (min-width: 1800px) {
+  .canvas-entry-heading {
+    padding: 18px 20px 0;
+  }
+  .canvas-entry .canvas-entry-heading h2 {
+    font-size: 19px;
+  }
+  .canvas-entry-scene {
+    top: 49px;
+  }
+}
+@media (min-width: 601px) and (max-width: 1000px) {
+  .canvas-entry-heading {
+    padding: 11px 12px 0;
+  }
+  .canvas-entry .canvas-entry-heading h2 {
+    font-size: 14px;
+  }
+  .canvas-entry-scene {
+    inset: 38px -8% 1px;
+  }
+  .canvas-entry-arrow {
+    width: 27px;
+    height: 26px;
+  }
+}
+@media (max-width: 600px) {
+  .canvas-entry-heading {
+    padding: 9px 9px 0;
+    gap: 3px;
+  }
+  .canvas-entry .canvas-entry-heading h2 {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .canvas-entry-arrow {
+    width: 22px;
+    height: 23px;
+    border-radius: 7px 10px 7px 4px;
+  }
+  .canvas-entry-arrow svg {
+    width: 14px;
+    height: 14px;
+  }
+  .canvas-entry-scene {
+    inset: 34px -7% 0;
+  }
+  .canvas-entry-pigments,
+  .canvas-entry-orbit,
+  .canvas-entry-spark.spark-three {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (max-height: 680px) {
+  .canvas-entry-heading {
+    padding: 6px 7px 0;
+  }
+  .canvas-entry .canvas-entry-heading h2 {
+    font-size: 10px;
+  }
+  .canvas-entry-arrow {
+    width: 20px;
+    height: 20px;
+  }
+  .canvas-entry-scene {
+    inset: 28px -7% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-entry *,
+  .canvas-entry *::before,
+  .canvas-entry *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -12,13 +12,15 @@ Astro page → React island → typed API client → Hono route
                               Local JSON         Drizzle → PostgreSQL
 ```
 
-Astro 构建五个静态文档：中文、英文、日文、韩文与 404。页面外壳和首次扉页可直接呈现；工作台是一个需要共享布局状态的 React island。投稿、小口袋、水面互动独立代码分包，主界面不加载游戏引擎。没有额外状态库、Redis、消息队列或云厂商客户端。
+Astro 构建五个静态文档：中文、英文、日文、韩文与 404。页面外壳和首次扉页可直接呈现；工作台是一个需要共享布局状态的 React island。投稿、小口袋、小游戏独立代码分包；页面加载后会预加载小口袋与游戏模块，游戏实例在进入后创建。没有额外状态库、Redis、消息队列或云厂商客户端。
 
 `packages/domain` 通过共享契约约定数据，包含审核、离线语言识别等业务依赖，不引用 Hono、React、Drizzle 或环境变量。真正需要隔离的是 Repository；没有给每个函数加无意义的 service/factory 层。
 
 HTTP 层检查来源、匿名身份或账号登录会话、CSRF、大小和限速；Zod 负责输入校验；Domain 决定匹配、审核状态和可见性；Repository 负责持久化与原子操作。前端只通过 `@snh/api-client` 调用 API，`AppType` 由 Hono 链式路由推导。
 
 ## 数据模型
+
+广场及新接力模块的路由、事务和备份说明见[小广场与下一句](plaza-relay.md)。接力通过 `relay_workspace` 单行 JSONB 聚合加数据库事务锁保存，独占任务与用户名额一起更新；这适合当前小站规模，尚未做大规模压测。
 
 - `sessions`：统一永久数据身份（匿名或绑定账号），数据库只保存最初凭证的 SHA-256，Cookie 保存高熵原始凭证；profile/geo 保存来源设置，旧个人词条字段仅兼容保留。旧 expires_at 字段不再决定有效性或删帖。
 - `tags`：独立的全站标签、别名、分类关联、手动审核状态和来源色标，无访客外键；首次初始化预设标签并迁移旧个人词条为待审。

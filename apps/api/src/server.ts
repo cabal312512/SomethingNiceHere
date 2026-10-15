@@ -7,12 +7,16 @@ import { resolve } from 'node:path';
 import { createApp } from './app';
 import { nodeRuntime } from './runtime';
 import { headers } from './security';
+import { CanvasSocketHub } from './canvas-socket';
+import type { Server } from 'node:http';
 
 const runtime = await nodeRuntime();
 const { config } = runtime;
+const canvasLive = new CanvasSocketHub(runtime.repo, config);
 const addresses = new WeakMap<Request, string>();
 const api = createApp({
   ...runtime,
+  canvasLive,
   clientAddress: (request) => addresses.get(request) ?? 'unavailable',
 });
 const app = new Hono();
@@ -58,8 +62,10 @@ const server = serve(
       JSON.stringify({ level: 'info', event: 'listening', port: info.port }),
     ),
 );
+canvasLive.attach(server as Server);
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
+    canvasLive.close();
     server.close(() => {
       void runtime.close().then(() => process.exit(0));
     });

@@ -35,6 +35,13 @@ type Payload = Omit<
   | 'locale'
   | 'version'
 >;
+// One locked aggregate keeps story leases and recipient quotas in the same transaction.
+export const relayWorkspace = pgTable('relay_workspace', {
+  id: integer('id').primaryKey(),
+  state: jsonb('state')
+    .$type<import('@snh/contracts/relay').RelayState>()
+    .notNull(),
+});
 // Shared vocabulary; deliberately has no identity or owner foreign key.
 export const tags = pgTable(
   'tags',
@@ -237,6 +244,27 @@ export const accounts = pgTable(
     uniqueIndex('account_user_unique').on(t.userId),
   ],
 );
+// Private daily records belong to accounts, never to anonymous identities.
+export const journalEntries = pgTable(
+  'journal_entries',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    data: jsonb('data')
+      .$type<import('@snh/contracts/journal').JournalData>()
+      .notNull(),
+    version: integer('version').notNull().default(0),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('journal_account_day_unique').on(t.accountId, t.day),
+    index('journal_day_idx').on(t.day),
+  ],
+);
 export const authSessions = pgTable(
   'auth_sessions',
   {
@@ -257,6 +285,45 @@ export const authSessions = pgTable(
     index('auth_expiry_idx').on(t.expiresAt),
   ],
 );
+export const dailyHabitats = pgTable(
+  'daily_habitats',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    state: jsonb('state')
+      .$type<import('@snh/contracts/companions').HabitatState>()
+      .notNull(),
+    version: integer('version').notNull().default(0),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('habitat_account_day_unique').on(t.accountId, t.day),
+    index('habitat_day_idx').on(t.day),
+  ],
+);
+export const sharedCanvas = pgTable('shared_canvas', {
+  id: integer('id').primaryKey(),
+  epoch: uuid('epoch').notNull(),
+  revision: integer('revision').notNull(),
+  settings: jsonb('settings').$type<import('@snh/contracts/canvas').CanvasBoard['settings']>().notNull(),
+});
+export const canvasObjects = pgTable('canvas_objects', {
+  id: uuid('id').primaryKey(),
+  ownerId: uuid('owner_id'),
+  x: integer('x').notNull(), y: integer('y').notNull(),
+  body: jsonb('body').$type<import('@snh/contracts/canvas').CanvasBody>().notNull(),
+  version: integer('version').notNull(), revision: integer('revision').notNull(),
+  deleted: boolean('deleted').notNull().default(false),
+  createdAt: bigint('created_at', { mode: 'number' }).notNull(), updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+}, t => [index('canvas_revision_idx').on(t.revision), index('canvas_owner_idx').on(t.ownerId, t.deleted)]);
+export const canvasSnapshots = pgTable('canvas_snapshots', {
+  id: uuid('id').primaryKey(), name: text('name').notNull(), createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  objects: jsonb('objects').$type<import('@snh/contracts/canvas').CanvasObject[]>().notNull(),
+  settings: jsonb('settings').$type<import('@snh/contracts/canvas').CanvasBoard['settings']>().notNull(),
+});
 export const adminSessions = pgTable(
   'admin_sessions',
   {

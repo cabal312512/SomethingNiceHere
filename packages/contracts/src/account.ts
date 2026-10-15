@@ -30,6 +30,7 @@ export const accountRegisterSchema = z
 export const accountEmailSchema = z
   .object({ email: z.union([z.email().max(254), z.literal('')]) })
   .strict();
+export const adminAccountCreateSchema=z.object({username:usernameSchema,password:userPasswordSchema,email:z.union([z.email().max(254),z.literal('')]).default('')}).strict();
 export const accountPasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),

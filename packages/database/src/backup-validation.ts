@@ -235,14 +235,16 @@ export function check(
 
 export function schemaFingerprints(
   description: unknown,
-): readonly [string, string] {
+): readonly [string, ...string[]] {
   const hash = (serialized: string) =>
     createHash('sha256').update(serialized).digest('hex');
-  // These additive changes do not change columns or existing records: a fifth
-  // content language and an optional discovery preference. Accept the exact
-  // previous schema too, still validating every row against the current schema.
+  const canvasNames = ['shared_canvas', 'canvas_objects', 'canvas_snapshots'];
+  const withoutCanvas = JSON.stringify(description, (key, value) => canvasNames.includes(key) ? undefined : Array.isArray(value) ? value.filter(v => !(isRecord(v) && canvasNames.includes(String(v.name))) && !(Array.isArray(v) && canvasNames.includes(String(v[0])))) : value);
+  const priorCanvas = withoutCanvas !== JSON.stringify(description) ? schemaFingerprints(JSON.parse(withoutCanvas)) : [];
+  // Accept known additive versions: content languages, discovery preference,
+  // and the relay table. Every uploaded row still uses the current validators.
   const previousLocale = enumeration('zh', 'en', 'ja', 'ko');
-  return [
+  const existing: [string, ...string[]] = [
     hash(JSON.stringify(description)),
     hash(
       JSON.stringify(description, (_key, value) =>
@@ -253,7 +255,91 @@ export function schemaFingerprints(
             : value,
       ),
     ),
+    hash(
+      JSON.stringify(description, (key, value) =>
+        key === 'relay_workspace'
+          ? undefined
+          : Array.isArray(value)
+            ? value.filter((v) => !isRecord(v) || v.name !== 'relay_workspace')
+            : value,
+      ),
+    ),
+    hash(
+      JSON.stringify(description, (key, value) =>
+        key === 'relay_workspace'
+          ? undefined
+          : value === locale
+            ? previousLocale
+            : value === config
+              ? previousConfig
+              : Array.isArray(value)
+                ? value.filter(
+                    (v) => !isRecord(v) || v.name !== 'relay_workspace',
+                  )
+                : value,
+      ),
+    ),
   ];
+  // Journal is additive. Recreate the exact older descriptions (including
+  // their ordering) so existing downloadable backups remain restorable.
+  const withoutJournal = JSON.parse(
+    JSON.stringify(description, (key, value) =>
+      key === 'journal_entries'
+        ? undefined
+        : Array.isArray(value)
+          ? value.filter(
+              (v) =>
+                !(isRecord(v) && v.name === 'journal_entries') &&
+                !(Array.isArray(v) && v[0] === 'journal_entries'),
+            )
+          : value,
+    ),
+  );
+  const previous = JSON.stringify(withoutJournal);
+  const oldCurrent = hash(previous);
+  const oldLocale = hash(
+    previous
+      .replaceAll(JSON.stringify(locale), JSON.stringify(previousLocale))
+      .replaceAll(JSON.stringify(config), JSON.stringify(previousConfig)),
+  );
+  const noRelay = (serialized: string) =>
+    JSON.stringify(JSON.parse(serialized), (key, value) =>
+      key === 'relay_workspace'
+        ? undefined
+        : Array.isArray(value)
+          ? value.filter((v) => !isRecord(v) || v.name !== 'relay_workspace')
+          : value,
+    );
+  const withoutHabitats = JSON.stringify(description, (key, value) =>
+    key === 'daily_habitats'
+      ? undefined
+      : Array.isArray(value)
+        ? value.filter(
+            (v) =>
+              !(isRecord(v) && v.name === 'daily_habitats') &&
+              !(Array.isArray(v) && v[0] === 'daily_habitats'),
+          )
+        : value,
+  );
+  const priorHabitats =
+    withoutHabitats !== JSON.stringify(description)
+      ? schemaFingerprints(JSON.parse(withoutHabitats))
+      : [];
+  return [
+    ...existing,
+    ...priorCanvas,
+    ...priorHabitats,
+    oldCurrent,
+    oldLocale,
+    hash(noRelay(previous)),
+    hash(
+      noRelay(
+        previous
+          .replaceAll(JSON.stringify(locale), JSON.stringify(previousLocale))
+          .replaceAll(JSON.stringify(config), JSON.stringify(previousConfig)),
+      ),
+    ),
+  ] as [string, ...string[]];
 }
 
 export function snapshotTables(
@@ -273,7 +359,21 @@ export function snapshotTables(
   );
   if (value.storage !== storage || !fingerprints.includes(value.schema))
     throw new DomainError('BACKUP_INCOMPATIBLE', 400);
-  if (value.tables.length !== names.length) invalid();
+  const missing = names.filter(
+    (name) => !value.tables.some((t) => t.name === name),
+  );
+  if (
+    missing.length &&
+    (value.schema === fingerprints[0] ||
+      missing.some(
+        (name) =>
+          !['shared_canvas', 'canvas_objects', 'canvas_snapshots', 'relay_workspace', 'journal_entries', 'daily_habitats'].includes(
+            name,
+          ),
+      ))
+  )
+    invalid();
+  if (value.tables.length !== names.length - missing.length) invalid();
   const tables = new Map<string, Record<string, unknown>[]>();
   for (const table of value.tables) {
     if (
@@ -284,6 +384,7 @@ export function snapshotTables(
       invalid();
     tables.set(table.name, table.rows);
   }
+  for (const name of missing) tables.set(name, []);
   return tables;
 }
 

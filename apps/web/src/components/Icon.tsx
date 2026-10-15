@@ -6,6 +6,7 @@ export type IconName =
   | 'leaf'
   | 'patch'
   | 'letter'
+  | 'plane'
   | 'pocket'
   | 'back'
   | 'check'
@@ -30,6 +31,7 @@ const paths: Record<Name, string> = {
   leaf: 'M5 19C-1 7 11 3 21 3c0 11-6 20-16 16Zm0 0L16 8',
   patch: 'm9 3 12 12-6 6L3 9l6-6Zm0 6 6 6m-3-6-3 3m6 0-3 3',
   letter: 'M3 5h18v14H3V5Zm0 1 9 7 9-7M3 18l6-6m12 6-6-6',
+  plane: 'm3 10 18-7-7 18-3-8-8-3Zm8 3L21 3M11 13v6l3-3',
   pocket: 'M5 4h14v11c0 3-4 5-7 6-3-1-7-3-7-6V4Zm0 4h14',
   back: 'M20 12H5m6-6-6 6 6 6',
   check: 'm5 12 4 4L19 6',

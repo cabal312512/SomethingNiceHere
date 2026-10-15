@@ -33,6 +33,16 @@ import { BrandMark, PlayMark, PocketMark } from './SignatureMarks';
 import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
 import { useSiteControls } from '../lib/site-controls';
+import Plaza from '../features/plaza/Plaza';
+import { plazaCopy } from '../features/plaza/copy';
+import type { RelayDraft } from '../features/plaza/Relay';
+const loadRelay = () => import('../features/plaza/Relay');
+const Relay = lazy(loadRelay);
+import type { JournalDraft } from '../features/journal/Journal';
+const loadJournal = () => import('../features/journal/Journal');
+const Journal = lazy(loadJournal);
+const loadCanvas = () => import('../features/canvas/CollaborativeCanvas');
+const CollaborativeCanvas = lazy(loadCanvas);
 const Composer = lazy(() => import('../features/compose/Composer'));
 const loadPocket = () => import('../features/pocket/Pocket');
 const Pocket = lazy(loadPocket);
@@ -45,16 +55,33 @@ const icons = {
   letter: 'letter',
 } as const;
 type ReturnView = { search: string; hash: string; state: unknown };
+type Place = 'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
   const reduced = useReducedMotion();
   const [entered, setEntered] = useState(false);
+  const [place, setPlace] = useState<Place>('plaza');
+  const [relayStarting, setRelayStarting] = useState(false);
+  const [journalDraft, setJournalDraft] = useState<JournalDraft | null>(null);
+  const [relayDraft, setRelayDraft] = useState<RelayDraft>({
+    ownerId: null,
+    title: '',
+    body: '',
+    turns: {},
+  });
+  const playReturn = useRef<ReturnView>({
+    search: '?place=plaza',
+    hash: '',
+    state: null,
+  });
+  // Keep mutation IDs across temporary visits to the account screen.
+  const relayRequests = useRef(new Map<string, string>());
   const [playing, setPlaying] = useState(false);
   const [pocketOpen, setPocketOpen] = useState(false);
   const [changingRoom, setChangingRoom] = useState(false);
   const pocketReturn = useRef<ReturnView>({
-    search: '?place=garden',
+    search: '?place=plaza',
     hash: '',
     state: null,
   });
@@ -88,8 +115,19 @@ export default function Site({ locale }: { locale: Locale }) {
   useEffect(() => {
     const sync = () => {
       const params = new URLSearchParams(location.search);
+      const destination = params.get('place');
+      setRelayStarting(destination === 'relay' && params.get('mode') === 'new');
+      setPlace(
+        ['plaza', 'garden', 'relay', 'journal', 'canvas', 'play', 'pocket'].includes(
+          destination ?? '',
+        )
+          ? (destination as Place)
+          : 'plaza',
+      );
       setEntered(
-        ['garden', 'play', 'pocket'].includes(params.get('place') ?? ''),
+        ['plaza', 'garden', 'relay', 'journal', 'canvas', 'play', 'pocket'].includes(
+          params.get('place') ?? '',
+        ),
       );
       setPlaying(params.get('place') === 'play');
       setPocketOpen(params.get('place') === 'pocket');
@@ -158,18 +196,18 @@ export default function Site({ locale }: { locale: Locale }) {
     corner: Kind | null = null,
     play = false,
     pocket = false,
+    target: Place = 'garden',
   ) {
     setEntered(enter);
     setPlaying(play);
     setPocketOpen(pocket);
+    setPlace(pocket ? 'pocket' : play ? 'play' : target);
     setActive(corner);
+    setRelayStarting(false);
     const url = new URL(location.href);
     url.search = '';
     if (enter)
-      url.searchParams.set(
-        'place',
-        pocket ? 'pocket' : play ? 'play' : 'garden',
-      );
+      url.searchParams.set('place', pocket ? 'pocket' : play ? 'play' : target);
     if (corner) url.searchParams.set('corner', corner);
     history.pushState(null, '', url);
     if (enter)
@@ -183,23 +221,97 @@ export default function Site({ locale }: { locale: Locale }) {
     corner: Kind | null = null,
     play = false,
     pocket = false,
+    target: Place = 'garden',
   ) {
     if (sceneLock.current || changingRoom) return;
     const changesScene =
-      enter !== entered || play !== playing || pocket !== pocketOpen;
+      enter !== entered ||
+      play !== playing ||
+      pocket !== pocketOpen ||
+      (pocket ? 'pocket' : play ? 'play' : target) !== place;
     if (changesScene) {
       void (async () => {
         setChangingRoom(true);
         const workshop = play ? await loadWorkshop() : null;
         await changeScene(() => {
           if (workshop) setWorkshopView(() => workshop.default);
-          applyNavigate(enter, corner, play, pocket);
+          applyNavigate(enter, corner, play, pocket, target);
         });
       })().catch(() => {
         setChangingRoom(false);
         setNotice(t.error);
       });
-    } else applyNavigate(enter, corner, play, pocket);
+    } else applyNavigate(enter, corner, play, pocket, target);
+  }
+  function openPlace(target: Place, corner: Kind | null = null) {
+    navigate(true, corner, false, false, target);
+  }
+  function openRelay(start = false) {
+    if (sceneLock.current || changingRoom) return;
+    void loadRelay()
+      .then(() =>
+        changeScene(() => {
+          applyNavigate(true, null, false, false, 'relay');
+          if (start) {
+            const url = new URL(location.href);
+            url.searchParams.set('mode', 'new');
+            history.replaceState(null, '', url);
+            setRelayStarting(true);
+          }
+        }),
+      )
+      .catch(() => setNotice(t.error));
+  }
+  function openJournal() {
+    if (sceneLock.current || changingRoom) return;
+    void loadJournal()
+      .then(() =>
+        changeScene(() => applyNavigate(true, null, false, false, 'journal')),
+      )
+      .catch(() => setNotice(t.error));
+  }
+  function openCanvas() {
+    if (sceneLock.current || changingRoom) return;
+    void loadCanvas().then(() => changeScene(() => applyNavigate(true, null, false, false, 'canvas'))).catch(() => setNotice(t.error));
+  }
+  function openSmall(kind?: Kind) {
+    if (sceneLock.current || changingRoom) return;
+    void changeScene(() => {
+      applyNavigate(true, kind ?? null, false, false, 'garden');
+      if (kind) {
+        const url = new URL(location.href);
+        url.searchParams.set('from', 'plaza');
+        history.replaceState(null, '', url);
+      }
+    });
+  }
+  function closeCorner() {
+    if (new URLSearchParams(location.search).get('from') === 'plaza')
+      openPlace('plaza');
+    else openPlace('garden');
+  }
+  function showGame() {
+    if (playing) {
+      restoreView(playReturn.current);
+      return;
+    }
+    playReturn.current = {
+      search: location.search,
+      hash: location.hash,
+      state: history.state,
+    };
+    navigate(true, null, true);
+  }
+  function restoreView(previous: ReturnView) {
+    void changeScene(() => {
+      const url = new URL(location.href);
+      url.search = previous.search;
+      url.hash = previous.hash;
+      history.pushState(previous.state, '', url);
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: previous.state }),
+      );
+    });
   }
   async function showPocket(open: boolean) {
     if (sceneLock.current || changingRoom) return;
@@ -276,13 +388,9 @@ export default function Site({ locale }: { locale: Locale }) {
     setComposeKind(kind);
     setDialog('compose');
   }
-  const query = pocketOpen
-    ? `?place=pocket${active ? `&corner=${active}` : ''}`
-    : playing
-      ? '?place=play'
-      : entered
-        ? `?place=garden${active ? `&corner=${active}` : ''}`
-        : '';
+  const query = entered
+    ? `?place=${place}${place === 'garden' && active ? `&corner=${active}` : ''}${place === 'garden' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('from') === 'plaza' ? '&from=plaza' : ''}${place === 'relay' && relayStarting ? '&mode=new' : ''}`
+    : '';
   return (
     <MotionConfig
       reducedMotion="user"
@@ -344,7 +452,7 @@ export default function Site({ locale }: { locale: Locale }) {
               disabled={changingRoom}
               onPointerEnter={() => void loadWorkshop().catch(() => {})}
               onFocus={() => void loadWorkshop().catch(() => {})}
-              onClick={() => navigate(true, null, !playing)}
+              onClick={showGame}
             >
               <PlayMark />
             </button>
@@ -401,7 +509,7 @@ export default function Site({ locale }: { locale: Locale }) {
                       locale={locale}
                       suspended={dialog !== null || changingRoom}
                       onClose={() => {
-                        navigate(true);
+                        restoreView(playReturn.current);
                         requestAnimationFrame(() =>
                           document
                             .querySelector<HTMLButtonElement>('.game-button')
@@ -431,7 +539,7 @@ export default function Site({ locale }: { locale: Locale }) {
                     className="enter-button"
                     aria-label={t.enter}
                     whileTap={reduced ? {} : { scale: 0.96 }}
-                    onClick={() => navigate(true)}
+                    onClick={() => openPlace('plaza')}
                   >
                     <span className="portal-orbit" aria-hidden="true" />
                     <span className="portal-shell" aria-hidden="true">
@@ -449,8 +557,61 @@ export default function Site({ locale }: { locale: Locale }) {
                   </motion.button>
                 </div>
               </section>
+            ) : place === 'plaza' ? (
+              <Plaza
+                locale={locale}
+                enabled={(kind) => settings.modules[kind].enabled}
+                onSmall={openSmall}
+                onRelay={openRelay}
+                onJournal={openJournal}
+                onCanvas={openCanvas}
+              />
+            ) : place === 'canvas' ? (
+              <ChunkBoundary message={t.error} retry={t.retry}><Suspense fallback={<section className="garden"><p className="loading" role="status">{t.loading}</p></section>}><CollaborativeCanvas locale={locale} onClose={() => openPlace('plaza')} /></Suspense></ChunkBoundary>
+            ) : place === 'journal' ? (
+              <ChunkBoundary message={t.error} retry={t.retry}>
+                <Suspense
+                  fallback={
+                    <section className="garden">
+                      <p className="loading" role="status">
+                        {t.loading}
+                      </p>
+                    </section>
+                  }
+                >
+                  <Journal
+                    locale={locale}
+                    onClose={() => openPlace('plaza')}
+                    onLogin={() => void showPocket(true)}
+                    draft={journalDraft}
+                    setDraft={setJournalDraft}
+                  />
+                </Suspense>
+              </ChunkBoundary>
+            ) : place === 'relay' ? (
+              <ChunkBoundary message={t.error} retry={t.retry}>
+                <Suspense
+                  fallback={
+                    <section className="garden">
+                      <p className="loading" role="status">
+                        {t.loading}
+                      </p>
+                    </section>
+                  }
+                >
+                  <Relay
+                    locale={locale}
+                    onClose={() => openPlace('plaza')}
+                    onLogin={() => void showPocket(true)}
+                    draft={relayDraft}
+                    setDraft={setRelayDraft}
+                    requestIds={relayRequests.current}
+                    onModeChange={setRelayStarting}
+                  />
+                </Suspense>
+              </ChunkBoundary>
             ) : (
-              <section key="garden" className="garden">
+              <section key="garden" className="garden small-stage">
                 <h1 className="sr-only" tabIndex={-1} ref={gardenRef}>
                   {t.greeting}
                 </h1>
@@ -466,6 +627,17 @@ export default function Site({ locale }: { locale: Locale }) {
                         resting={!!active && active !== kind}
                         className={`corner corner-${kind} ${active === kind ? 'is-active' : ''} ${active && active !== kind ? 'is-resting' : ''}`}
                       >
+                        {!active &&
+                          kind ===
+                            kinds.find((k) => settings.modules[k].enabled) && (
+                            <button
+                              className="small-return"
+                              onClick={() => openPlace('plaza')}
+                            >
+                              <Icon name="back" size={14} />
+                              {plazaCopy[locale].back}
+                            </button>
+                          )}
                         {active === kind ? (
                           <motion.div
                             className="active-room"
@@ -485,8 +657,8 @@ export default function Site({ locale }: { locale: Locale }) {
                               <h2>{t[kind]}</h2>
                               <button
                                 className="icon-button"
-                                onClick={() => navigate(true)}
-                                aria-label={t.overview}
+                                onClick={closeCorner}
+                                aria-label={plazaCopy[locale].back}
                               >
                                 <Icon name="close" />
                               </button>

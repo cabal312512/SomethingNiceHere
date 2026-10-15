@@ -25,6 +25,13 @@ import { memoryTags } from './tags-memory';
 import { seedTags, legacyTags } from './tag-seeds';
 import { memoryAccounts } from './accounts-memory';
 import { memoryBackup } from './backup-memory';
+import { memoryJournal } from './journal-memory';
+import { memoryHabitats } from './habitats';
+import { memoryCanvas } from './canvas';
+import { memoryCanvasIdentity } from './canvas-identity';
+import { emptyRelay } from '@snh/contracts/relay';
+import type { RelayState } from '@snh/contracts/relay';
+import type { RelayRepository } from '@snh/domain/relay';
 import type {
   Account,
   AuthSession,
@@ -36,6 +43,12 @@ import type {
   SiteControls,
 } from '@snh/contracts/admin';
 export type Store = {
+  canvasBoard?: import('@snh/contracts/canvas').CanvasBoard;
+  canvasObjects?: import('@snh/contracts/canvas').CanvasObject[];
+  canvasSnapshots?: import('@snh/contracts/canvas').CanvasSnapshot[];
+  habitats?:import('@snh/contracts/companions').HabitatRecord[];
+  journal?: import('@snh/contracts/journal').JournalEntry[];
+  relay?: RelayState;
   accounts?: Account[];
   authSessions?: AuthSession[];
   receipts?: ReceiptRecord[];
@@ -61,6 +74,43 @@ export type Store = {
   credentials?: Credential[];
 };
 export class MemoryRepository implements Repository {
+  readonly canvas = memoryCanvas(() => this.state, () => this.persist());
+  readonly habitats=memoryHabitats(()=>this.state,()=>this.persist());
+  readonly journal = memoryJournal(
+    () => this.state,
+    () => this.persist(),
+  );
+  private relayQueue: Promise<unknown> = Promise.resolve();
+  readonly relay: RelayRepository = {
+    read: async () => structuredClone(this.state.relay ?? emptyRelay()),
+    atomic: <T>(
+      change: (state: RelayState) => T,
+      accountId?: string,
+    ): Promise<T> => {
+      const operation = this.relayQueue
+        .catch(() => {})
+        .then(async () => {
+          if (
+            accountId &&
+            !this.state.accounts?.some((a) => a.id === accountId)
+          )
+            throw new DomainError('ACCOUNT_REQUIRED', 403);
+          const previous = this.state.relay;
+          const state = structuredClone(previous ?? emptyRelay());
+          const result = change(state);
+          this.state.relay = state;
+          try {
+            await this.persist();
+          } catch (error) {
+            this.state.relay = previous;
+            throw error;
+          }
+          return structuredClone(result);
+        });
+      this.relayQueue = operation;
+      return operation;
+    },
+  };
   readonly backup = memoryBackup(
     () => this.state,
     (state) => {
@@ -362,6 +412,7 @@ export class MemoryRepository implements Repository {
   async forget(id: string) {
     if (this.state.accounts!.some((a) => a.userId === id))
       throw new DomainError('ACCOUNT_PASSWORD_REQUIRED', 403);
+    memoryCanvasIdentity(this.state, id);
     this.removeIdentity(id);
     await this.persist();
   }

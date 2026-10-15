@@ -117,5 +117,43 @@ export const migrations = [
       "INSERT INTO receipts (id,borrow_id,body,status,review_flags,created_at,version,provenance)\nSELECT id,id,receipt,status,review_flags,created_at,version,provenance FROM borrows WHERE receipt<>'' OR status='deleted' ON CONFLICT DO NOTHING;",
       "UPDATE borrows SET receipt='',review_flags='[]'::jsonb;"
     ]
+  },
+  {
+    "timestamp": 1792037704155,
+    "hash": "b63e67da3d6e214639833f52ee40a70da0de49c6f55b05e6476f193373bfc6cd",
+    "statements": [
+      "CREATE TABLE \"relay_workspace\" (\n\t\"id\" integer PRIMARY KEY NOT NULL,\n\t\"state\" jsonb NOT NULL\n);"
+    ]
+  },
+  {
+    "timestamp": 1792049762692,
+    "hash": "8fef483e107873cb1d34ed38e56ea21f409d62485c5ef9d065506343dda21abe",
+    "statements": [
+      "CREATE TABLE \"journal_entries\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"account_id\" uuid NOT NULL,\n\t\"day\" text NOT NULL,\n\t\"data\" jsonb NOT NULL,\n\t\"version\" integer DEFAULT 0 NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+      "ALTER TABLE \"journal_entries\" ADD CONSTRAINT \"journal_entries_account_id_accounts_id_fk\" FOREIGN KEY (\"account_id\") REFERENCES \"public\".\"accounts\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"journal_account_day_unique\" ON \"journal_entries\" USING btree (\"account_id\",\"day\");",
+      "CREATE INDEX \"journal_day_idx\" ON \"journal_entries\" USING btree (\"day\");"
+    ]
+  },
+  {
+    "timestamp": 1792063820725,
+    "hash": "1eedde5695cd007ab7a8b9b775cdefddc2eaa40dccfb06adf16ae2c4419d0d33",
+    "statements": [
+      "CREATE TABLE \"daily_habitats\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"account_id\" uuid NOT NULL,\n\t\"day\" text NOT NULL,\n\t\"state\" jsonb NOT NULL,\n\t\"version\" integer DEFAULT 0 NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+      "ALTER TABLE \"daily_habitats\" ADD CONSTRAINT \"daily_habitats_account_id_accounts_id_fk\" FOREIGN KEY (\"account_id\") REFERENCES \"public\".\"accounts\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE UNIQUE INDEX \"habitat_account_day_unique\" ON \"daily_habitats\" USING btree (\"account_id\",\"day\");",
+      "CREATE INDEX \"habitat_day_idx\" ON \"daily_habitats\" USING btree (\"day\");"
+    ]
+  },
+  {
+    "timestamp": 1792070571030,
+    "hash": "f5d1ecdf178bc903a08c1c41ec4070fabff892ac73ca5998765b155e92372ac2",
+    "statements": [
+      "CREATE TABLE \"canvas_objects\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"owner_id\" uuid,\n\t\"x\" integer NOT NULL,\n\t\"y\" integer NOT NULL,\n\t\"body\" jsonb NOT NULL,\n\t\"version\" integer NOT NULL,\n\t\"revision\" integer NOT NULL,\n\t\"deleted\" boolean DEFAULT false NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+      "CREATE TABLE \"canvas_snapshots\" (\n\t\"id\" uuid PRIMARY KEY NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"objects\" jsonb NOT NULL,\n\t\"settings\" jsonb NOT NULL\n);",
+      "CREATE TABLE \"shared_canvas\" (\n\t\"id\" integer PRIMARY KEY NOT NULL,\n\t\"epoch\" uuid NOT NULL,\n\t\"revision\" integer NOT NULL,\n\t\"settings\" jsonb NOT NULL\n);",
+      "CREATE INDEX \"canvas_revision_idx\" ON \"canvas_objects\" USING btree (\"revision\");",
+      "CREATE INDEX \"canvas_owner_idx\" ON \"canvas_objects\" USING btree (\"owner_id\",\"deleted\");"
+    ]
   }
 ];

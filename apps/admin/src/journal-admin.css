@@ -1,0 +1,191 @@
+.journal-admin-intro {
+  border: 1px solid #ccc;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  background: #fff;
+}
+.journal-admin-intro h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.journal-admin-intro p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 5px 0;
+  color: #555;
+}
+.journal-admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.journal-admin-filters label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.journal-admin-filters input {
+  max-width: 180px;
+}
+.journal-admin-filters > span {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 9px;
+}
+.journal-admin-workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 1fr) minmax(330px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.journal-admin-list,
+.journal-admin-detail {
+  padding: 16px;
+  border: 1px solid #ccc;
+  background: white;
+  min-width: 0;
+}
+.journal-admin-list td {
+  font-size: 12px;
+}
+.journal-admin-list td button {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+}
+.journal-admin-list td i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.journal-admin-list tr.selected {
+  background: #e9f1f8;
+}
+.journal-admin-list nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding-top: 15px;
+  font-size: 12px;
+}
+.journal-admin-detail header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px;
+}
+.journal-admin-detail h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.journal-admin-detail header span {
+  font-size: 11px;
+  color: #666;
+}
+.journal-admin-detail dl {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  gap: 7px;
+  font-size: 11px;
+  color: #666;
+  margin: 15px 0;
+}
+.journal-admin-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.journal-admin-edit {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.journal-admin-edit label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  flex: 1;
+}
+.journal-admin-detail fieldset {
+  margin: 15px 0;
+  border: 1px solid #ddd;
+  padding: 10px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.journal-admin-detail fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.journal-admin-note {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+.journal-admin-note textarea {
+  width: 100%;
+  min-height: 75px;
+  resize: vertical;
+}
+.journal-admin-art {
+  position: relative;
+  max-width: 300px;
+  aspect-ratio: 1;
+  background: #e9f3df;
+  border: 1px solid #dce2d8;
+  margin: 15px auto;
+}
+.journal-admin-art.paper-sky {
+  background: #dceff7;
+}
+.journal-admin-art.paper-peach {
+  background: #f6e3d3;
+}
+.journal-admin-art.paper-lilac {
+  background: #ebe0f3;
+}
+.journal-admin-art svg {
+  width: 100%;
+  height: 100%;
+}
+.journal-admin-detail details {
+  margin: 15px 0;
+  font-size: 12px;
+}
+.journal-admin-detail details p {
+  line-height: 1.6;
+  color: #666;
+}
+.journal-admin-json {
+  font: 11px/1.6 monospace;
+  min-height: 180px;
+  width: 100%;
+  margin: 10px 0;
+}
+.journal-admin-detail footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid #ddd;
+  padding-top: 15px;
+}
+.journal-admin-detail footer .danger {
+  margin-left: auto;
+  color: #a73d3d;
+}
+@media (max-width: 1100px) {
+  .journal-admin-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journal-admin-list {
+    overflow-x: auto;
+  }
+}

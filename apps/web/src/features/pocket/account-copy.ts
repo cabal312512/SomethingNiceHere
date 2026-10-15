@@ -195,10 +195,10 @@ const words = {
   ],
   close: ['注销账号', 'Close account', 'アカウントを閉じる', '계정 탈퇴'],
   closeHint: [
-    '确认密码后注销。可以把内容留在本浏览器的匿名小口袋，或一并永久删除。',
-    'Confirm your password to close the account. Keep content in a guest pocket here, or permanently erase it.',
-    'パスワード確認後に閉じます。内容を匿名ポケットに残すか、完全に削除できます。',
-    '비밀번호 확인 후 탈퇴해요. 콘텐츠를 익명 주머니에 남기거나 영구 삭제할 수 있어요.',
+    '确认密码后注销。公开内容可保留为匿名小口袋或一并删除；私人心情小记无论选择哪项都会永久删除。',
+    'Public content can stay in a guest pocket or be erased. Private mood notes are permanently deleted in either case.',
+    '公開内容は匿名で残すか削除できます。どちらを選んでも非公開の気分メモは完全に削除されます。',
+    '공개 콘텐츠는 익명으로 남기거나 삭제할 수 있어요. 비공개 기분 메모는 어느 쪽이든 영구 삭제돼요.',
   ],
   keep: [
     '保留为匿名小口袋',

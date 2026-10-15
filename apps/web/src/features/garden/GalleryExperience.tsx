@@ -167,14 +167,12 @@ export function GalleryExperience({
                     className={`exhibit-object object-${query.category}`}
                     aria-hidden="true"
                   >
-                    <span className="object-orbit" />
                     <span className="object-lens">
                       <Icon
                         name={categoryIcons[query.category] ?? 'leaf'}
                         size={57}
                       />
                     </span>
-                    <span className="object-glint" />
                   </div>
                   <div
                     className="reading-body"

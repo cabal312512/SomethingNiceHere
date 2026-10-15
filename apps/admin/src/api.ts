@@ -8,6 +8,7 @@ export class AdminError extends Error {
   }
 }
 export const messages: Record<string, string> = {
+  USERNAME_UNAVAILABLE: '这个用户名已经存在，请换一个。',
   INVALID_CREDENTIALS: '用户名或密码不正确。',
   ADMIN_SESSION_EXPIRED: '登录已过期，请重新登录。',
   VERSION_CONFLICT: '这条记录刚刚发生了变化，已重新读取。请确认后再操作。',
@@ -17,6 +18,9 @@ export const messages: Record<string, string> = {
   ORIGIN_DENIED: '访问地址与服务器配置不一致。',
   FORBIDDEN: '当前账户没有此权限。',
   INVALID_INPUT: '请检查填写的内容。',
+  CANVAS_CHANGED: '画布已被整理或恢复，请刷新后再操作。',
+  CANVAS_TEXT_REJECTED: '文字未通过即时检查，修改后再保存。',
+  CANVAS_FULL: '作品数量达到上限，请先整理画布。',
   NOT_FOUND: '这条内容已不存在。',
   READ_ONLY_TABLE: '这张表由系统维护，不允许此操作。',
   PROTECTED_FIELD: '包含受保护的字段，修改已拒绝。',

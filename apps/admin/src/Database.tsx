@@ -12,6 +12,7 @@ import { request, explain, AdminError } from './api';
 import { SourceBadges, StatusTag } from './DataBadges';
 import { routeRelationships } from './database-routes';
 import './database.css';
+import {AccountCreator} from './AccountCreator';
 
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 const text = (v: unknown): string =>
@@ -336,6 +337,7 @@ function TableBrowser({
     [search, setSearch] = useState(focusId ?? '');
   const openedFocus = useRef(false);
   const [sort, setSort] = useState<DatabaseQuery['sort']>('newest');
+  const [creatingAccount,setCreatingAccount]=useState(false);
   const priorities = [
     'status',
     'resolution',
@@ -517,13 +519,13 @@ function TableBrowser({
         <span>{data?.total ?? table.count} 行</span>
         {loading && <small role="status">更新中…</small>}
         <button
-          disabled={!table.insert}
+          disabled={!table.insert&&table.name!=='accounts'}
           title={
-            table.insert
+            table.name==='accounts'?'创建独立注册账号':table.insert
               ? '新增无访客归属的内容，正常自动审核'
               : '此表由系统创建记录'
           }
-          onClick={() => setEditor({ operation: 'insert', row: null })}
+          onClick={() => table.name==='accounts'?setCreatingAccount(true):setEditor({ operation: 'insert', row: null })}
         >
           新增记录
         </button>
@@ -718,6 +720,7 @@ function TableBrowser({
           }}
         />
       )}
+      {creatingAccount&&<AccountCreator onClose={()=>setCreatingAccount(false)} onCreated={id=>{setQuery(id);setSearch(id);setPage(1);setSelected(null);setNotice('账号已创建。');onSaved()}}/>}
     </section>
   );
 }

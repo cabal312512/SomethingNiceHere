@@ -10,7 +10,6 @@ node_modules
 **/.astro
 test-results
 playwright-report
-AI写的提示词
 docs/previews
 pgsql
 backups

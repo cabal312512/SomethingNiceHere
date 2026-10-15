@@ -33,9 +33,12 @@ import {
   resolveContentLocale,
 } from '@snh/domain';
 import { auditEntry, canAdmin, type AdminRepository } from '@snh/domain/admin';
-import { adminAudit, tags } from './schema';
+import { adminAudit, tags, relayWorkspace } from './schema';
+import { eraseRelayAccount } from '@snh/domain/relay';
+import { eq } from 'drizzle-orm';
 import { assertApprovedTags, tagLinks } from '@snh/domain/tags';
 import { provenanceSql } from './provenance';
+import { postgresCanvasIdentity } from './canvas-identity';
 
 type Policy = {
   title: string;
@@ -46,6 +49,45 @@ type Policy = {
   delete?: boolean;
 };
 const policies: Record<string, Policy> = {
+  shared_canvas: {
+    title: '一起画 · 状态与限制',
+    description: '全站公共画布的版本、开关与操作限制。',
+    warning:
+      '请使用“一起画”专页冻结、关闭、保存和恢复；直接改版本会破坏实时同步。整站备份包含此表。',
+  },
+  canvas_objects: {
+    title: '一起画 · 作品',
+    description: '公共画布上的笔迹、便签、摆件及删除标记。',
+    warning:
+      '请从“一起画”管理页修改或擦除。删除标记用于断线补齐，不能直接删除数据库行。',
+  },
+  canvas_snapshots: {
+    title: '一起画 · 快照',
+    description: '最近八份站长保存的完整画布快照。',
+    warning: '请从“一起画”专页保存、下载和恢复。恢复前会自动保存当前画布。',
+  },
+  daily_habitats: {
+    title: '每日扭蛋与小伙伴',
+    description:
+      '每个账号每天的陪伴位、伙伴种类、状态和场景碎片。与小记正文分开自动保存，删除小记不会删除伙伴。',
+    warning:
+      '修改 state 会影响当天小伙伴与场景。保留 generation 和成员 ID；注销账号会一并删除，整站备份包含此表。',
+    fields: ['state'],
+    delete: true,
+  },
+  journal_entries: {
+    title: '心情小记（私人）',
+    description:
+      '每个账号每天一份：心情、精力、天气、活动、短句、贴纸和涂鸦。只有本人和站长可见，不参与公开投稿或审核。',
+    warning:
+      '请在左侧“心情小记”管理记录。删除账号会永久删除该账号的全部小记，包括选择保留匿名投稿的情况；其他人的小记不受影响。整站备份包含此表。',
+  },
+  relay_workspace: {
+    title: '下一句接力',
+    description: '接龙故事、段落、独占任务、参与状态和接力设置。',
+    warning:
+      '此表由接力事务维护，请从“下一句接力”审核、编辑正文、调整设置、收回任务或删除故事。整站备份包含此表。',
+  },
   tags: {
     title: '全站标签',
     description:
@@ -75,7 +117,7 @@ const policies: Record<string, Policy> = {
   accounts: {
     title: '注册账号',
     description:
-      '用户名、联系邮箱、密码哈希和绑定的数据身份。邮箱无法用于验证。投稿仍在原有表中。',
+      '用户名、联系邮箱、密码哈希和绑定的数据身份。可用“新增记录”创建账号，正常注册显示注册账号，后台创建显示后台添加。邮箱无法用于验证。投稿仍在原有表中。',
     warning:
       '可修改用户名、联系邮箱；密码通过单独的重设入口更改，旧密码不可还原。删除可只移除账号并保留匿名数据身份，或连同身份及投稿删除。密码、恢复码哈希和身份绑定由系统维护。',
     fields: ['username', 'email'],
@@ -270,6 +312,8 @@ function rowKeys(table: DatabaseTable) {
     : table.columns.filter((column) => column.primary && !column.secret);
 }
 function identitySql(table: DatabaseTable): SQL {
+  if (['public.journal_entries', 'public.daily_habitats'].includes(table.id))
+    return sql`(select jsonb_build_object('kind','account','username',a.username) from public.accounts a where a.id=t.account_id)`;
   if (table.id === 'public.accounts')
     return sql`jsonb_build_object('kind','account','username',t.username)`;
   if (table.id === 'public.auth_sessions')
@@ -467,6 +511,9 @@ export function createDatabaseAdmin(
         '本次是永久删除，无法从回收站恢复。提交前会重新检查关联数量，数据变化后需要重新预览。',
       );
       if (table.name === 'accounts' && input.deletionMode === 'keep') {
+        messages.push(
+          '接力任务会收回，接力段落保留并解除账号关联；私人心情小记将永久删除，不能保留为匿名记录。',
+        );
         const logins = await relatedIds(
           tx,
           'auth_sessions',
@@ -474,15 +521,36 @@ export function createDatabaseAdmin(
           lock,
         );
         add('accounts', 1, 'delete');
+        const notes = await relatedIds(
+          tx,
+          'journal_entries',
+          sql`account_id=${before!.id}`,
+          lock,
+        );
+        add('journal_entries', notes.length, 'delete');
+        erasedIds.push(...notes);
+        const habitats = await relatedIds(
+          tx,
+          'daily_habitats',
+          sql`account_id=${before!.id}`,
+          lock,
+        );
+        add('daily_habitats', habitats.length, 'delete');
+        erasedIds.push(...habitats);
         add('auth_sessions', logins.length, 'delete');
         erasedIds.push(String(before!.id), ...logins);
         preserved.push(
           '原数据身份、所有投稿、互动、回执和举报；其他账号和其他用户的登录。',
+          '一起画的作品和快照随原数据身份保留。',
         );
         messages.push(
           '删除用户名、联系邮箱和登录凭据，撤销该账号所有设备登录。数据保留在原身份中；账号删除后无法再使用旧用户名和密码取回。',
         );
       } else if (table.name === 'sessions' || table.name === 'accounts') {
+        if (table.name === 'accounts')
+          messages.push(
+            '接力任务会收回；选择连带删除时，抹去该账号的接力正文并保留占位，其他人的后续段落不会删除。',
+          );
         const root = String(
           table.name === 'accounts' ? before!.user_id : before!.id,
         );
@@ -506,6 +574,29 @@ export function createDatabaseAdmin(
         );
         const ownedIds = owned.map((row) => String(row.id));
         const cascade = input.deletionMode === 'cascade';
+        // Canvas writers lock the singleton first, so use the same lock order.
+        if (lock)
+          await tx.execute(
+            sql`select id from public.shared_canvas where id=1 for update`,
+          );
+        const canvasIds = await relatedIds(
+          tx,
+          'canvas_objects',
+          sql`owner_id in ${identityList}`,
+          lock,
+        );
+        const canvasBackups =
+          await tx.execute(sql`select id::text from public.canvas_snapshots where exists(
+          select 1 from jsonb_array_elements(objects) item where (item->>'ownerId')::uuid in ${identityList}
+        ) order by id ${lock ? sql`for update` : sql``}`);
+        add('canvas_objects', canvasIds.length, 'update');
+        add('canvas_snapshots', canvasBackups.length, 'update');
+        if (canvasIds.length || canvasBackups.length)
+          messages.push(
+            cascade
+              ? '一起画中该身份的作品会删除，正文会抹除，保存过的画布快照也同步移除这些作品；其他人的画布作品不受影响。'
+              : '一起画的作品和画布快照保留，解除作者归属；删除身份后不能再作为原作者修改或擦除。',
+          );
         if (!cascade)
           detached = owned.map((row) => {
             const identity = identityRows.find(
@@ -552,6 +643,22 @@ export function createDatabaseAdmin(
         );
         add('sessions', identities.length, 'delete');
         add('accounts', associatedAccounts.length, 'delete');
+        const notes = await relatedIds(
+          tx,
+          'journal_entries',
+          sql`account_id in ${idList(associatedAccounts)}`,
+          lock,
+        );
+        add('journal_entries', notes.length, 'delete');
+        erasedIds.push(...notes);
+        const habitats = await relatedIds(
+          tx,
+          'daily_habitats',
+          sql`account_id in ${idList(associatedAccounts)}`,
+          lock,
+        );
+        add('daily_habitats', habitats.length, 'delete');
+        erasedIds.push(...habitats);
         add('auth_sessions', loginIds.length, 'delete');
         add('credentials', credentialRows.length, 'delete');
         add('content', ownedIds.length, cascade ? 'delete' : 'update');
@@ -864,6 +971,24 @@ export function createDatabaseAdmin(
             const plan = await buildImpact(tx, table, input, before, true);
             if (!input.impactToken || input.impactToken !== plan.impact.token)
               throw new DomainError('IMPACT_CHANGED', 409);
+            if (table.name === 'accounts') {
+              const [relay] = await tx
+                .select()
+                .from(relayWorkspace)
+                .where(eq(relayWorkspace.id, 1))
+                .for('update');
+              if (relay) {
+                eraseRelayAccount(
+                  relay.state,
+                  String(before!.id),
+                  input.deletionMode !== 'keep',
+                );
+                await tx
+                  .update(relayWorkspace)
+                  .set({ state: relay.state })
+                  .where(eq(relayWorkspace.id, 1));
+              }
+            }
             // Remove old content/account snapshots, rather than archiving permanently deleted data again.
             const erased = [...plan.erasedIds, JSON.stringify(input.key)];
             await tx.execute(
@@ -877,6 +1002,13 @@ export function createDatabaseAdmin(
                 sql`update public.content set owner_id=null, payload=case when payload ? 'originSnapshot' then payload else payload || jsonb_build_object('originSnapshot',${JSON.stringify(post.origin)}::jsonb) end,version=version+1,provenance=provenance || ${JSON.stringify({ adminEdited: true, editedAt: Date.now() })}::jsonb where id=${post.id}`,
               );
             }
+            for (const identity of plan.identities)
+              await postgresCanvasIdentity(
+                tx,
+                identity,
+                undefined,
+                input.deletionMode !== 'cascade',
+              );
             if (plan.identities.length)
               await tx.execute(
                 sql`delete from public.sessions where id in ${idList(plan.identities)}`,
@@ -1143,6 +1275,12 @@ export function createDatabaseAdmin(
                   values.resolution === 'resolved' ? Date.now() : null,
                 );
               }
+            } else if (table.name === 'daily_habitats') {
+              const { habitatStateSchema } =
+                await import('@snh/contracts/companions');
+              set('state', habitatStateSchema.parse(values.state), true);
+              set('updated_at', Date.now());
+              bump();
             } else if (table.name === 'site_controls') {
               set('config', siteConfigSchema.parse(values.config), true);
               bump();

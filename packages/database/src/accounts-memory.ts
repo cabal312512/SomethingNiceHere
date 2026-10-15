@@ -2,6 +2,8 @@ import type { Store } from './memory';
 import type { AccountRepository } from '@snh/domain/accounts';
 import { DomainError, publicOrigin } from '@snh/domain';
 import { profileSchema } from '@snh/contracts';
+import { eraseRelayAccount } from '@snh/domain/relay';
+import { memoryCanvasIdentity } from './canvas-identity';
 
 export function memoryAccounts(
   get: () => Store,
@@ -36,6 +38,13 @@ export function memoryAccounts(
     };
   };
   return {
+    async adminCreate(a){
+      if(s().accounts!.some(row=>row.username===a.username))throw new DomainError('USERNAME_UNAVAILABLE',409);
+      const identity={id:a.userId,tokenHash:'account:'+a.id,createdAt:a.createdAt,expiresAt:0,profile:profileSchema.parse({}),geo:{},provenance:{origin:'admin' as const,adminEdited:false,editedAt:null}};
+      s().sessions.push(identity);s().accounts!.push(structuredClone(a));
+      try{await persist()}catch(error){s().sessions=s().sessions.filter(u=>u.id!==a.userId);s().accounts=s().accounts!.filter(row=>row.id!==a.id);throw error}
+      return structuredClone(a);
+    },
     async byUsername(name) {
       return structuredClone(s().accounts!.find((a) => a.username === name));
     },
@@ -154,6 +163,7 @@ export function memoryAccounts(
       }
       invalidate(guestId);
       from.mergedIntoId = a.userId;
+      memoryCanvasIdentity(s(), guestId, a.userId);
       await persist();
       return result;
     },
@@ -190,12 +200,17 @@ export function memoryAccounts(
     },
     async close(id, version, mode, tokenHash) {
       const a = account(id, version);
+      // Private notes cannot be retained as anonymous public data.
+      s().journal = s().journal?.filter((e) => e.accountId !== id);
+      s().habitats = s().habitats?.filter((e) => e.accountId !== id);
+      if (s().relay) eraseRelayAccount(s().relay!, id, mode !== 'keep');
       const u = s().sessions.find((u) => u.id === a.userId)!;
       s().accounts = s().accounts!.filter((v) => v.id !== id);
       s().authSessions = s().authSessions!.filter((l) => l.accountId !== id);
       invalidate(u.id);
       if (mode === 'keep') u.tokenHash = tokenHash;
       else {
+        memoryCanvasIdentity(s(), u.id);
         const posts = new Set(
           s()
             .content.filter((c) => c.ownerId === u.id)
