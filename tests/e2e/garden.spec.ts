@@ -251,7 +251,8 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole('button', { name: /気持ちを、ふわりと/ }).click();
+  await page.goto('/ja/?place=plaza');
+  await page.locator('.game-entry-arrow').click();
   const playSpace = page.getByRole('application', { name: '自由に遊ぶ' });
   await playSpace.focus();
   await page.keyboard.press('Space');

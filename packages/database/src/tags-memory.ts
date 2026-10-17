@@ -1,5 +1,5 @@
 import { normalizeTerm, type TagRecord } from '@snh/contracts';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import {
   draftTag,
   editedTag,

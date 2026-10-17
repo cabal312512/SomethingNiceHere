@@ -19,7 +19,7 @@ import type {
   DatabaseMutation,
   DatabaseImpact,
 } from '@snh/contracts/admin';
-import { DomainError } from './index';
+import { DomainError } from './errors';
 export interface AdminRepository {
   database?: {
     catalog(): Promise<DatabaseCatalog>;

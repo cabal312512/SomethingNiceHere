@@ -1,27 +1,24 @@
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import type { JournalRepository } from '@snh/domain/journal';
 import type { Store } from './memory';
+import { SerialQueue } from './serial-queue';
 export function memoryJournal(
   get: () => Store,
   persist: () => Promise<void>,
 ): JournalRepository {
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = new SerialQueue();
   const mutate = <T>(operation: () => T): Promise<T> => {
-    const pending = queue
-      .catch(() => {})
-      .then(async () => {
-        const before = structuredClone(get().journal ?? []);
-        try {
-          const result = operation();
-          await persist();
-          return structuredClone(result);
-        } catch (error) {
-          get().journal = before;
-          throw error;
-        }
-      });
-    queue = pending;
-    return pending;
+    return queue.run(async () => {
+      const before = structuredClone(get().journal ?? []);
+      try {
+        const result = operation();
+        await persist();
+        return structuredClone(result);
+      } catch (error) {
+        get().journal = before;
+        throw error;
+      }
+    });
   };
   return {
     async count(accountId) {

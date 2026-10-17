@@ -1,0 +1,425 @@
+.plaza-core:has(.core-world) {
+  background: linear-gradient(145deg, #edffff0d, #d8faff03 70%, #cdf8d408);
+  touch-action: none;
+}
+.core-world {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: layout paint;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  --core-scale: 1;
+  --core-height: 600px;
+}
+.plaza-core:has(.core-world-burrow) {
+  background: transparent;
+}
+.core-world-surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1000px;
+  transform: scale(var(--core-scale));
+  transform-origin: 0 0;
+  isolation: isolate;
+}
+.core-prop-pendant[data-detached='true'] .burrow-lamp-glow {
+  opacity: 0;
+}
+.core-prop-pendant[data-detached='true'] .burrow-lamp-bulb {
+  fill: #d1d9d6;
+  stroke: #e3e8de;
+}
+.burrow-lamp-glow {
+  animation: burrow-lamp-breathe 5s ease-in-out infinite;
+  transform-origin: 100px 140px;
+}
+@keyframes burrow-lamp-breathe {
+  50% {
+    opacity: 0.7;
+  }
+}
+.core-scene-switch {
+  position: absolute;
+  z-index: 8;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 5px;
+  border: 1px solid #f3ffff8c;
+  border-radius: 8px;
+  color: #6298a2;
+  background: linear-gradient(145deg, #effffb42, #d8efff18);
+  box-shadow:
+    inset 0 1px 1px #ffffff80,
+    0 2px 5px #296a760c;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    translate 0.18s,
+    box-shadow 0.18s;
+}
+.core-scene-switch::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 11px;
+}
+.core-scene-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  width: 7px;
+  height: 1px;
+  border-radius: 2px;
+  background: #ffffff80;
+  pointer-events: none;
+}
+.core-scene-switch svg {
+  width: 100%;
+  height: 100%;
+  transition: rotate 0.2s;
+}
+.core-scene-switch:hover {
+  background: #effffb80;
+  box-shadow:
+    inset 0 1px 1px white,
+    0 3px 10px #296a7620;
+}
+.core-scene-switch:hover svg {
+  rotate: -8deg;
+}
+.core-scene-switch:active {
+  translate: 0 1px;
+}
+.core-scene-switch:focus-visible {
+  outline: 2px solid #effff4;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .core-scene-switch {
+    top: 7px;
+    left: 7px;
+    width: 21px;
+    height: 21px;
+    padding: 4px;
+    border-radius: 7px;
+  }
+}
+.core-backdrop,
+.core-foreground,
+.core-entities,
+.core-shadows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.core-backdrop {
+  z-index: 0;
+  pointer-events: none;
+}
+.core-shadows {
+  z-index: 1;
+  pointer-events: none;
+}
+.core-contact-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #4b7769a3, transparent 72%);
+  transform-origin: 50% 50%;
+}
+.core-entities {
+  z-index: 3;
+  pointer-events: none;
+}
+.core-entity {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  cursor: grab;
+  outline: none;
+  transform-origin: 50% 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.core-entity.is-held {
+  cursor: grabbing;
+  z-index: 4;
+}
+.core-entity:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px dashed #397f8dbf;
+  border-radius: 15px;
+  pointer-events: none;
+}
+.core-object-art,
+.core-object-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.core-object-art > svg {
+  pointer-events: none;
+}
+.core-entity:not(.core-companion) .core-object-art {
+  opacity: 1;
+}
+.core-entity:not(.core-companion) .core-object-art [stroke],
+.core-mill-rotor [stroke] {
+  stroke-opacity: 1;
+}
+.core-mill-rotor {
+  opacity: 1;
+}
+.core-object-art > .companion-art {
+  filter: none;
+}
+.core-entity.is-hit:not(.core-companion) > .core-object-art {
+  animation: core-hit 0.18s ease-out;
+}
+@keyframes core-hit {
+  0%,
+  35% {
+    opacity: 0.6;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  70% {
+    opacity: 1;
+    filter: brightness(1.2);
+  }
+  100% {
+    filter: none;
+  }
+}
+.core-prop-sun::before {
+  content: '';
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe68c5c, transparent 68%);
+  pointer-events: none;
+  animation: core-sun-halo 5s ease-in-out infinite;
+}
+.core-sun-rays {
+  transform-origin: 100px 100px;
+  animation: core-sun-rays 50s linear infinite;
+}
+.core-sun-face[data-expression='idle'] .companion-eyes {
+  animation: companion-blink 5.5s ease-in-out -1.7s infinite;
+}
+.core-sun-face .companion-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.core-castle-flag {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: core-flag 4s ease-in-out infinite;
+}
+@keyframes core-flag {
+  50% {
+    transform: skewY(-5deg) scaleX(0.95);
+  }
+}
+.core-tea-steam {
+  animation: core-tea-steam 4s ease-in-out infinite;
+}
+@keyframes core-tea-steam {
+  50% {
+    opacity: 0.3;
+    translate: 0 -4px;
+  }
+}
+@keyframes core-sun-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes core-sun-halo {
+  50% {
+    opacity: 0.6;
+    transform: scale(1.15);
+  }
+}
+.core-mill-rotor {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  width: 166%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+.core-mill-rotor svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.core-mill-rotor svg g,
+.core-mill-rotor svg circle,
+.core-mill-rotor svg path {
+  pointer-events: visiblePainted;
+  cursor: grab;
+}
+.core-mill-rotor svg circle {
+  pointer-events: all;
+}
+.core-fragment .core-object-art {
+  overflow: hidden;
+  border-radius: 2px;
+}
+.core-fragment .core-object-art > svg {
+  overflow: hidden;
+}
+.core-foreground {
+  z-index: 4;
+  pointer-events: none;
+}
+.core-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+.core-cloud-sleep {
+  position: absolute;
+  right: 3%;
+  top: 10%;
+  width: 32px;
+  height: 24px;
+  pointer-events: none;
+  display: none;
+}
+.core-companion[data-motion='sleep'] .core-cloud-sleep {
+  display: block;
+}
+.core-cloud-sleep i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border: 1.3px solid #7aabc0;
+  border-radius: 50%;
+  animation: core-sleep 3.6s ease-in-out infinite;
+}
+.core-cloud-sleep i:nth-child(2) {
+  left: 10px;
+  top: -8px;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.6s;
+}
+.core-cloud-sleep i:nth-child(3) {
+  left: 22px;
+  top: -18px;
+  width: 8px;
+  height: 8px;
+  animation-delay: 1.2s;
+}
+@keyframes core-sleep {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(3px);
+  }
+  50% {
+    opacity: 0.65;
+    transform: translateY(-4px);
+  }
+}
+.core-dialogues {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.core-chat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.core-sea-wave {
+  animation: core-waves 7s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+.core-sea-wave.wave-1 {
+  animation-delay: -2s;
+}
+.core-sea-wave.wave-2 {
+  animation-delay: -4s;
+}
+.core-sea-wave.wave-3 {
+  animation-delay: -1s;
+}
+@keyframes core-waves {
+  50% {
+    transform: translate(-12px, 3px);
+    opacity: 0.38;
+  }
+}
+.core-grass-tuft {
+  animation: core-grass 6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.core-low-ripple {
+  animation: core-low-ripple 13s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.core-low-ripple.ripple-front {
+  animation-duration: 17s;
+  animation-delay: -7s;
+}
+@keyframes core-low-ripple {
+  50% {
+    transform: translate(-9px, 2px) scaleY(0.94);
+  }
+}
+@keyframes core-grass {
+  50% {
+    transform: skewX(-7deg);
+  }
+}
+.core-world.has-sun-burst .core-backdrop {
+  animation: core-warmth 0.9s ease-out;
+}
+@keyframes core-warmth {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@media (max-width: 600px) {
+  .core-contact-shadow {
+    height: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .core-world * {
+    animation: none !important;
+  }
+  .core-cloud-sleep i {
+    opacity: 0.55;
+  }
+}

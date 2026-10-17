@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./errors": "./src/errors.ts",
     "./canvas": "./src/canvas.ts",
     "./companion-state": "./src/companion-state.ts",
     "./journal": "./src/journal.ts",

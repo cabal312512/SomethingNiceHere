@@ -5,6 +5,42 @@
   overflow: visible;
   pointer-events: none;
 }
+.companion-lantern-aura {
+  animation: companion-lantern-breathe 4.8s ease-in-out infinite;
+  transform-origin: 50px 66px;
+}
+.companion-lantern .companion-lamp-light {
+  animation: companion-lantern-light 5s ease-in-out infinite;
+}
+@keyframes companion-lantern-breathe {
+  50% {
+    opacity: 0.58;
+    scale: 1.07;
+  }
+}
+@keyframes companion-lantern-light {
+  50% {
+    opacity: 0.6;
+  }
+}
+.is-hit .companion-art {
+  animation: companion-hit-flash 0.18s ease-out;
+}
+@keyframes companion-hit-flash {
+  0%,
+  35% {
+    opacity: 0.6;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  70% {
+    opacity: 1;
+    filter: brightness(1.2);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
 .companion-art .companion-eyes {
   transform-origin: 50px 58px;
 }

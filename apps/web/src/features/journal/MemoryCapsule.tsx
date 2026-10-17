@@ -14,8 +14,10 @@ import { CompanionArt } from '../companions/CompanionArt';
 import { HabitatArt, CapsuleShell } from '../companions/HabitatArt';
 import { HabitatWorld, type HabitatEntity } from '../companions/habitat-world';
 import { Icon } from '../../components/Icon';
+import { FeatureGate } from '../../components/FeatureGate';
 import { localDay } from './copy';
 import '../companions/companions.css';
+import '../companions/companion-chat.css';
 
 const copy = {
   zh: {
@@ -340,12 +342,14 @@ export function MemoryCapsule({
   locale,
   disabled,
   writable,
+  featureDisabled = false,
 }: {
   day: string;
   accountId: string | null;
   locale: Locale;
   disabled: boolean;
   writable: boolean;
+  featureDisabled?: boolean;
 }) {
   const t = copy[locale],
     host = useRef<HTMLDivElement>(null),
@@ -371,6 +375,7 @@ export function MemoryCapsule({
   const saveRef = useRef<() => Promise<void>>(async () => {});
   const breakRef = useRef<() => Promise<void>>(async () => {});
   async function flush() {
+    if (featureDisabled) return;
     const requestEpoch = epoch.current;
     if (lock.current) {
       dirty.current = true;
@@ -431,6 +436,12 @@ export function MemoryCapsule({
   }
   saveRef.current = flush;
   useEffect(() => {
+    world.current?.setLocale(locale);
+  }, [locale]);
+  useEffect(() => {
+    if (featureDisabled) world.current?.up(true);
+  }, [featureDisabled]);
+  useEffect(() => {
     epoch.current++;
     active.current = true;
     let cancelled = false;
@@ -455,6 +466,7 @@ export function MemoryCapsule({
       () => {
         void breakRef.current();
       },
+      locale,
     );
     world.current = simulation;
     async function load() {
@@ -617,6 +629,7 @@ export function MemoryCapsule({
     }
   }
   async function openMachine() {
+    if (featureDisabled) return;
     const requestEpoch = epoch.current;
     setBusy(true);
     setError('');
@@ -685,9 +698,12 @@ export function MemoryCapsule({
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   return (
-    <section
+    <FeatureGate
+      as="section"
+      locale={locale}
+      disabled={featureDisabled}
       className={`j-card j-memory j-habitat ${hatching ? 'is-hatching' : ''}`}
-      aria-label={t.title}
+      label={t.title}
     >
       <div className="j-card-label habitat-heading">
         <h2>{t.title}</h2>
@@ -845,6 +861,21 @@ export function MemoryCapsule({
             )}
           </div>
         ))}
+        <div className="companion-dialogues">
+          {entities
+            .filter((entity) => entity.bubble)
+            .map((entity) => (
+              <span
+                key={`${entity.id}-${entity.bubble}`}
+                className="companion-chat"
+                data-kind={entity.member?.kind}
+                data-speaker={entity.id}
+                ref={(node) => world.current?.bindBubble(entity.id, node)}
+              >
+                {entity.bubble}
+              </span>
+            ))}
+        </div>
         <aside
           className={`habitat-profile ${definition ? 'has-companion' : ''} ${definition?.rare ? 'is-rare' : ''}`}
           aria-label={t.intro}
@@ -948,6 +979,6 @@ export function MemoryCapsule({
           </span>
         )}
       </div>
-    </section>
+    </FeatureGate>
   );
 }

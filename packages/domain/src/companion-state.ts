@@ -9,7 +9,7 @@ import {
   type HabitatState,
   type HabitatObject,
 } from '@snh/contracts/companions';
-import { DomainError } from './index';
+import { DomainError } from './errors';
 
 export function chooseCompanion(
   random: () => number = Math.random,

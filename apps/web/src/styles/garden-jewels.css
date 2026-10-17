@@ -237,20 +237,6 @@
   display: block;
   margin: 0;
 }
-.header-tool .play-mark > path {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.5s var(--ease);
-}
-.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(1) {
-  transform: translate(-1px, 1px) rotate(-12deg);
-}
-.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(2) {
-  transform: translate(1px, 1px) rotate(14deg);
-}
-.game-button:is(:hover, :focus-visible) .play-mark > path:nth-child(3) {
-  transform: translateY(-2px) rotate(-8deg);
-}
 .pocket-keepsake {
   transform-origin: 18px 20px;
   transition: transform 0.55s var(--ease);
@@ -846,8 +832,7 @@
     border-radius: 50%;
     padding: 0;
   }
-  .header-tool > svg,
-  .game-button .play-mark {
+  .header-tool > svg {
     width: 28px;
     height: 28px;
   }

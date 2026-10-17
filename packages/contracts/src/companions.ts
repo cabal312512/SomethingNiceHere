@@ -51,7 +51,7 @@ export const companionCatalog = {
     shade: '#819fcf',
     weight: 12,
     personality: '温和 · 爱发呆',
-    description: '蓬松的小云，偶尔会把自己飘离地面。',
+    description: '慢慢飘的小云。偶尔落地，睡着后要碰一下才醒。',
     hp: 600,
     rare: false,
   },

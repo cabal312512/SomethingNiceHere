@@ -182,14 +182,18 @@
 }
 .habitat-entity.entity-companion {
   z-index: 4;
+  filter: none;
 }
 .habitat-entity.is-legendary {
-  filter: drop-shadow(0 0 5px #9effd957) drop-shadow(0 2px 1px #367c851c);
+  filter: none;
 }
 .habitat-entity.is-held {
   cursor: grabbing;
   z-index: 9;
   filter: drop-shadow(0 5px 3px #387e7c30);
+}
+.habitat-entity.entity-companion.is-held {
+  filter: none;
 }
 .habitat-entity:focus-visible:after {
   content: '';
@@ -201,6 +205,9 @@
 }
 .habitat-entity.is-hit {
   filter: brightness(1.4);
+}
+.habitat-entity.entity-companion.is-hit {
+  filter: none;
 }
 .habitat-machine {
   position: relative;

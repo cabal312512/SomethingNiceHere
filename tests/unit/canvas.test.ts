@@ -503,6 +503,43 @@ describe('canvas WebSocket transport', () => {
     giant.ws.send('x'.repeat(25 * 1024));
     expect(await giantClosed).toBe(1009);
   });
+  it('stops an already connected WebSocket when disabled and resumes it without losing works', async () => {
+    const actor = await guest(),
+      client = await connect(actor);
+    const original = await repo.canvas.read();
+    await repo.canvas.atomic((tx) =>
+      administerCanvas(tx, {
+        action: 'settings',
+        revision: tx.board.revision,
+        settings: { ...tx.board.settings, enabled: false },
+      }),
+    );
+    hub.notify();
+    await client.wait(
+      (m) =>
+        m.type === 'sync-start' && !(m.board as CanvasBoard).settings.enabled,
+    );
+    const rejected = note(original.board.epoch);
+    client.ws.send(JSON.stringify(rejected));
+    expect(
+      await client.wait((m) => m.requestId === rejected.requestId),
+    ).toMatchObject({ code: 'CANVAS_FROZEN' });
+    expect((await repo.canvas.read()).objects).toEqual(original.objects);
+    await repo.canvas.atomic((tx) =>
+      administerCanvas(tx, {
+        action: 'settings',
+        revision: tx.board.revision,
+        settings: { ...tx.board.settings, enabled: true },
+      }),
+    );
+    hub.notify();
+    const allowed = note(original.board.epoch);
+    client.ws.send(JSON.stringify(allowed));
+    expect(
+      await client.wait((m) => m.requestId === allowed.requestId),
+    ).toMatchObject({ type: 'ack' });
+    client.ws.close();
+  });
   it('pushes freeze state immediately and blocks writes after credential revocation or during backup maintenance', async () => {
     const a = await guest(),
       c = await connect(a);

@@ -1,6 +1,7 @@
 import type { Store } from './memory';
 import type { AccountRepository } from '@snh/domain/accounts';
-import { DomainError, publicOrigin } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { publicOrigin } from '@snh/domain';
 import { profileSchema } from '@snh/contracts';
 import { eraseRelayAccount } from '@snh/domain/relay';
 import { memoryCanvasIdentity } from './canvas-identity';

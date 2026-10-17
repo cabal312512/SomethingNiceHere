@@ -6,6 +6,8 @@ import { Icon } from '../../components/Icon';
 import { accountCopy, accountError } from './account-copy';
 import { HelpHint } from './HelpHint';
 import { AccountWelcomeArt } from './AccountWelcomeArt';
+import { FeatureCover } from '../../components/FeatureGate';
+import { useSiteSettings } from '../../lib/site-controls';
 
 export function AccountPane({
   locale,
@@ -24,9 +26,11 @@ export function AccountPane({
   setCode: (code: string) => void;
   initialChallenge?: { challenge: string; image: string };
 }) {
+  const { registrationEnabled } = useSiteSettings();
   const t = accountCopy(locale),
     a = context.account;
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
+  const registrationClosed = mode === 'register' && !registrationEnabled;
   const [username, setUsername] = useState(''),
     [password, setPassword] = useState(''),
     [repeat, setRepeat] = useState(''),
@@ -47,6 +51,7 @@ export function AccountPane({
     [closeMode, setCloseMode] = useState<'keep' | 'erase'>('keep');
   const requestId = useRef(0);
   const firstChallenge = useRef(true);
+  const previousRegistrationEnabled = useRef(registrationEnabled);
   useEffect(() => {
     setEmail(a?.email ?? '');
   }, [a?.id, a?.email]);
@@ -54,6 +59,7 @@ export function AccountPane({
     const id = ++requestId.current;
     setChallenge(null);
     setCaptcha('');
+    if (registrationClosed) return;
     try {
       const image = await api.captcha(mode);
       if (requestId.current === id) setChallenge(image);
@@ -76,6 +82,16 @@ export function AccountPane({
       requestId.current++;
     };
   }, [a?.id, mode]);
+  useEffect(() => {
+    const changed = previousRegistrationEnabled.current !== registrationEnabled;
+    previousRegistrationEnabled.current = registrationEnabled;
+    if (!changed || a || mode !== 'register') return;
+    requestId.current++;
+    setCaptcha('');
+    setError('');
+    if (registrationEnabled) void refresh();
+    else setChallenge(null);
+  }, [registrationEnabled, a?.id, mode]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -91,7 +107,7 @@ export function AccountPane({
   }
   async function authenticate(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!challenge) return;
+    if (!challenge || registrationClosed) return;
     if (mode !== 'login' && password !== repeat) {
       setError(t.mismatch);
       return;
@@ -235,121 +251,130 @@ export function AccountPane({
             ))}
           </div>
           <form
-            className="account-form"
+            className={`account-form feature-gate ${registrationClosed ? 'feature-disabled' : ''}`}
             data-mode={mode}
             onSubmit={(event) => void authenticate(event)}
           >
-            {mode === 'reset' && <h3>{t.reset}</h3>}
-            <label className="account-field">
-              <span>{t.username}</span>
-              <input
-                required
-                name="username"
-                aria-label={t.username}
-                autoComplete="username"
-                minLength={3}
-                maxLength={24}
-                pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,23}"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                aria-describedby="username-hint"
-              />
-              {mode === 'register' && (
-                <small id="username-hint">{t.usernameHint}</small>
-              )}
-            </label>
-            {mode === 'reset' && (
+            <div
+              className="feature-gate-content"
+              inert={registrationClosed || undefined}
+            >
+              {mode === 'reset' && <h3>{t.reset}</h3>}
               <label className="account-field">
-                <span>{t.recovery}</span>
+                <span>{t.username}</span>
                 <input
                   required
-                  autoComplete="off"
-                  maxLength={64}
-                  minLength={64}
-                  pattern="[a-fA-F0-9]{64}"
-                  value={recovery}
-                  onChange={(e) => setRecovery(e.target.value)}
+                  name="username"
+                  aria-label={t.username}
+                  autoComplete="username"
+                  minLength={3}
+                  maxLength={24}
+                  pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,23}"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  aria-describedby="username-hint"
                 />
+                {mode === 'register' && (
+                  <small id="username-hint">{t.usernameHint}</small>
+                )}
               </label>
-            )}
-            {pass(
-              mode === 'reset' ? t.newPassword : t.password,
-              password,
-              setPassword,
-              mode !== 'login',
-            )}
-            {mode !== 'login' &&
-              pass(t.confirmPassword, repeat, setRepeat, true)}
-            <label className="account-field">
-              <span>{t.captcha}</span>
-              <span className="captcha-row">
-                <button
-                  type="button"
-                  className="captcha-image"
-                  aria-label={t.refresh}
-                  aria-busy={!challenge}
-                  disabled={busy}
-                  onClick={() => void refresh()}
-                >
-                  {challenge ? (
-                    <img
-                      src={challenge.image}
-                      alt={t.captcha}
-                      width="148"
-                      height="48"
-                    />
-                  ) : (
-                    <span className="captcha-loading" aria-hidden="true" />
-                  )}
-                  <span className="captcha-refresh" aria-hidden="true">
-                    <Icon name="refresh" size={15} />
-                  </span>
-                </button>
-                <input
-                  required
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={8}
-                  value={captcha}
-                  aria-label={t.captchaHint}
-                  onChange={(e) => setCaptcha(e.target.value)}
-                />
-              </span>
-            </label>
-            {mode === 'register' && (
-              <label className="account-check">
-                <input
-                  type="checkbox"
-                  checked={merge}
-                  onChange={(e) => setMerge(e.target.checked)}
-                />
-                <span>{t.upgrade}</span>
+              {mode === 'reset' && (
+                <label className="account-field">
+                  <span>{t.recovery}</span>
+                  <input
+                    required
+                    autoComplete="off"
+                    maxLength={64}
+                    minLength={64}
+                    pattern="[a-fA-F0-9]{64}"
+                    value={recovery}
+                    onChange={(e) => setRecovery(e.target.value)}
+                  />
+                </label>
+              )}
+              {pass(
+                mode === 'reset' ? t.newPassword : t.password,
+                password,
+                setPassword,
+                mode !== 'login',
+              )}
+              {mode !== 'login' &&
+                pass(t.confirmPassword, repeat, setRepeat, true)}
+              <label className="account-field">
+                <span>{t.captcha}</span>
+                <span className="captcha-row">
+                  <button
+                    type="button"
+                    className="captcha-image"
+                    aria-label={t.refresh}
+                    aria-busy={!challenge}
+                    disabled={busy}
+                    onClick={() => void refresh()}
+                  >
+                    {challenge ? (
+                      <img
+                        src={challenge.image}
+                        alt={t.captcha}
+                        width="148"
+                        height="48"
+                      />
+                    ) : (
+                      <span className="captcha-loading" aria-hidden="true" />
+                    )}
+                    <span className="captcha-refresh" aria-hidden="true">
+                      <Icon name="refresh" size={15} />
+                    </span>
+                  </button>
+                  <input
+                    required
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={8}
+                    value={captcha}
+                    aria-label={t.captchaHint}
+                    onChange={(e) => setCaptcha(e.target.value)}
+                  />
+                </span>
               </label>
-            )}
-            <div className="account-actions">
-              <button className="button primary" disabled={busy || !challenge}>
-                {t[mode]}
-                <Icon name="arrow" size={17} />
-              </button>
-              {mode === 'login' ? (
+              {mode === 'register' && (
+                <label className="account-check">
+                  <input
+                    type="checkbox"
+                    checked={merge}
+                    onChange={(e) => setMerge(e.target.checked)}
+                  />
+                  <span>{t.upgrade}</span>
+                </label>
+              )}
+              <div className="account-actions">
                 <button
-                  type="button"
-                  className="text-button"
-                  disabled={busy}
-                  onClick={() => setMode('reset')}
+                  className="button primary"
+                  disabled={busy || !challenge}
                 >
-                  {t.forgot}
+                  {t[mode]}
+                  <Icon name="arrow" size={17} />
                 </button>
-              ) : mode === 'reset' ? (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => setMode('login')}
-                >
-                  {t.back}
-                </button>
-              ) : null}
+                {mode === 'login' ? (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={busy}
+                    onClick={() => setMode('reset')}
+                  >
+                    {t.forgot}
+                  </button>
+                ) : mode === 'reset' ? (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => setMode('login')}
+                  >
+                    {t.back}
+                  </button>
+                ) : null}
+              </div>
             </div>
+            {registrationClosed && <FeatureCover locale={locale} />}
           </form>
         </section>
       ) : (

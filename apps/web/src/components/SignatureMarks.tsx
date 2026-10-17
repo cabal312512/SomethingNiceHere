@@ -61,46 +61,6 @@ export function BrandMark() {
   );
 }
 
-export function PlayMark() {
-  return (
-    <svg
-      className="play-mark"
-      viewBox="0 0 36 36"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M6 18c-1 0-3 7-2 10 1 4 10 4 12 1s0-11-3-12Z"
-        fill="#a7ede3"
-        stroke="#278294"
-        strokeWidth="1.25"
-      />
-      <path
-        d="M22 16c3-2 10 3 10 7s-5 8-9 7-7-9-1-14Z"
-        fill="#ddfff4"
-        stroke="#278294"
-        strokeWidth="1.25"
-      />
-      <path
-        d="M15 4c4-1 8 2 8 6s-4 7-8 6-6-10 0-12Z"
-        fill="#eaffff"
-        stroke="#278294"
-        strokeWidth="1.25"
-      />
-      <path
-        d="m8 21 3-1m13 0 3 2M15 7l3-1"
-        stroke="white"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="m29 5 .7 2.3L32 8l-2.3.7L29 11l-.7-2.3L26 8l2.3-.7Z"
-        fill="#eaffff"
-      />
-    </svg>
-  );
-}
-
 export function LanguageMark() {
   return (
     <svg

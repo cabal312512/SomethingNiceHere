@@ -1,7 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Server } from 'node:http';
 import type { Repository } from '@snh/domain';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import { applyCanvasCommand } from '@snh/domain/canvas';
 import {
   canvasCommandSchema,

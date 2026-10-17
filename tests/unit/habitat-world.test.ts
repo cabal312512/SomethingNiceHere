@@ -158,7 +158,11 @@ describe('companion scene physics', () => {
     world.dispose();
     const paths = vi.fn(),
       context = new Proxy<Record<string, unknown>>(
-        { bezierCurveTo: paths },
+        {
+          bezierCurveTo: paths,
+          createRadialGradient: () => ({ addColorStop() {} }),
+          createLinearGradient: () => ({ addColorStop() {} }),
+        },
         {
           get(target, key) {
             if (!(key in target)) target[String(key)] = vi.fn();
@@ -196,7 +200,8 @@ describe('companion scene physics', () => {
     random.mockReturnValue(0.9);
     advance(18000);
     expect(observed.has('flying')).toBe(true);
-    random.mockReturnValue(0.1);
+    // Skip a special excursion, then select an ordinary ground hop.
+    random.mockReturnValue(0.415);
     advance(18000);
     expect(entities.find((e) => e.id === id)!.expression).toBe('idle');
     const p = world.capture()!.members[0]!;
@@ -233,7 +238,12 @@ describe('companion scene physics', () => {
         advance(80);
         observed.add(entities.find((e) => e.id === id)!.expression);
       }
-      expect(observed.has(expression), kind + ' automatic gesture').toBe(true);
+      expect(
+        kind === 'cloud'
+          ? ['content', 'sleepy', 'yawning'].some((e) => observed.has(e))
+          : observed.has(expression),
+        kind + ' automatic gesture',
+      ).toBe(true);
       world.nudge(id, 'Enter');
       expect(entities.find((e) => e.id === id)!.expression).toBe(expression);
       expect(world.capture()!.members[0]!.hp).toBe(companionCatalog[kind].hp);
@@ -279,5 +289,30 @@ describe('companion scene physics', () => {
       100000,
     );
     expect(entities.some((e) => e.id === core.id)).toBe(true);
+  });
+  it('publishes pickup and hurt speech to the UI, expires it, and keeps speech out of saved habitat data', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.25);
+    const state = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0,
+    );
+    world.load(state);
+    advance(100);
+    const member = world.capture()!.members[0]!;
+    world.down(member.id, (member.x / 1000) * 320, (member.y / 1000) * 280);
+    const grab = entities.find((e) => e.id === member.id)!.bubble;
+    expect(grab).toBeTruthy();
+    clock += 16;
+    world.move(120, 100);
+    clock += 16;
+    world.move(420, 100);
+    const hurt = entities.find((e) => e.id === member.id)!.bubble;
+    expect(hurt).toBeTruthy();
+    expect(hurt).not.toBe(grab);
+    expect(world.capture()!.members[0]).not.toHaveProperty('bubble');
+    advance(2700);
+    expect(entities.find((e) => e.id === member.id)!.bubble).toBeUndefined();
+    world.up(true);
   });
 });

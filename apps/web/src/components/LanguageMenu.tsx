@@ -4,7 +4,7 @@ import type { Locale } from '@snh/contracts';
 import { localePath } from '@snh/shared';
 import { LanguageMark } from './SignatureMarks';
 
-const languages = [
+export const languages = [
   { value: 'zh', label: '中文', lang: 'zh-CN' },
   { value: 'en', label: 'English', lang: 'en' },
   { value: 'ja', label: '日本語', lang: 'ja' },

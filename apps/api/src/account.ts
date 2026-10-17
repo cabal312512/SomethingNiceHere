@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Repository } from '@snh/domain';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import type { AppConfig } from '@snh/config';
 import {
   accountView,
@@ -31,6 +31,7 @@ import {
 } from './security';
 import { createCaptcha, checkCaptcha } from './captcha';
 import type { Context } from 'hono';
+import { requireAccount } from './request-account';
 
 let dummy: Promise<string> | undefined;
 function device(ua: string) {
@@ -62,13 +63,12 @@ export function createAccountApp(
   address: (r: Request) => string,
 ) {
   const app = new Hono<ApiEnv>();
-  const requireAccount = (c: Context<ApiEnv>) => {
-    const a = c.get('account');
-    if (!a || !c.get('login')) throw new DomainError('ACCOUNT_REQUIRED', 403);
-    return a;
-  };
   const anonymous = (c: Context<ApiEnv>) => {
     if (c.get('account')) throw new DomainError('ALREADY_SIGNED_IN', 409);
+  };
+  const requireRegistration = async () => {
+    if (!(await repo.admin.controls()).config.registrationEnabled)
+      throw new DomainError('REGISTRATION_DISABLED', 403);
   };
   const limit = async (
     c: Context<ApiEnv>,
@@ -146,6 +146,7 @@ export function createAccountApp(
       const purpose = captchaPurposeSchema.parse(
         c.req.query('purpose') ?? 'login',
       );
+      if (purpose === 'register') await requireRegistration();
       return c.json(
         await createCaptcha(
           config.SESSION_SECRET,
@@ -156,6 +157,7 @@ export function createAccountApp(
     })
     .post('/register', async (c) => {
       anonymous(c);
+      await requireRegistration();
       const input = accountRegisterSchema.parse(await c.req.json());
       await limit(c, 'register');
       await checkCaptcha(
@@ -182,6 +184,7 @@ export function createAccountApp(
         recoveryUpdatedAt: now,
       };
       const session = await login(c, account);
+      await requireRegistration();
       const created = await repo.accounts.register(
         c.get('session').id,
         account,

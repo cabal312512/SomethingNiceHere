@@ -23,7 +23,11 @@ function download(blob: Blob, name: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export default function CanvasAdmin() {
+export default function CanvasAdmin({
+  onFeatures,
+}: {
+  onFeatures: () => void;
+}) {
   const [board, setBoard] = useState<CanvasBoard>(),
     [objects, setObjects] = useState<CanvasObject[]>([]),
     [snapshots, setSnapshots] = useState<State['snapshots']>([]),
@@ -171,28 +175,7 @@ export default function CanvasAdmin() {
               >
                 {board.settings.frozen ? '解除冻结' : '冻结修改'}
               </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    board.settings.enabled &&
-                    !confirm(
-                      '关闭后，前台暂时不能进入和修改，已有作品及快照全部保留。重新开放后恢复可见。',
-                    )
-                  )
-                    return;
-                  void act({
-                    action: 'settings',
-                    revision: board.revision,
-                    settings: {
-                      ...board.settings,
-                      enabled: !board.settings.enabled,
-                    },
-                  });
-                }}
-              >
-                {board.settings.enabled ? '关闭入口' : '重新开放'}
-              </button>
+              <button onClick={onFeatures}>功能开放设置 ↗</button>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

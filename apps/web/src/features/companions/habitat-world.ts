@@ -1,3 +1,18 @@
+import {
+  driveCompanionRoll,
+  isRollingCompanion,
+} from './companion-locomotion.js';
+import {
+  emitCompanionAccent,
+  emitCompanionBurst,
+  emitSproutSplash,
+  emitSproutTrail,
+  paintCompanionParticles,
+  paintSproutOrbit,
+  paintSproutDash,
+  type CompanionParticle as Particle,
+  type SproutOrbitState,
+} from './companion-effects';
 import { Physics, type Body } from '../game/core/physics.js';
 import {
   companionCatalog,
@@ -9,6 +24,25 @@ import {
   type HabitatObject,
 } from '@snh/contracts/companions';
 import type { CompanionExpression } from './CompanionArt';
+import {
+  chooseSproutExcursion,
+  advanceSproutExcursion,
+  type SproutExcursion,
+} from './sprout-behavior';
+import type { Locale } from '@snh/contracts';
+import { CompanionChatter, type CompanionTrigger } from './companion-dialogue';
+import {
+  bindSpeechBubble,
+  paintSpeechBubble,
+  type BubbleBinding,
+  type ActorBox,
+} from './dialogue-layout';
+import {
+  cloudMotion,
+  chooseCloudMotion,
+  wakeCloud,
+  type CloudMotion,
+} from './cloud-behavior';
 export type HabitatEntity = {
   id: string;
   type: 'companion' | 'object' | 'capsule' | 'machine';
@@ -20,6 +54,7 @@ export type HabitatEntity = {
   color: string;
   health?: number;
   tone?: number;
+  bubble?: string;
 };
 type Item = HabitatEntity & {
   body: Body;
@@ -37,25 +72,11 @@ type Item = HabitatEntity & {
   born: number;
   mass: number;
   inertia: number;
+  cloud?: CloudMotion;
+  orbit?: SproutOrbitState;
   member?: Companion;
-};
-type Particle = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  max: number;
-  color: string;
-  size: number;
-  star: boolean;
-  shell?: number;
-  water?: boolean;
-  ring?: boolean;
-  ringGrowth?: number;
-  opacity?: number;
-  accent?: 'heart' | 'puff' | 'leaf' | 'ember';
-  gravity?: number;
+  bubbleUntil: number;
+  excursion?: SproutExcursion;
 };
 export class HabitatWorld {
   private world: InstanceType<typeof Physics.World>;
@@ -65,6 +86,9 @@ export class HabitatWorld {
   private time = 0;
   private last = 0;
   private particles: Particle[] = [];
+  private bubbles = new Map<string, BubbleBinding>();
+  private speechObstacles: ActorBox[] = [];
+  private chatter = new CompanionChatter();
   private bowl: { x: number; y: number; vx: number; vy: number }[] = Array.from(
     { length: 5 },
     (_, i) => ({
@@ -105,6 +129,7 @@ export class HabitatWorld {
     private hatching: (value: boolean) => void,
     private reduced = false,
     private machineBroken: () => void = () => {},
+    private locale: Locale = 'zh',
   ) {
     this.width = host.clientWidth || 300;
     this.height = host.clientHeight || 260;
@@ -154,6 +179,7 @@ export class HabitatWorld {
           color,
           health,
           tone,
+          bubble,
         }) => ({
           id,
           type,
@@ -165,6 +191,7 @@ export class HabitatWorld {
           color,
           health,
           tone,
+          bubble,
         }),
       ),
     );
@@ -175,6 +202,62 @@ export class HabitatWorld {
       item.node = node;
       if (node) this.paint(item);
     }
+  }
+  setLocale(locale: Locale) {
+    this.locale = locale;
+  }
+  bindBubble(id: string, node: HTMLElement | null) {
+    if (!node) this.bubbles.delete(id);
+    else {
+      this.speechObstacles = [
+        ...this.host.querySelectorAll<HTMLElement>(
+          '.habitat-profile,.habitat-roster',
+        ),
+      ].map((el) => ({
+        x: el.offsetLeft + el.offsetWidth / 2,
+        y: el.offsetTop + el.offsetHeight / 2,
+        w: el.offsetWidth,
+        h: el.offsetHeight,
+        angle: 0,
+      }));
+      this.bubbles.set(id, bindSpeechBubble(node, 1, this.width));
+      const item = this.items.get(id);
+      if (item) this.paintBubble(item);
+    }
+  }
+  private paintBubble(item: Item) {
+    const binding = this.bubbles.get(item.id);
+    if (!binding) return;
+    const box = (i: Item) => ({
+      x: i.body.x,
+      y: i.body.y,
+      w: i.w,
+      h: i.h,
+      angle: i.body.angle,
+    });
+    paintSpeechBubble(
+      binding,
+      box(item),
+      [
+        ...[...this.items.values()]
+          .filter((i) => i.type === 'companion')
+          .map(box),
+        ...this.speechObstacles,
+      ],
+      this.width,
+      this.height,
+    );
+  }
+  private speak(item: Item, trigger: CompanionTrigger) {
+    if (item.type !== 'companion') return;
+    const line = this.chatter.choose(trigger, this.time);
+    if (!line) return;
+    for (const other of this.items.values()) {
+      other.bubble = undefined;
+      other.bubbleUntil = 0;
+    }
+    item.bubble = line[this.locale];
+    item.bubbleUntil = this.time + 2400;
   }
   load(state: HabitatState, pending: string[] = []) {
     state = normalizeHabitatState(state);
@@ -264,6 +347,7 @@ export class HabitatWorld {
       ...entity,
       body,
       node: null,
+      bubbleUntil: 0,
       nextHop: this.time + 1500 + Math.random() * 1800,
       nextTrick: this.time + 4200 + Math.random() * 4500,
       emoteUntil: 0,
@@ -310,6 +394,7 @@ export class HabitatWorld {
       body,
     );
     item.emoteUntil = this.time + 1600;
+    if (member.kind === 'cloud') item.cloud = cloudMotion(body.x, body.y);
     if (at) {
       body.vy = -175 * s;
       body.vx = (Math.random() - 0.5) * 90 * s;
@@ -429,29 +514,14 @@ export class HabitatWorld {
       this.hatching(false);
   }
   private spark(x: number, y: number, color: string, count: number) {
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2,
-        speed = (30 + Math.random() * 100) * this.scale;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 30,
-        life: 550 + Math.random() * 550,
-        max: 1100,
-        color: i % 3 === 0 ? '#fff6ce' : color,
-        size: 1.7 + Math.random() * 3.5,
-        star: i % 4 === 0,
-      });
-    }
-    if (this.particles.length > 180)
-      this.particles.splice(0, this.particles.length - 180);
+    emitCompanionBurst(this.particles, x, y, color, count, this.scale);
   }
   private impact(a: Body, b: Body, speed: number, p: { x: number; y: number }) {
     const ia = this.bodies.get(a),
       ib = this.bodies.get(b);
     for (const item of [ia, ib]) {
       if (!item) continue;
+      if (item.cloud) wakeCloud(item.cloud, this.time);
       if (
         item.type === 'capsule' &&
         this.time - item.born > 330 &&
@@ -471,6 +541,8 @@ export class HabitatWorld {
   private damage(item: Item, speed: number, p: { x: number; y: number }) {
     if (this.time - item.lastHit < 350 || !this.items.has(item.id)) return;
     item.lastHit = this.time;
+    this.speak(item, 'hurt');
+    item.excursion = undefined;
     item.node?.classList.add('is-hit');
     setTimeout(() => item.node?.classList.remove('is-hit'), 180);
     if (item.type === 'companion') {
@@ -520,34 +592,7 @@ export class HabitatWorld {
   }
   private pendingBursts = new Set<Item>();
   private splash(x: number, y: number, size: number) {
-    for (let i = 0; i < 28; i++) {
-      const angle = (Math.PI * 2 * i) / 28,
-        speed = 55 + Math.random() * 115;
-      this.particles.push({
-        x: x + Math.cos(angle) * size * 0.25,
-        y: y + Math.sin(angle) * size * 0.25,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 35,
-        life: 600 + Math.random() * 500,
-        max: 1100,
-        color: i % 3 === 0 ? '#f0fffd' : '#83eadc',
-        size: 1.6 + Math.random() * 3.7,
-        star: false,
-        water: true,
-      });
-    }
-    this.particles.push({
-      x,
-      y: y + size * 0.25,
-      vx: 0,
-      vy: 0,
-      life: 600,
-      max: 600,
-      color: '#c9fff0',
-      size: 5,
-      star: false,
-      ring: true,
-    });
+    emitSproutSplash(this.particles, x, y, size);
   }
   private pendingBreaks = new Set<Item>();
   private pendingDeaths = new Set<Item>();
@@ -672,6 +717,7 @@ export class HabitatWorld {
     return result;
   }
   private paint(item: Item) {
+    this.paintBubble(item);
     if (!item.node) return;
     const b = item.body,
       squish =
@@ -706,12 +752,10 @@ export class HabitatWorld {
         break;
       case 'pebble':
         item.expression = 'determined';
-        b.vy = -44 * s;
-        b.vx *= 0.2;
+        b.vx = (Math.random() < 0.5 ? -1 : 1) * 52 * s;
         break;
       case 'tide': {
         item.expression = 'wink';
-        b.vy = -112 * s;
         const brother = [...this.items.values()].find(
           (i) => i.member?.kind === 'pebble',
         );
@@ -747,55 +791,13 @@ export class HabitatWorld {
     this.accent(item);
   }
   private accent(item: Item) {
-    if (this.reduced) return;
-    const kind = item.member!.kind,
-      b = item.body,
-      palettes = {
-        pudding: ['#efd39b', '#fff0bc'],
-        ember: ['#ffc77a', '#f6a087'],
-        cloud: ['#e7f9ff', '#c7e5f7'],
-        pebble: ['#bccce5', '#deebf4'],
-        tide: ['#a8e5e3', '#d8fbef'],
-        moss: ['#abd989', '#d5e9ad'],
-        plum: ['#efbad3', '#ffd9dc'],
-        comet: ['#e5d7ff', '#fff2b5'],
-        lantern: ['#ffe9a5', '#ffcb80'],
-        sprout: ['#a8ecd8', '#e8fff0'],
-      },
-      count = kind === 'ember' || kind === 'lantern' ? 6 : 4;
-    for (let i = 0; i < count; i++) {
-      const side = i % 2 ? 1 : -1,
-        feet = kind === 'pebble' || kind === 'tide',
-        size = kind === 'cloud' ? 3.5 : kind === 'pebble' ? 2.2 : 1.8;
-      this.particles.push({
-        x: b.x + side * (item.w * 0.32 + Math.random() * 7),
-        y:
-          b.y +
-          (feet ? item.h * 0.38 : -item.h * 0.18) +
-          (Math.random() - 0.5) * 10,
-        vx: side * (7 + Math.random() * 17),
-        vy: feet ? -10 - Math.random() * 12 : -18 - Math.random() * 17,
-        life: 800 + Math.random() * 500,
-        max: 1300,
-        color: palettes[kind][i % 2]!,
-        size: (size + Math.random() * 1.2) * this.scale,
-        opacity: kind === 'cloud' ? 0.34 : 0.65,
-        gravity: kind === 'ember' ? -7 : kind === 'pebble' ? 20 : -2,
-        star: kind === 'comet',
-        ring: kind === 'tide',
-        ringGrowth: kind === 'tide' ? 9 : undefined,
-        accent:
-          kind === 'pudding' || kind === 'plum'
-            ? 'heart'
-            : kind === 'cloud' || kind === 'pebble'
-              ? 'puff'
-              : kind === 'moss'
-                ? 'leaf'
-                : kind === 'ember'
-                  ? 'ember'
-                  : undefined,
-      });
-    }
+    emitCompanionAccent(
+      this.particles,
+      item.member!.kind,
+      { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+      this.scale,
+      this.reduced,
+    );
   }
   private tick = (now: number) => {
     if (this.disposed) return;
@@ -813,8 +815,50 @@ export class HabitatWorld {
         this.launch(this.sequence.shift()!.member);
       for (const item of this.items.values()) {
         const b = item.body;
+        if (item.bubble && item.bubbleUntil < this.time) {
+          item.bubble = undefined;
+          updated = true;
+        }
         if (item.type === 'companion' && this.held?.item !== item) {
           const kind = item.member!.kind;
+          if (kind === 'cloud' && item.cloud) {
+            const c = item.cloud;
+            chooseCloudMotion(c, this.time, this.width, this.height);
+            if (
+              c.mode !== 'sleep' &&
+              item.nextTrick < this.time &&
+              item.emoteUntil < this.time &&
+              item.thrownUntil < this.time
+            ) {
+              this.trick(item);
+              updated = true;
+            }
+            const expression = c.mode === 'sleep' ? 'sleepy' : 'content';
+            if (this.time > item.emoteUntil && item.expression !== expression) {
+              item.expression = expression;
+              updated = true;
+            }
+            if (c.mode !== 'land' && item.thrownUntil < this.time) {
+              b.wake();
+              b.vy -= (this.world.gravity * elapsed) / 1000;
+              if (c.mode === 'sleep') {
+                b.vx *= Math.exp((-6 * elapsed) / 1000);
+                b.vy *= Math.exp((-6 * elapsed) / 1000);
+              } else {
+                b.vx += (((c.x - b.x) * 0.6 - b.vx * 1.7) * elapsed) / 1000;
+                b.vy +=
+                  (((c.y + Math.sin(this.time * 0.001) * 4 - b.y) * 1.7 -
+                    b.vy * 2) *
+                    elapsed) /
+                  1000;
+              }
+            } else if (c.mode === 'land' && item.nextHop < this.time) {
+              if (b.y > this.height - item.h - 25) b.vy = -65 * this.scale;
+              item.nextHop = this.time + 3000;
+            }
+            b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
+            continue;
+          }
           if (kind === 'sprout' && (item.nextTint ?? 0) < this.time) {
             item.tone =
               ((item.tone ?? 0) +
@@ -823,6 +867,62 @@ export class HabitatWorld {
               sproutTints.length;
             item.nextTint = this.time + 6500 + Math.random() * 5500;
             updated = true;
+          }
+          if (kind === 'sprout' && this.time > item.thrownUntil) {
+            const space = {
+              width: this.width,
+              height: this.height,
+              floor: this.height - 15,
+              gravity: this.world.gravity,
+            };
+            if (!item.excursion && this.time > item.nextHop) {
+              item.excursion = chooseSproutExcursion(
+                { x: b.x, y: b.y, w: item.w },
+                this.time,
+                space,
+              );
+              if (item.excursion) {
+                item.nextHop = item.excursion.end + 1800 + Math.random() * 2200;
+                item.flyUntil = item.hoverUntil = 0;
+              }
+            }
+            if (item.excursion) {
+              const motion = advanceSproutExcursion(
+                item.excursion,
+                b,
+                this.time,
+                elapsed / 1000,
+                space,
+              );
+              if (motion) {
+                if (motion.levitating)
+                  b.vy -= (this.world.gravity * elapsed) / 1000;
+                if (item.expression !== motion.expression) {
+                  item.expression = motion.expression;
+                  updated = true;
+                }
+                item.emoteUntil = item.excursion.end;
+                if (!this.reduced)
+                  emitSproutTrail(
+                    this.particles,
+                    {
+                      x: b.x,
+                      y: b.y,
+                      vx: b.vx,
+                      vy: b.vy,
+                      w: item.w,
+                      h: item.h,
+                      dashing: item.excursion?.kind === 'dash',
+                    },
+                    this.time,
+                    elapsed,
+                    motion.hovering,
+                  );
+                continue;
+              }
+              item.excursion = undefined;
+              item.emoteUntil = this.time;
+            }
           }
           if (item.emoteUntil < this.time && item.expression !== 'idle') {
             item.expression = 'idle';
@@ -875,6 +975,7 @@ export class HabitatWorld {
                       : 55) *
                 this.scale;
               if (kind === 'pebble' || kind === 'tide') {
+                b.vy = Math.min(0, b.vy + 85 * this.scale);
                 const sibling = [...this.items.values()].find(
                   (i) =>
                     i.member?.kind === (kind === 'pebble' ? 'tide' : 'pebble'),
@@ -947,58 +1048,17 @@ export class HabitatWorld {
                   0.018 -
                 b.vx * 0.035;
             else b.vx += Math.sin(this.time * 0.0014) * 0.7;
-            if (kind === 'sprout' && !this.reduced) {
-              if (!hovering) {
-                if (Math.random() < 0.78)
-                  this.particles.push({
-                    x: b.x - b.vx * 0.07 + (Math.random() - 0.5) * 18,
-                    y:
-                      b.y +
-                      item.h * 0.29 -
-                      b.vy * 0.07 +
-                      (Math.random() - 0.5) * 9,
-                    vx: -b.vx * 0.12 + (Math.random() - 0.5) * 16,
-                    vy: -b.vy * 0.1 + 6 + Math.random() * 12,
-                    life: 620 + Math.random() * 330,
-                    max: 950,
-                    color: Math.random() < 0.6 ? '#b6f5e6' : '#f1f8d2',
-                    size: 1 + Math.random() * 1.7,
-                    star: Math.random() < 0.55,
-                    opacity: 0.48,
-                  });
-              } else {
-                if (Math.random() < 0.1) {
-                  const angle = Math.random() * Math.PI * 2,
-                    r = 20 + Math.random() * 15;
-                  this.particles.push({
-                    x: b.x + Math.cos(angle) * r,
-                    y: b.y + Math.sin(angle) * r * 0.8,
-                    vx: Math.cos(angle) * 3,
-                    vy: -6,
-                    life: 900,
-                    max: 900,
-                    color: '#d8ffeb',
-                    size: 1.2 + Math.random(),
-                    star: true,
-                  });
-                }
-                if (this.time % 1400 < elapsed)
-                  this.particles.push({
-                    x: b.x,
-                    y: b.y + item.h * 0.35,
-                    vx: 0,
-                    vy: 0,
-                    life: 850,
-                    max: 850,
-                    color: '#cbffdf',
-                    size: 6,
-                    star: false,
-                    ring: true,
-                  });
-              }
-            }
+            if (kind === 'sprout' && !this.reduced)
+              emitSproutTrail(
+                this.particles,
+                { x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: item.w, h: item.h },
+                this.time,
+                elapsed,
+                hovering,
+              );
           }
-          b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
+          if (isRollingCompanion(kind)) driveCompanionRoll(b, elapsed / 1000);
+          else b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
         }
       }
       this.world.step(elapsed / 2000);
@@ -1042,138 +1102,27 @@ export class HabitatWorld {
     const ratio = this.canvas.width / this.width;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
-    this.particles = this.particles.filter((p) => p.life > 0);
-    if (this.particles.length > 300)
-      this.particles.splice(0, this.particles.length - 300);
-    for (const p of this.particles) {
-      p.life -= dt;
-      p.x += (p.vx * dt) / 1000;
-      p.y += (p.vy * dt) / 1000;
-      p.vy += ((p.gravity ?? 50) * dt) / 1000;
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (p.life / p.max) * 2) * (p.opacity ?? 1);
-      ctx.fillStyle = p.color;
-      ctx.translate(p.x, p.y);
-      if (p.accent === 'heart') {
-        ctx.rotate(Math.sin((p.max - p.life) * 0.003) * 0.2);
-        ctx.beginPath();
-        ctx.moveTo(0, p.size * 1.4);
-        ctx.bezierCurveTo(
-          -p.size * 3,
-          -p.size * 0.3,
-          -p.size,
-          -p.size * 2.5,
-          0,
-          -p.size * 0.8,
+    this.particles = paintCompanionParticles(ctx, this.particles, dt);
+    if (!this.reduced)
+      for (const item of this.items.values()) {
+        if (item.type !== 'companion' || item.member?.kind !== 'sprout')
+          continue;
+        item.orbit ??= { next: 0, until: 0 };
+        if (item.excursion)
+          paintSproutDash(
+            ctx,
+            { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+            item.excursion,
+            this.time,
+            this.reduced,
+          );
+        paintSproutOrbit(
+          ctx,
+          { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+          this.time,
+          item.orbit,
         );
-        ctx.bezierCurveTo(
-          p.size,
-          -p.size * 2.5,
-          p.size * 3,
-          -p.size * 0.3,
-          0,
-          p.size * 1.4,
-        );
-        ctx.fill();
-      } else if (p.accent === 'puff') {
-        const expansion = 1 + (1 - p.life / p.max) * 0.7;
-        ctx.scale(expansion, expansion);
-        ctx.beginPath();
-        ctx.arc(-p.size * 0.7, 0, p.size * 0.75, 0, Math.PI * 2);
-        ctx.arc(0, -p.size * 0.3, p.size, 0, Math.PI * 2);
-        ctx.arc(p.size * 0.8, 0, p.size * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.accent === 'leaf') {
-        ctx.rotate((p.max - p.life) * 0.002 * Math.sign(p.vx));
-        ctx.beginPath();
-        ctx.moveTo(0, -p.size * 1.7);
-        ctx.quadraticCurveTo(p.size * 2, 0, 0, p.size * 1.7);
-        ctx.quadraticCurveTo(-p.size * 1.4, 0, 0, -p.size * 1.7);
-        ctx.fill();
-        ctx.strokeStyle = '#f4ffdb';
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(0, -p.size);
-        ctx.lineTo(0, p.size);
-        ctx.stroke();
-      } else if (p.accent === 'ember') {
-        ctx.rotate(Math.atan2(p.vy, p.vx) + Math.PI / 2);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * 0.65, p.size * 1.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.ring) {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(
-          0,
-          0,
-          p.size + (1 - p.life / p.max) * (p.ringGrowth ?? 28),
-          (p.size + (1 - p.life / p.max) * (p.ringGrowth ?? 28)) * 0.28,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.stroke();
-      } else if (p.water) {
-        ctx.rotate(Math.atan2(p.vy, p.vx) + Math.PI / 2);
-        ctx.beginPath();
-        ctx.moveTo(0, -p.size * 1.6);
-        ctx.bezierCurveTo(
-          p.size * 1.2,
-          -p.size * 0.2,
-          p.size,
-          p.size,
-          0,
-          p.size * 1.3,
-        );
-        ctx.bezierCurveTo(
-          -p.size,
-          p.size,
-          -p.size * 1.2,
-          -p.size * 0.2,
-          0,
-          -p.size * 1.6,
-        );
-        ctx.fill();
-        ctx.strokeStyle = '#f4fffbad';
-        ctx.lineWidth = 0.65;
-        ctx.stroke();
-      } else if (p.shell) {
-        ctx.rotate(p.shell * (p.max - p.life) * 0.004);
-        ctx.strokeStyle = '#f8ffed';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(
-          0,
-          0,
-          p.size,
-          p.shell < 0 ? 0 : Math.PI,
-          p.shell < 0 ? Math.PI : Math.PI * 2,
-        );
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (p.star) {
-        ctx.rotate((p.max - p.life) * 0.002);
-        ctx.beginPath();
-        ctx.moveTo(0, -p.size * 1.7);
-        ctx.lineTo(p.size * 0.5, -p.size * 0.5);
-        ctx.lineTo(p.size * 1.7, 0);
-        ctx.lineTo(p.size * 0.5, p.size * 0.5);
-        ctx.lineTo(0, p.size * 1.7);
-        ctx.lineTo(-p.size * 0.5, p.size * 0.5);
-        ctx.lineTo(-p.size * 1.7, 0);
-        ctx.lineTo(-p.size * 0.5, -p.size * 0.5);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-        ctx.fill();
       }
-      ctx.restore();
-    }
   }
   private paintBowl(dt: number) {
     const machine = this.items.get('machine'),
@@ -1296,6 +1245,7 @@ export class HabitatWorld {
   down(id: string, x: number, y: number) {
     const item = this.items.get(id);
     if (!item || item.type === 'capsule') return;
+    if (item.cloud) wakeCloud(item.cloud, this.time);
     item.body.wake();
     this.held = {
       item,
@@ -1313,6 +1263,8 @@ export class HabitatWorld {
     item.body.static = true;
     if (item.type === 'companion') {
       this.selected(id);
+      this.speak(item, 'grab');
+      item.excursion = undefined;
       item.expression = 'surprised';
       item.emoteUntil = Infinity;
       item.flyUntil = item.hoverUntil = 0;
@@ -1447,6 +1399,7 @@ export class HabitatWorld {
   }
   nudge(id: string, key: string) {
     const item = this.items.get(id);
+    if (item?.cloud) wakeCloud(item.cloud, this.time);
     if (!item) return;
     const vectors: Record<string, [number, number]> = {
       ArrowLeft: [-70, 0],
@@ -1485,5 +1438,6 @@ export class HabitatWorld {
     this.resize.disconnect();
     this.up(true);
     this.world.clear();
+    this.bubbles.clear();
   }
 }

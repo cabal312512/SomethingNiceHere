@@ -19,14 +19,8 @@ import {
   type Kind,
 } from '@snh/contracts';
 import type { AppConfig } from '@snh/config';
-import {
-  DomainError,
-  GardenService,
-  reviewFlags,
-  assessContribution,
-  detectContentLocale,
-  type Repository,
-} from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { GardenService, reviewFlags, assessContribution, detectContentLocale, type Repository } from '@snh/domain';
 import { MAX_BODY_BYTES, SESSION_LIFETIME_MS } from '@snh/shared';
 import {
   clearSessionCookie,
@@ -99,7 +93,9 @@ export function createApp({
           c.req.path === '/api/admin/backup/preview'
             ? MAX_BACKUP_BYTES
             : c.req.path.startsWith('/api/journal') ||
-                c.req.path.startsWith('/api/admin/journal')
+                c.req.path.startsWith('/api/admin/journal') ||
+                c.req.path.startsWith('/api/relay/') ||
+                c.req.path === '/api/admin/relay'
               ? 64 * 1024
               : c.req.path === '/api/pocket/import'
                 ? 2 * 1024 * 1024
@@ -167,11 +163,22 @@ export function createApp({
           path === '/api/mine' ||
           path.startsWith('/api/pocket/') ||
           path.startsWith('/api/account/') ||
-          path === '/api/relay/view' ||
+          (path.startsWith('/api/relay/') && path !== '/api/relay/public') ||
           path.startsWith('/api/canvas/') ||
           path.startsWith('/api/journal'))
       ) {
-        await loadSession(c, repo, config);
+        try {
+          await loadSession(c, repo, config);
+        } catch (error) {
+          // Story browsing is public; a valid login enriches it with private history.
+          if (!(
+            c.req.method === 'GET' &&
+            path.startsWith('/api/relay/') &&
+            error instanceof DomainError &&
+            error.code === 'SESSION_EXPIRED'
+          ))
+            throw error;
+        }
         if (
           unsafe &&
           !(await verify(

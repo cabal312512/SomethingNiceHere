@@ -7,7 +7,8 @@ import {
   type ComponentType,
   type ComponentProps,
 } from 'react';
-import { flushSync } from 'react-dom';
+import { changeGlassScene } from '../lib/scene-transition';
+import { BackgroundMusicProvider } from '../features/settings/BackgroundMusic';
 import {
   warmPocket,
   takePocketSnapshot,
@@ -29,13 +30,16 @@ import { Icon } from './Icon';
 import { Dialog } from './Dialog';
 import { ChunkBoundary } from './ChunkBoundary';
 import { GlassSurface } from './GlassSurface';
-import { BrandMark, PlayMark, PocketMark } from './SignatureMarks';
+import { BrandMark, PocketMark } from './SignatureMarks';
 import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
-import { useSiteControls } from '../lib/site-controls';
+import { useSiteControls, SiteSettingsContext } from '../lib/site-controls';
+import { FeatureCover, FeatureGate } from './FeatureGate';
+import { MobileDesktopNotice } from './MobileDesktopNotice';
 import Plaza from '../features/plaza/Plaza';
 import { plazaCopy } from '../features/plaza/copy';
 import type { RelayDraft } from '../features/plaza/Relay';
+import type { CoreMemory } from '../features/plaza/world/core-world';
 const loadRelay = () => import('../features/plaza/Relay');
 const Relay = lazy(loadRelay);
 import type { JournalDraft } from '../features/journal/Journal';
@@ -55,13 +59,16 @@ const icons = {
   letter: 'letter',
 } as const;
 type ReturnView = { search: string; hash: string; state: unknown };
-type Place = 'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
+type Place =
+  'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
   const reduced = useReducedMotion();
   const [entered, setEntered] = useState(false);
   const [place, setPlace] = useState<Place>('plaza');
+  const coreMemory = useRef<CoreMemory>({ generation: 0 });
+  const currentPlace = useRef<Place>('plaza');
   const [relayStarting, setRelayStarting] = useState(false);
   const [journalDraft, setJournalDraft] = useState<JournalDraft | null>(null);
   const [relayDraft, setRelayDraft] = useState<RelayDraft>({
@@ -98,15 +105,6 @@ export default function Site({ locale }: { locale: Locale }) {
   const [dialog, setDialog] = useState<'about' | 'compose' | null>(null);
   const [composeKind, setComposeKind] = useState<Kind>('borrow');
   const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (active && !settings.modules[active].enabled) {
-      setActive(null);
-      const url = new URL(location.href);
-      url.searchParams.delete('corner');
-      history.replaceState(history.state, '', url);
-      setNotice(t.moduleClosed);
-    }
-  }, [active, settings, t.moduleClosed]);
   const gardenRef = useRef<HTMLHeadingElement>(null);
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
@@ -116,18 +114,37 @@ export default function Site({ locale }: { locale: Locale }) {
     const sync = () => {
       const params = new URLSearchParams(location.search);
       const destination = params.get('place');
+      if (
+        destination === 'plaza' &&
+        !['plaza', 'pocket', 'play'].includes(currentPlace.current)
+      ) {
+        coreMemory.current = { generation: coreMemory.current.generation + 1 };
+      }
+      currentPlace.current = (destination ?? 'plaza') as Place;
       setRelayStarting(destination === 'relay' && params.get('mode') === 'new');
       setPlace(
-        ['plaza', 'garden', 'relay', 'journal', 'canvas', 'play', 'pocket'].includes(
-          destination ?? '',
-        )
+        [
+          'plaza',
+          'garden',
+          'relay',
+          'journal',
+          'canvas',
+          'play',
+          'pocket',
+        ].includes(destination ?? '')
           ? (destination as Place)
           : 'plaza',
       );
       setEntered(
-        ['plaza', 'garden', 'relay', 'journal', 'canvas', 'play', 'pocket'].includes(
-          params.get('place') ?? '',
-        ),
+        [
+          'plaza',
+          'garden',
+          'relay',
+          'journal',
+          'canvas',
+          'play',
+          'pocket',
+        ].includes(params.get('place') ?? ''),
       );
       setPlaying(params.get('place') === 'play');
       setPocketOpen(params.get('place') === 'pocket');
@@ -167,20 +184,8 @@ export default function Site({ locale }: { locale: Locale }) {
     sceneLock.current = true;
     setChangingRoom(true);
     try {
-      if (!reduced && typeof document.startViewTransition === 'function') {
-        document.documentElement.classList.add('scene-switching');
-        const transition = document.startViewTransition(() => {
-          flushSync(update);
-        });
-        await transition.finished.catch(() => {});
-      } else {
-        if (!reduced) document.documentElement.classList.add('scene-fallback');
-        flushSync(update);
-        if (!reduced) await new Promise((resolve) => setTimeout(resolve, 320));
-      }
+      await changeGlassScene(update, !!reduced);
     } finally {
-      document.documentElement.classList.remove('scene-fallback');
-      document.documentElement.classList.remove('scene-switching');
       sceneLock.current = false;
       setChangingRoom(false);
     }
@@ -198,6 +203,16 @@ export default function Site({ locale }: { locale: Locale }) {
     pocket = false,
     target: Place = 'garden',
   ) {
+    if (
+      enter &&
+      !pocket &&
+      !play &&
+      target === 'plaza' &&
+      !['pocket', 'play'].includes(currentPlace.current)
+    ) {
+      coreMemory.current = { generation: coreMemory.current.generation + 1 };
+    }
+    currentPlace.current = pocket ? 'pocket' : play ? 'play' : target;
     setEntered(enter);
     setPlaying(play);
     setPocketOpen(pocket);
@@ -272,7 +287,11 @@ export default function Site({ locale }: { locale: Locale }) {
   }
   function openCanvas() {
     if (sceneLock.current || changingRoom) return;
-    void loadCanvas().then(() => changeScene(() => applyNavigate(true, null, false, false, 'canvas'))).catch(() => setNotice(t.error));
+    void loadCanvas()
+      .then(() =>
+        changeScene(() => applyNavigate(true, null, false, false, 'canvas')),
+      )
+      .catch(() => setNotice(t.error));
   }
   function openSmall(kind?: Kind) {
     if (sceneLock.current || changingRoom) return;
@@ -303,7 +322,7 @@ export default function Site({ locale }: { locale: Locale }) {
     navigate(true, null, true);
   }
   function restoreView(previous: ReturnView) {
-    void changeScene(() => {
+    return changeScene(() => {
       const url = new URL(location.href);
       url.search = previous.search;
       url.hash = previous.hash;
@@ -377,6 +396,10 @@ export default function Site({ locale }: { locale: Locale }) {
   }, [pocketOpen, changingRoom, active, reduced]);
   useEffect(() => registerGardenTools((corner) => navigate(true, corner)), []);
   function compose(kind: Kind) {
+    if (!settings.modules[kind].enabled) {
+      setNotice(t.moduleClosed);
+      return;
+    }
     if (
       settings.readOnly ||
       !settings.submissions ||
@@ -392,244 +415,253 @@ export default function Site({ locale }: { locale: Locale }) {
     ? `?place=${place}${place === 'garden' && active ? `&corner=${active}` : ''}${place === 'garden' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('from') === 'plaza' ? '&from=plaza' : ''}${place === 'relay' && relayStarting ? '&mode=new' : ''}`
     : '';
   return (
-    <MotionConfig
-      reducedMotion="user"
-      transition={{ type: 'spring', stiffness: 110, damping: 25 }}
-    >
-      <div
-        inert={!ready}
-        data-ready={ready}
-        className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''}`}
-        onPointerMove={(event) => {
-          if (reduced || entered || event.pointerType !== 'mouse') return;
-          pointerX.set((event.clientX / window.innerWidth - 0.5) * -16);
-          pointerY.set((event.clientY / window.innerHeight - 0.5) * -10);
-        }}
-        onPointerLeave={() => {
-          pointerX.set(0);
-          pointerY.set(0);
-        }}
-      >
-        <div className="world-background" aria-hidden="true">
-          <motion.img
-            src="/images/open-sky.webp"
-            alt=""
-            width="1536"
-            height="1024"
-            fetchPriority="high"
-            style={{ x: skyX, y: skyY }}
-            animate={{ scale: entered && !reduced ? 1.035 : 1 }}
-            transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
-          />
-          <div className="atmosphere" />
-        </div>
-        <header className="site-header">
-          <a
-            className="brand"
-            href={localePath(locale)}
-            onClick={(event) => {
-              event.preventDefault();
-              navigate(false);
-            }}
-            aria-label={`${t.home} · Something Nice Here`}
-          >
-            <span className="brand-mark">
-              <BrandMark />
-            </span>
-            <span>
-              Something
-              <br />
-              <strong>Nice Here.</strong>
-            </span>
-          </a>
-          <div className="header-end">
-            <LanguageMenu locale={locale} label={t.language} query={query} />
-            <button
-              className="icon-button header-tool game-button"
-              aria-label={t.game}
-              title={t.game}
-              aria-pressed={playing}
-              disabled={changingRoom}
-              onPointerEnter={() => void loadWorkshop().catch(() => {})}
-              onFocus={() => void loadWorkshop().catch(() => {})}
-              onClick={showGame}
-            >
-              <PlayMark />
-            </button>
-            <button
-              className="icon-button header-tool pocket-button"
-              aria-label={t.my}
-              title={t.my}
-              aria-pressed={pocketOpen}
-              disabled={changingRoom}
-              onPointerEnter={warmPocketRoom}
-              onFocus={warmPocketRoom}
-              onClick={() => void showPocket(!pocketOpen)}
-            >
-              <PocketMark />
-            </button>
-          </div>
-        </header>
-        <main
-          id="main-content"
-          className="scene-stage"
-          aria-busy={changingRoom}
+    <BackgroundMusicProvider>
+      <SiteSettingsContext.Provider value={settings}>
+        <MotionConfig
+          reducedMotion="user"
+          transition={{ type: 'spring', stiffness: 110, damping: 25 }}
         >
-          <>
-            {pocketOpen ? (
-              <section key="pocket" className="garden pocket-stage">
-                <ChunkBoundary message={t.error} retry={t.retry}>
-                  <Suspense
-                    fallback={
-                      <p className="loading" role="status">
-                        {t.loading}
-                      </p>
-                    }
-                  >
-                    <PocketView
-                      locale={locale}
-                      notify={setNotice}
-                      onClose={() => void showPocket(false)}
-                      initialData={pocketData}
-                    />
-                  </Suspense>
-                </ChunkBoundary>
-              </section>
-            ) : playing ? (
-              <section key="play" className="garden game-stage">
-                <ChunkBoundary message={t.error} retry={t.retry}>
-                  <Suspense
-                    fallback={
-                      <p className="loading" role="status">
-                        {t.loading}
-                      </p>
-                    }
-                  >
-                    <WorkshopView
-                      locale={locale}
-                      suspended={dialog !== null || changingRoom}
-                      onClose={() => {
-                        restoreView(playReturn.current);
-                        requestAnimationFrame(() =>
-                          document
-                            .querySelector<HTMLButtonElement>('.game-button')
-                            ?.focus({ preventScroll: true }),
-                        );
-                      }}
-                    />
-                  </Suspense>
-                </ChunkBoundary>
-              </section>
-            ) : !entered ? (
-              <section key="entrance" className="entrance">
-                <div className="portal-light" aria-hidden="true" />
-                <div className="entrance-copy">
-                  <h1>
-                    <span className="title-line">
-                      <span>Something</span>
-                    </span>
-                    <span className="title-line">
-                      <span>
-                        Nice Here<span className="title-point">.</span>
-                      </span>
-                    </span>
-                    <span className="sr-only">{t.coverTitle}</span>
-                  </h1>
-                  <motion.button
-                    className="enter-button"
-                    aria-label={t.enter}
-                    whileTap={reduced ? {} : { scale: 0.96 }}
-                    onClick={() => openPlace('plaza')}
-                  >
-                    <span className="portal-orbit" aria-hidden="true" />
-                    <span className="portal-shell" aria-hidden="true">
-                      <span className="portal-lens" />
-                      <svg viewBox="0 0 40 40" fill="none">
-                        <path
-                          d="M11 20h17m-7-7 7 7-7 7"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
-                  </motion.button>
-                </div>
-              </section>
-            ) : place === 'plaza' ? (
-              <Plaza
-                locale={locale}
-                enabled={(kind) => settings.modules[kind].enabled}
-                onSmall={openSmall}
-                onRelay={openRelay}
-                onJournal={openJournal}
-                onCanvas={openCanvas}
+          <div
+            inert={!ready}
+            data-ready={ready}
+            className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''}`}
+            onPointerMove={(event) => {
+              if (reduced || entered || event.pointerType !== 'mouse') return;
+              pointerX.set((event.clientX / window.innerWidth - 0.5) * -16);
+              pointerY.set((event.clientY / window.innerHeight - 0.5) * -10);
+            }}
+            onPointerLeave={() => {
+              pointerX.set(0);
+              pointerY.set(0);
+            }}
+          >
+            <MobileDesktopNotice locale={locale} />
+            <div className="world-background" aria-hidden="true">
+              <motion.img
+                src="/images/open-sky.webp"
+                alt=""
+                width="1536"
+                height="1024"
+                fetchPriority="high"
+                style={{ x: skyX, y: skyY }}
+                animate={{ scale: entered && !reduced ? 1.035 : 1 }}
+                transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
               />
-            ) : place === 'canvas' ? (
-              <ChunkBoundary message={t.error} retry={t.retry}><Suspense fallback={<section className="garden"><p className="loading" role="status">{t.loading}</p></section>}><CollaborativeCanvas locale={locale} onClose={() => openPlace('plaza')} /></Suspense></ChunkBoundary>
-            ) : place === 'journal' ? (
-              <ChunkBoundary message={t.error} retry={t.retry}>
-                <Suspense
-                  fallback={
-                    <section className="garden">
-                      <p className="loading" role="status">
-                        {t.loading}
-                      </p>
-                    </section>
-                  }
+              <div className="atmosphere" />
+            </div>
+            <header className="site-header">
+              <a
+                className="brand"
+                href={localePath(locale)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate(false);
+                }}
+                aria-label={`${t.home} · Something Nice Here`}
+              >
+                <span className="brand-mark">
+                  <BrandMark />
+                </span>
+                <span>
+                  Something
+                  <br />
+                  <strong>Nice Here.</strong>
+                </span>
+              </a>
+              <div className="header-end">
+                <LanguageMenu
+                  locale={locale}
+                  label={t.language}
+                  query={query}
+                />
+                <button
+                  className="icon-button header-tool pocket-button"
+                  aria-label={t.my}
+                  title={t.my}
+                  aria-pressed={pocketOpen}
+                  disabled={changingRoom}
+                  onPointerEnter={warmPocketRoom}
+                  onFocus={warmPocketRoom}
+                  onClick={() => void showPocket(!pocketOpen)}
                 >
-                  <Journal
-                    locale={locale}
-                    onClose={() => openPlace('plaza')}
-                    onLogin={() => void showPocket(true)}
-                    draft={journalDraft}
-                    setDraft={setJournalDraft}
-                  />
-                </Suspense>
-              </ChunkBoundary>
-            ) : place === 'relay' ? (
-              <ChunkBoundary message={t.error} retry={t.retry}>
-                <Suspense
-                  fallback={
-                    <section className="garden">
-                      <p className="loading" role="status">
-                        {t.loading}
-                      </p>
-                    </section>
-                  }
-                >
-                  <Relay
-                    locale={locale}
-                    onClose={() => openPlace('plaza')}
-                    onLogin={() => void showPocket(true)}
-                    draft={relayDraft}
-                    setDraft={setRelayDraft}
-                    requestIds={relayRequests.current}
-                    onModeChange={setRelayStarting}
-                  />
-                </Suspense>
-              </ChunkBoundary>
-            ) : (
-              <section key="garden" className="garden small-stage">
-                <h1 className="sr-only" tabIndex={-1} ref={gardenRef}>
-                  {t.greeting}
-                </h1>
-                <div className={`garden-grid ${active ? 'has-focus' : ''}`}>
-                  {kinds
-                    .filter((kind) => settings.modules[kind].enabled)
-                    .map((kind, i) => (
-                      <GlassSurface
-                        key={kind}
-                        index={i}
-                        label={t[kind]}
-                        focused={active === kind}
-                        resting={!!active && active !== kind}
-                        className={`corner corner-${kind} ${active === kind ? 'is-active' : ''} ${active && active !== kind ? 'is-resting' : ''}`}
+                  <PocketMark />
+                </button>
+              </div>
+            </header>
+            <main
+              id="main-content"
+              className="scene-stage"
+              aria-busy={changingRoom}
+            >
+              <>
+                {pocketOpen ? (
+                  <section key="pocket" className="garden pocket-stage">
+                    <ChunkBoundary message={t.error} retry={t.retry}>
+                      <Suspense
+                        fallback={
+                          <p className="loading" role="status">
+                            {t.loading}
+                          </p>
+                        }
                       >
-                        {!active &&
-                          kind ===
-                            kinds.find((k) => settings.modules[k].enabled) && (
+                        <PocketView
+                          locale={locale}
+                          notify={setNotice}
+                          onClose={() => void showPocket(false)}
+                          initialData={pocketData}
+                        />
+                      </Suspense>
+                    </ChunkBoundary>
+                  </section>
+                ) : playing ? (
+                  <section key="play" className="garden game-stage">
+                    <ChunkBoundary message={t.error} retry={t.retry}>
+                      <Suspense
+                        fallback={
+                          <p className="loading" role="status">
+                            {t.loading}
+                          </p>
+                        }
+                      >
+                        <WorkshopView
+                          locale={locale}
+                          suspended={dialog !== null || changingRoom}
+                          onClose={() => {
+                            void restoreView(playReturn.current).then(() =>
+                              document
+                                .querySelector<HTMLButtonElement>(
+                                  '.game-entry-arrow',
+                                )
+                                ?.focus({ preventScroll: true }),
+                            );
+                          }}
+                        />
+                      </Suspense>
+                    </ChunkBoundary>
+                  </section>
+                ) : !entered ? (
+                  <section key="entrance" className="entrance">
+                    <div className="portal-light" aria-hidden="true" />
+                    <div className="entrance-copy">
+                      <h1>
+                        <span className="title-line">
+                          <span>Something</span>
+                        </span>
+                        <span className="title-line">
+                          <span>
+                            Nice Here<span className="title-point">.</span>
+                          </span>
+                        </span>
+                        <span className="sr-only">{t.coverTitle}</span>
+                      </h1>
+                      <motion.button
+                        className="enter-button"
+                        aria-label={t.enter}
+                        whileTap={reduced ? {} : { scale: 0.96 }}
+                        onClick={() => openPlace('plaza')}
+                      >
+                        <span className="portal-orbit" aria-hidden="true" />
+                        <span className="portal-shell" aria-hidden="true">
+                          <span className="portal-lens" />
+                          <svg viewBox="0 0 40 40" fill="none">
+                            <path
+                              d="M11 20h17m-7-7 7 7-7 7"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                      </motion.button>
+                    </div>
+                  </section>
+                ) : place === 'plaza' ? (
+                  <Plaza
+                    locale={locale}
+                    onSmall={openSmall}
+                    onRelay={openRelay}
+                    onJournal={openJournal}
+                    onCanvas={openCanvas}
+                    onGame={showGame}
+                    coreMemory={coreMemory}
+                    suspended={dialog !== null || changingRoom}
+                  />
+                ) : place === 'canvas' ? (
+                  <ChunkBoundary message={t.error} retry={t.retry}>
+                    <Suspense
+                      fallback={
+                        <section className="garden">
+                          <p className="loading" role="status">
+                            {t.loading}
+                          </p>
+                        </section>
+                      }
+                    >
+                      <CollaborativeCanvas
+                        locale={locale}
+                        onClose={() => openPlace('plaza')}
+                      />
+                    </Suspense>
+                  </ChunkBoundary>
+                ) : place === 'journal' ? (
+                  <ChunkBoundary message={t.error} retry={t.retry}>
+                    <Suspense
+                      fallback={
+                        <section className="garden">
+                          <p className="loading" role="status">
+                            {t.loading}
+                          </p>
+                        </section>
+                      }
+                    >
+                      <Journal
+                        locale={locale}
+                        onClose={() => openPlace('plaza')}
+                        onLogin={() => void showPocket(true)}
+                        draft={journalDraft}
+                        setDraft={setJournalDraft}
+                      />
+                    </Suspense>
+                  </ChunkBoundary>
+                ) : place === 'relay' ? (
+                  <ChunkBoundary message={t.error} retry={t.retry}>
+                    <Suspense
+                      fallback={
+                        <section className="garden">
+                          <p className="loading" role="status">
+                            {t.loading}
+                          </p>
+                        </section>
+                      }
+                    >
+                      <Relay
+                        locale={locale}
+                        onClose={() => openPlace('plaza')}
+                        onLogin={() => void showPocket(true)}
+                        draft={relayDraft}
+                        setDraft={setRelayDraft}
+                        requestIds={relayRequests.current}
+                        onModeChange={setRelayStarting}
+                      />
+                    </Suspense>
+                  </ChunkBoundary>
+                ) : (
+                  <section key="garden" className="garden small-stage">
+                    <h1 className="sr-only" tabIndex={-1} ref={gardenRef}>
+                      {t.greeting}
+                    </h1>
+                    <div className={`garden-grid ${active ? 'has-focus' : ''}`}>
+                      {kinds.map((kind, i) => (
+                        <GlassSurface
+                          key={kind}
+                          index={i}
+                          label={t[kind]}
+                          focused={active === kind}
+                          resting={!!active && active !== kind}
+                          className={`corner corner-${kind} ${active === kind ? 'is-active' : ''} ${active && active !== kind ? 'is-resting' : ''} ${active === kind && !settings.modules[kind].enabled ? 'feature-disabled' : ''}`}
+                        >
+                          {!active && kind === kinds[0] && (
                             <button
                               className="small-return"
                               onClick={() => openPlace('plaza')}
@@ -638,133 +670,156 @@ export default function Site({ locale }: { locale: Locale }) {
                               {plazaCopy[locale].back}
                             </button>
                           )}
-                        {active === kind ? (
-                          <motion.div
-                            className="active-room"
-                            initial={false}
-                            animate={{ opacity: 1 }}
-                            transition={{
-                              opacity: {
-                                duration: 0.24,
-                                delay: 0.04,
-                              },
-                            }}
-                          >
-                            <div className="active-heading">
-                              <span className="active-icon">
-                                <Icon name={icons[kind]} size={24} />
-                              </span>
-                              <h2>{t[kind]}</h2>
-                              <button
-                                className="icon-button"
-                                onClick={closeCorner}
-                                aria-label={plazaCopy[locale].back}
-                              >
-                                <Icon name="close" />
-                              </button>
-                            </div>
-                            <FeaturePanel
-                              key={kind}
-                              kind={kind}
-                              locale={locale}
-                              onCompose={() => compose(kind)}
-                              notify={setNotice}
-                              readOnly={settings.readOnly}
-                              canSubmit={
-                                !settings.readOnly &&
-                                settings.submissions &&
-                                settings.modules[kind].submissions
+                          {active === kind ? (
+                            <motion.div
+                              className="active-room"
+                              inert={
+                                !settings.modules[kind].enabled || undefined
                               }
-                            />
-                          </motion.div>
-                        ) : (
-                          <button
-                            className="corner-open"
-                            onClick={() => navigate(true, kind)}
-                            aria-label={`${t.open} · ${t[kind]}`}
-                          >
-                            <CornerMotif kind={kind} />
-                            <div className="corner-label">
-                              <span className="corner-caption">
+                              initial={false}
+                              animate={{ opacity: 1 }}
+                              transition={{
+                                opacity: {
+                                  duration: 0.24,
+                                  delay: 0.04,
+                                },
+                              }}
+                            >
+                              <div className="active-heading">
+                                <span className="active-icon">
+                                  <Icon name={icons[kind]} size={24} />
+                                </span>
                                 <h2>{t[kind]}</h2>
-                              </span>
-                              <span className="circle-arrow" aria-hidden="true">
-                                <Icon name="arrow" size={21} />
-                              </span>
-                            </div>
-                          </button>
-                        )}
-                      </GlassSurface>
-                    ))}
-                </div>
-                {!kinds.some((kind) => settings.modules[kind].enabled) && (
-                  <p className="garden-paused" role="status">
-                    {t.moduleClosed}
-                  </p>
+                                <button
+                                  className="icon-button"
+                                  onClick={closeCorner}
+                                  aria-label={plazaCopy[locale].back}
+                                >
+                                  <Icon name="close" />
+                                </button>
+                              </div>
+                              <FeaturePanel
+                                key={kind}
+                                kind={kind}
+                                locale={locale}
+                                disabled={!settings.modules[kind].enabled}
+                                onCompose={() => compose(kind)}
+                                notify={setNotice}
+                                readOnly={settings.readOnly}
+                                canSubmit={
+                                  settings.modules[kind].enabled &&
+                                  !settings.readOnly &&
+                                  settings.submissions &&
+                                  settings.modules[kind].submissions
+                                }
+                              />
+                            </motion.div>
+                          ) : (
+                            <button
+                              className="corner-open"
+                              onClick={() => navigate(true, kind)}
+                              aria-label={`${t.open} · ${t[kind]}`}
+                            >
+                              <CornerMotif kind={kind} />
+                              <div className="corner-label">
+                                <span className="corner-caption">
+                                  <h2>{t[kind]}</h2>
+                                </span>
+                                <span
+                                  className="circle-arrow"
+                                  aria-hidden="true"
+                                >
+                                  <Icon name="arrow" size={21} />
+                                </span>
+                              </div>
+                            </button>
+                          )}
+                          {active === kind &&
+                            !settings.modules[kind].enabled && (
+                              <>
+                                <FeatureCover locale={locale} />
+                                <button
+                                  className="feature-escape"
+                                  onClick={closeCorner}
+                                >
+                                  <Icon name="back" size={14} />
+                                  {plazaCopy[locale].back}
+                                </button>
+                              </>
+                            )}
+                        </GlassSurface>
+                      ))}
+                    </div>
+                  </section>
                 )}
-              </section>
-            )}
-          </>
-        </main>
-      </div>
-      {dialog && (
-        <Dialog
-          title={dialog === 'compose' ? t[composeKind] : t.aboutTitle}
-          closeLabel={t.close}
-          onClose={() => setDialog(null)}
-          className={
-            dialog === 'compose'
-              ? `dialog-compose dialog-compose-${composeKind}`
-              : ''
-          }
-        >
-          <ChunkBoundary key={dialog} message={t.error} retry={t.retry}>
-            <Suspense
-              fallback={
-                <p className="loading" role="status">
-                  {t.loading}
-                </p>
+              </>
+            </main>
+          </div>
+          {dialog && (
+            <Dialog
+              title={dialog === 'compose' ? t[composeKind] : t.aboutTitle}
+              closeLabel={t.close}
+              onClose={() => setDialog(null)}
+              className={
+                dialog === 'compose'
+                  ? `dialog-compose dialog-compose-${composeKind}`
+                  : ''
               }
             >
-              {dialog === 'compose' ? (
-                <Composer
-                  key={composeKind}
-                  locale={locale}
-                  initialKind={composeKind}
-                  onClose={() => setDialog(null)}
-                  settings={settings}
-                />
-              ) : (
-                <div className="about-content">
-                  <p>{t.aboutBody}</p>
-                  <h3>{t.privacy}</h3>
-                  <p>{t.privacyBody}</p>
-                  <p>{t.retention}</p>
-                  <button
-                    className="button secondary"
-                    onClick={() => showPocket(true)}
-                  >
-                    {t.my}
-                    <Icon name="pocket" size={18} />
-                  </button>
-                </div>
-              )}
-            </Suspense>
-          </ChunkBoundary>
-        </Dialog>
-      )}
-      <div
-        className={`toast ${notice ? 'visible' : ''}`}
-        role="status"
-        aria-live="polite"
-      >
-        {notice && (
-          <>
-            <Icon name="check" size={18} />
-            {notice}
-          </>
-        )}
-      </div>
-    </MotionConfig>
+              <ChunkBoundary key={dialog} message={t.error} retry={t.retry}>
+                <Suspense
+                  fallback={
+                    <p className="loading" role="status">
+                      {t.loading}
+                    </p>
+                  }
+                >
+                  {dialog === 'compose' ? (
+                    <FeatureGate
+                      locale={locale}
+                      disabled={!settings.modules[composeKind].enabled}
+                    >
+                      <Composer
+                        key={composeKind}
+                        locale={locale}
+                        initialKind={composeKind}
+                        onClose={() => setDialog(null)}
+                        settings={settings}
+                      />
+                    </FeatureGate>
+                  ) : (
+                    <div className="about-content">
+                      <p>{t.aboutBody}</p>
+                      <h3>{t.privacy}</h3>
+                      <p>{t.privacyBody}</p>
+                      <p>{t.retention}</p>
+                      <button
+                        className="button secondary"
+                        onClick={() => showPocket(true)}
+                      >
+                        {t.my}
+                        <Icon name="pocket" size={18} />
+                      </button>
+                    </div>
+                  )}
+                </Suspense>
+              </ChunkBoundary>
+            </Dialog>
+          )}
+          <div
+            className={`toast ${notice ? 'visible' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            {notice && (
+              <>
+                <Icon name="check" size={18} />
+                {notice}
+              </>
+            )}
+          </div>
+        </MotionConfig>
+      </SiteSettingsContext.Provider>
+    </BackgroundMusicProvider>
   );
 }

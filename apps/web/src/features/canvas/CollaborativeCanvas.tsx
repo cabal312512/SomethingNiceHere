@@ -12,6 +12,7 @@ import {
 } from '@snh/contracts/canvas';
 import { Icon } from '../../components/Icon';
 import { CanvasStage } from './CanvasStage';
+import { FeatureGate } from '../../components/FeatureGate';
 import { CanvasToolIcon } from './CanvasToolIcon';
 import { CanvasArtPreview } from './CanvasArtPreview';
 import { CanvasEmblem } from './CanvasEmblem';
@@ -178,8 +179,7 @@ const words = {
     closed: '一起画暂时关闭',
     frozen: '画布已冻结，可以继续看',
     help: '滚轮缩放 · 空格拖动 · 手机双指移动和缩放',
-    limits:
-      '每件作品范围有限，每天最多新增 600 件。便签只会即时通过或拒绝；绘画不经过自动图片审核。',
+    limits: '每件作品范围有限，每天最多新增 600 件。',
     mine: '你的便签',
     theirs: '其他人的便签',
     pending: '正在保存',
@@ -209,8 +209,7 @@ const words = {
     closed: 'The canvas is closed',
     frozen: 'Frozen · viewing is still available',
     help: 'Wheel to zoom · Space to pan · Two fingers on mobile',
-    limits:
-      'Marks have size limits. Up to 600 additions per day. Text is checked instantly; drawings are not image-moderated.',
+    limits: 'Marks have size limits. Up to 600 additions per day.',
     mine: 'Your note',
     theirs: 'Someone else’s note',
     pending: 'Saving',
@@ -239,8 +238,7 @@ const words = {
     closed: '画布は現在閉じています',
     frozen: '凍結中・閲覧できます',
     help: 'ホイールで拡大・スペースで移動・スマホは二本指',
-    limits:
-      '作品の大きさと回数には制限があります。文字は即時確認され、絵の自動審査はありません。',
+    limits: '作品の大きさと回数には制限があります。',
     mine: '自分の付箋',
     theirs: 'ほかの人の付箋',
     pending: '保存中',
@@ -269,8 +267,7 @@ const words = {
     closed: '그림판이 닫혀 있어요',
     frozen: '동결됨 · 볼 수는 있어요',
     help: '휠로 확대 · 스페이스로 이동 · 모바일은 두 손가락',
-    limits:
-      '작품 크기와 횟수에 제한이 있어요. 글은 즉시 검사하며 그림 자동 심사는 하지 않아요.',
+    limits: '작품 크기와 횟수에 제한이 있어요.',
     mine: '내 메모',
     theirs: '다른 사람의 메모',
     pending: '저장 중',
@@ -781,7 +778,11 @@ export default function CollaborativeCanvas({
             </div>
           )}
         </aside>
-        <div className="canvas-main-card">
+        <FeatureGate
+          className="canvas-main-card"
+          locale={locale}
+          disabled={room.board?.settings.enabled === false}
+        >
           <CanvasStage
             objects={room.objects}
             drafts={room.drafts}
@@ -807,12 +808,6 @@ export default function CollaborativeCanvas({
           {room.board?.settings.frozen && (
             <div className="canvas-freeze-badge">{t.frozen}</div>
           )}
-          {room.board && !room.board.settings.enabled && (
-            <div className="canvas-closed">
-              <CanvasToolIcon name="note" />
-              <p>{t.closed}</p>
-            </div>
-          )}
           {notice && (
             <button
               className="canvas-notice"
@@ -822,7 +817,7 @@ export default function CollaborativeCanvas({
               {notice}
             </button>
           )}
-        </div>
+        </FeatureGate>
       </div>
     </section>
   );

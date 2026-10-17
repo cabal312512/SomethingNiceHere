@@ -1,4 +1,4 @@
-import { useEffect, useRef, useId, type ReactNode } from 'react';
+import { useEffect, useRef, useId, type ReactNode, type Ref } from 'react';
 import { Icon } from './Icon';
 export function Dialog({
   title,
@@ -7,6 +7,8 @@ export function Dialog({
   children,
   wide = false,
   className = '',
+  decoration,
+  frameRef,
 }: {
   title: string;
   closeLabel: string;
@@ -14,6 +16,8 @@ export function Dialog({
   children: ReactNode;
   wide?: boolean;
   className?: string;
+  decoration?: ReactNode;
+  frameRef?: Ref<HTMLDivElement>;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -44,7 +48,8 @@ export function Dialog({
         if (event.target === event.currentTarget) close.current();
       }}
     >
-      <div className="dialog-inner">
+      {decoration}
+      <div className="dialog-inner" ref={frameRef}>
         <div className="dialog-heading">
           <h2 id={titleId}>{title}</h2>
           <button

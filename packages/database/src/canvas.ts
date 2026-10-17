@@ -1,113 +1,110 @@
 import type { CanvasRepository, CanvasTransaction } from '@snh/domain/canvas';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import { emptyCanvasBoard, type CanvasBoard } from '@snh/contracts/canvas';
 import type { Store } from './memory';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { eq, gt, asc, desc, sql, inArray } from 'drizzle-orm';
 import { sharedCanvas, canvasObjects, canvasSnapshots } from './schema';
+import { SerialQueue } from './serial-queue';
 
 export function memoryCanvas(
   get: () => Store,
   persist: () => Promise<void>,
 ): CanvasRepository {
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = new SerialQueue();
   const atomic: CanvasRepository['atomic'] = (change) => {
-    const operation = queue
-      .catch(() => {})
-      .then(async () => {
-        const state = get(),
-          before = structuredClone({
-            board: state.canvasBoard,
-            objects: state.canvasObjects,
-            snapshots: state.canvasSnapshots,
-          });
-        const board = structuredClone(state.canvasBoard ?? emptyCanvasBoard()),
-          objects = structuredClone(state.canvasObjects ?? []),
-          snapshots = structuredClone(state.canvasSnapshots ?? []);
-        const authorizations: [string, string, boolean][] = [];
-        const authorized = (id: string, hash: string, account: boolean) =>
-          account
-            ? !!get().authSessions?.some(
-                (login) =>
-                  login.tokenHash === hash &&
-                  login.expiresAt > Date.now() &&
-                  get().accounts?.some(
-                    (a) =>
-                      a.id === login.accountId &&
-                      a.userId === id &&
-                      a.version === login.credentialVersion,
-                  ),
-              )
-            : !!get().sessions.some(
-                (s) =>
-                  s.id === id &&
-                  s.tokenHash === hash &&
-                  !s.mergedIntoId &&
-                  s.expiresAt > Date.now(),
-              );
-        const tx: CanvasTransaction = {
-          authorizes: async (id, hash, account) => {
-            authorizations.push([id, hash, account]);
-            return authorized(id, hash, account);
-          },
-          board,
-          get: async (id) => objects.find((o) => o.id === id),
-          put: async (row) => {
-            const i = objects.findIndex((o) => o.id === row.id);
-            if (i < 0) objects.push(structuredClone(row));
-            else objects[i] = structuredClone(row);
-          },
-          objects: async () => objects.filter((o) => !o.deleted),
-          counts: async (owner) => {
-            const active = objects.filter((o) => !o.deleted);
-            return {
-              total: active.length,
-              archived: objects.length - active.length,
-              own: active.filter((o) => o.ownerId === owner).length,
-              notes: active.filter(
-                (o) => o.ownerId === owner && o.body.kind === 'note',
-              ).length,
-            };
-          },
-          compact: async () => {
-            for (let i = objects.length - 1; i >= 0; i--)
-              if (objects[i]!.deleted) objects.splice(i, 1);
-          },
-          clear: async () => {
-            objects.length = 0;
-          },
-          snapshots: async () => snapshots,
-          saveSnapshot: async (snapshot) => {
-            snapshots.push(snapshot);
-            snapshots.sort((a, b) => b.createdAt - a.createdAt);
-            snapshots.length = Math.min(snapshots.length, 8);
-          },
-        };
-        const result = await change(tx);
-        // Account erasure/merging must win over an in-flight local canvas write.
-        if (authorizations.some((args) => !authorized(...args)))
-          throw new DomainError('SESSION_EXPIRED', 403);
-        if (
-          get() !== state ||
-          state.canvasBoard?.revision !== before.board?.revision ||
-          state.canvasBoard?.epoch !== before.board?.epoch
-        )
-          throw new DomainError('CANVAS_CHANGED', 409);
-        state.canvasBoard = board;
-        state.canvasObjects = objects;
-        state.canvasSnapshots = snapshots;
-        try {
-          await persist();
-        } catch (error) {
-          state.canvasBoard = before.board;
-          state.canvasObjects = before.objects;
-          state.canvasSnapshots = before.snapshots;
-          throw error;
-        }
-        return structuredClone(result);
-      });
-    queue = operation;
-    return operation;
+    return queue.run(async () => {
+      const state = get(),
+        before = structuredClone({
+          board: state.canvasBoard,
+          objects: state.canvasObjects,
+          snapshots: state.canvasSnapshots,
+        });
+      const board = structuredClone(state.canvasBoard ?? emptyCanvasBoard()),
+        objects = structuredClone(state.canvasObjects ?? []),
+        snapshots = structuredClone(state.canvasSnapshots ?? []);
+      const authorizations: [string, string, boolean][] = [];
+      const authorized = (id: string, hash: string, account: boolean) =>
+        account
+          ? !!get().authSessions?.some(
+              (login) =>
+                login.tokenHash === hash &&
+                login.expiresAt > Date.now() &&
+                get().accounts?.some(
+                  (a) =>
+                    a.id === login.accountId &&
+                    a.userId === id &&
+                    a.version === login.credentialVersion,
+                ),
+            )
+          : !!get().sessions.some(
+              (s) =>
+                s.id === id &&
+                s.tokenHash === hash &&
+                !s.mergedIntoId &&
+                s.expiresAt > Date.now(),
+            );
+      const tx: CanvasTransaction = {
+        authorizes: async (id, hash, account) => {
+          authorizations.push([id, hash, account]);
+          return authorized(id, hash, account);
+        },
+        board,
+        get: async (id) => objects.find((o) => o.id === id),
+        put: async (row) => {
+          const i = objects.findIndex((o) => o.id === row.id);
+          if (i < 0) objects.push(structuredClone(row));
+          else objects[i] = structuredClone(row);
+        },
+        objects: async () => objects.filter((o) => !o.deleted),
+        counts: async (owner) => {
+          const active = objects.filter((o) => !o.deleted);
+          return {
+            total: active.length,
+            archived: objects.length - active.length,
+            own: active.filter((o) => o.ownerId === owner).length,
+            notes: active.filter(
+              (o) => o.ownerId === owner && o.body.kind === 'note',
+            ).length,
+          };
+        },
+        compact: async () => {
+          for (let i = objects.length - 1; i >= 0; i--)
+            if (objects[i]!.deleted) objects.splice(i, 1);
+        },
+        clear: async () => {
+          objects.length = 0;
+        },
+        snapshots: async () => snapshots,
+        saveSnapshot: async (snapshot) => {
+          snapshots.push(snapshot);
+          snapshots.sort((a, b) => b.createdAt - a.createdAt);
+          snapshots.length = Math.min(snapshots.length, 8);
+        },
+      };
+      const result = await change(tx);
+      // Account erasure/merging must win over an in-flight local canvas write.
+      if (authorizations.some((args) => !authorized(...args)))
+        throw new DomainError('SESSION_EXPIRED', 403);
+      if (
+        get() !== state ||
+        state.canvasBoard?.revision !== before.board?.revision ||
+        state.canvasBoard?.epoch !== before.board?.epoch
+      )
+        throw new DomainError('CANVAS_CHANGED', 409);
+      state.canvasBoard = board;
+      state.canvasObjects = objects;
+      state.canvasSnapshots = snapshots;
+      try {
+        await persist();
+      } catch (error) {
+        state.canvasBoard = before.board;
+        state.canvasObjects = before.objects;
+        state.canvasSnapshots = before.snapshots;
+        throw error;
+      }
+      return structuredClone(result);
+    });
   };
   return {
     atomic,
@@ -122,7 +119,7 @@ export function memoryCanvas(
       structuredClone(get().canvasSnapshots?.find((s) => s.id === id)),
     async read(after, epoch) {
       if (!get().canvasBoard) await atomic(async () => {});
-      await queue.catch(() => {});
+      await queue.drain();
       const board = get().canvasBoard!,
         reset =
           epoch !== board.epoch ||

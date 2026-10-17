@@ -32,7 +32,7 @@ const t = copy[locale];
       name="description"
       content={t.coverDescription.replaceAll('\n', ' ')}
     />
-    <title>Something Nice Here — {locale === 'zh' ? '这里，有一点好事' : locale === 'ja' ? 'ここに、小さないいこと' : locale === 'ko' ? '여기에, 작은 좋은 일' : 'A little place for good things'}</title>
+    <title>Something Nice Here</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {(['zh', 'en', 'ja', 'ko'] as const).map((lang) => (
       <link

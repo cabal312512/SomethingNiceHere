@@ -1,0 +1,248 @@
+.game-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 17px 16px;
+  color: inherit;
+  isolation: isolate;
+}
+.game-entry-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex: none;
+}
+.game-entry-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+.game-entry-trim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.game-entry-trim > i {
+  position: absolute;
+  left: 7px;
+  top: 24%;
+  width: 4px;
+  height: 39px;
+  border-left: 1px solid #dffef293;
+  border-radius: 50%;
+}
+.game-entry-trim > i:nth-child(2) {
+  top: auto;
+  left: auto;
+  bottom: 16%;
+  right: 6px;
+  height: 26px;
+  border-left: 0;
+  border-right: 1px solid #ecfff4a6;
+}
+.game-entry-trim > span {
+  position: absolute;
+  width: 31px;
+  height: 5px;
+  left: 25px;
+  bottom: 5px;
+  border-bottom: 1px solid #e6fff3a6;
+  border-radius: 50%;
+}
+.game-entry-trim > b {
+  position: absolute;
+  right: 61px;
+  top: 15px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #e5fff284;
+  border-radius: 1px;
+  transform: rotate(18deg);
+}
+.game-entry .game-entry-arrow {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 29px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #e7fff2a8;
+  border-radius: 9px 13px 9px 9px;
+  background: #ddf9ec26;
+  box-shadow: inset 0 1px 1px #fff6;
+  transition:
+    background 0.2s,
+    translate 0.2s;
+}
+.game-entry .game-entry-arrow:hover {
+  background: #e6ffe775;
+  translate: 2px -1px;
+}
+.game-entry-workshop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 67px;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.game-entry-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #edfff8a8;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e7fffd22, #c8eaf40a 60%, #c9f8dd22);
+  box-shadow:
+    inset 0 1px 1px #fff8,
+    inset 0 -1px 1px #81b9c226;
+}
+.game-entry-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -4px;
+}
+.game-entry-stage canvas:active {
+  cursor: grabbing;
+}
+.game-entry-stage > i {
+  position: absolute;
+  inset: 7px auto auto 7px;
+  width: 10px;
+  height: 9px;
+  border-left: 1px solid #f4fff9ab;
+  border-top: 1px solid #f4fff9ab;
+  border-radius: 4px 0 0;
+  pointer-events: none;
+}
+.game-entry-controls {
+  display: grid;
+  grid-template-rows: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 8px;
+  min-height: 0;
+}
+.game-entry-mini-card {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 4px;
+  border: 1px solid #edfff6a6;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f0fff444, #c9e9e926);
+  box-shadow: inset 0 1px 1px #fff9;
+  min-height: 0;
+}
+.game-entry-mini-card button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  min-height: 0;
+  width: 25px;
+  height: 27px;
+  border: 1px solid #f2fff371;
+  border-radius: 6px;
+  background: #e2f9e51f;
+  color: #4c8a91;
+  box-shadow: inset 0 1px 0 #ffffff4d;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.game-entry-mini-card button:hover {
+  background: #eefff375;
+  transform: translateY(-1px);
+}
+.game-entry-mini-card button[aria-pressed='true'] {
+  background: #c9f5de82;
+  border-color: #edfff2de;
+  box-shadow: inset 0 1px 1px #fff7;
+  transform: none;
+  text-shadow: none;
+}
+.game-entry-mini-card button:active {
+  transform: scale(0.94);
+}
+.game-entry button:focus-visible,
+.game-entry canvas:focus-visible {
+  outline: 2px solid #bff5e1;
+  outline-offset: 2px;
+}
+.game-entry-palette {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  width: 100%;
+  padding-top: 3px;
+}
+.game-entry-palette i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #9ce5ce;
+  box-shadow: inset 0 1px 1px #fff8;
+}
+.game-entry-palette i:nth-child(2) {
+  background: #d4bbed;
+}
+.game-entry-palette i:nth-child(3) {
+  background: #f2c495;
+}
+@media (max-width: 700px) {
+  .game-entry {
+    padding: 10px 10px 11px;
+    gap: 7px;
+  }
+  .game-entry-heading h2 {
+    font-size: 14px;
+  }
+  .game-entry .game-entry-arrow {
+    width: 27px;
+    height: 25px;
+  }
+  .game-entry-workshop {
+    grid-template-columns: minmax(0, 1fr) 37px;
+    gap: 5px;
+  }
+  .game-entry-controls {
+    gap: 5px;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .game-entry-mini-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border-radius: 7px;
+    gap: 0;
+    padding: 0;
+  }
+  .game-entry-mini-card button {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+  }
+  .game-entry-mini-card button svg {
+    width: 12px;
+    height: 12px;
+  }
+  .game-entry-palette {
+    display: none;
+  }
+  .game-entry-stage {
+    border-radius: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-entry button {
+    transition: none;
+  }
+}

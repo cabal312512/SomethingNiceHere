@@ -5,34 +5,55 @@ import type {
   Discover,
   Feedback,
   ReportReason,
-  SessionView,
   Profile,
   Contribution as ImportedContribution,
 } from '@snh/contracts';
-export class ApiError extends Error {
-  constructor(
-    public code: string,
-    public status = 0,
-  ) {
-    super(code);
-    this.name = 'ApiError';
-  }
+
+import { read, requestJson, type JsonRequestOptions } from './http';
+import { write, identityRead, invalidateSession } from './session';
+export { ApiError } from './http';
+
+function identityGet<T>(path: string, accountId?: string) {
+  return identityRead(() =>
+    requestJson<T>(path, {
+      headers: accountId ? { 'X-Journal-Account': accountId } : undefined,
+    }),
+  );
 }
+function mutate<T>(
+  path: string,
+  body: unknown,
+  options: JsonRequestOptions = {},
+) {
+  return write((csrf) =>
+    requestJson<T>(path, {
+      method: 'POST',
+      ...options,
+      body,
+      headers: { ...csrf, ...options.headers },
+    }),
+  );
+}
+const accountRead = <T>(path: string) => identityGet<T>('account/' + path);
+async function accountWrite<T = { ok: boolean }>(
+  path: string,
+  json: unknown = {},
+  method = 'POST',
+  change = false,
+): Promise<T> {
+  const result = await mutate<T>(
+    'account/' + path,
+    method === 'DELETE' ? undefined : json,
+    { method },
+  );
+  if (change) invalidateSession();
+  return result;
+}
+const journalOwner = (accountId: string) => ({
+  'X-Journal-Account': accountId,
+});
 const client = () =>
   hc<AppType>(window.location.origin, { init: { credentials: 'same-origin' } });
-async function read<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as {
-      error?: { code?: string };
-    } | null;
-    throw new ApiError(
-      data?.error?.code ??
-        (response.status === 400 ? 'INVALID_INPUT' : 'REQUEST_FAILED'),
-      response.status,
-    );
-  }
-  return response.json() as Promise<T>;
-}
 type SuccessBody<T extends Response> = Exclude<
   Awaited<ReturnType<T['json']>>,
   { error: unknown }
@@ -43,188 +64,63 @@ async function unwrap<T extends Response>(
   const r = await response;
   return await read<SuccessBody<T>>(r);
 }
-let session: Promise<SessionView> | undefined;
-async function auth(): Promise<Record<string, string>> {
-  session ??= client()
-    .api.session.$get()
-    .then((response) => read<SessionView>(response))
-    .catch((error: unknown) => {
-      session = undefined;
-      throw error;
-    });
-  const current = await session;
-  if (current.expiresAt <= Date.now()) {
-    session = undefined;
-    return auth();
-  }
-  return { 'X-CSRF-Token': current.csrf };
-}
-async function write<T>(
-  action: (headers: Record<string, string>) => Promise<T>,
-): Promise<T> {
-  const headers = await auth();
-  const used = session;
-  try {
-    return await action(headers);
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      (error.code === 'SESSION_EXPIRED' || error.code === 'CSRF_DENIED')
-    ) {
-      // These failures occur before a mutation. Refresh once; never retry a
-      // timeout or an ambiguous response that could duplicate a submission.
-      if (session === used) session = undefined;
-      return action(await auth());
-    }
-    throw error;
-  }
-}
-async function identityRead<T>(action: () => Promise<T>): Promise<T> {
-  await auth();
-  const used = session;
-  try {
-    return await action();
-  } catch (error) {
-    if (error instanceof ApiError && error.code === 'SESSION_EXPIRED') {
-      if (session === used) session = undefined;
-      await auth();
-      return action();
-    }
-    throw error;
-  }
-}
-async function accountRead<T>(path: string): Promise<T> {
-  return identityRead(async () =>
-    read<T>(
-      await fetch('/api/account/' + path, { credentials: 'same-origin' }),
-    ),
-  );
-}
-async function accountWrite<T = { ok: boolean }>(
-  path: string,
-  json: unknown = {},
-  method = 'POST',
-  change = false,
-): Promise<T> {
-  const result = await write(async (headers) =>
-    read<T>(
-      await fetch('/api/account/' + path, {
-        method,
-        credentials: 'same-origin',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: method === 'DELETE' ? undefined : JSON.stringify(json),
-      }),
-    ),
-  );
-  if (change) session = undefined;
-  return result;
-}
+
 export const api = {
-  canvasTicket: () => write(async headers => read<{ ticket: string }>(await fetch('/api/canvas/ticket', { method: 'POST', credentials: 'same-origin', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' }))),
+  canvasTicket: () => mutate<{ ticket: string }>('canvas/ticket', {}),
   habitat: (day: string, accountId: string) =>
-    identityRead(async () =>
-      read<import('@snh/contracts/companions').HabitatRecord | null>(
-        await fetch(`/api/journal/habitat/${day}`, {
-          credentials: 'same-origin',
-          headers: { 'X-Journal-Account': accountId },
-        }),
-      ),
+    identityGet<import('@snh/contracts/companions').HabitatRecord | null>(
+      'journal/habitat/' + day,
+      accountId,
     ),
   habitatAction: (
     day: string,
     input: import('@snh/contracts/companions').HabitatAction,
     accountId: string,
   ) =>
-    write(async (headers) =>
-      read<import('@snh/contracts/companions').HabitatRecord>(
-        await fetch(`/api/journal/habitat/${day}`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          keepalive: true,
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json',
-            'X-Journal-Account': accountId,
-          },
-          body: JSON.stringify(input),
-        }),
-      ),
+    mutate<import('@snh/contracts/companions').HabitatRecord>(
+      'journal/habitat/' + day,
+      input,
+      { keepalive: true, headers: journalOwner(accountId) },
     ),
   journalRandom: (accountId: string, exclude?: string) =>
-    identityRead(async () =>
-      read<import('@snh/contracts/journal').JournalEntry | null>(
-        await fetch(
-          '/api/journal/random' +
-            (exclude ? '?' + new URLSearchParams({ exclude }) : ''),
-          {
-            credentials: 'same-origin',
-            headers: { 'X-Journal-Account': accountId },
-          },
-        ),
-      ),
+    identityGet<import('@snh/contracts/journal').JournalEntry | null>(
+      'journal/random' +
+        (exclude ? '?' + new URLSearchParams({ exclude }) : ''),
+      accountId,
     ),
   journal: (from: string, to: string) =>
-    identityRead(async () =>
-      read<import('@snh/contracts/journal').JournalView>(
-        await fetch(`/api/journal?${new URLSearchParams({ from, to })}`, {
-          credentials: 'same-origin',
-        }),
-      ),
+    identityGet<import('@snh/contracts/journal').JournalView>(
+      'journal?' + new URLSearchParams({ from, to }),
     ),
   journalSave: (
     day: string,
     input: import('@snh/contracts/journal').JournalSave,
     accountId: string,
   ) =>
-    write(async (headers) =>
-      read<import('@snh/contracts/journal').JournalEntry>(
-        await fetch(`/api/journal/${day}`, {
-          method: 'PUT',
-          credentials: 'same-origin',
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json',
-            'X-Journal-Account': accountId,
-          },
-          body: JSON.stringify(input),
-        }),
-      ),
+    mutate<import('@snh/contracts/journal').JournalEntry>(
+      'journal/' + day,
+      input,
+      { method: 'PUT', headers: journalOwner(accountId) },
     ),
   journalDelete: (day: string, version: number, accountId: string) =>
-    write(async (headers) =>
-      read<{ ok: boolean }>(
-        await fetch(`/api/journal/${day}`, {
-          method: 'DELETE',
-          credentials: 'same-origin',
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json',
-            'X-Journal-Account': accountId,
-          },
-          body: JSON.stringify({ version }),
-        }),
-      ),
+    mutate<{ ok: boolean }>(
+      'journal/' + day,
+      { version },
+      { method: 'DELETE', headers: journalOwner(accountId) },
     ),
-  relayPublic: async () =>
-    read<import('@snh/contracts/relay').RelayView>(
-      await fetch('/api/relay/public', { credentials: 'same-origin' }),
-    ),
+  relayPublic: () =>
+    requestJson<import('@snh/contracts/relay').RelayView>('relay/public'),
   relayView: () =>
-    identityRead(async () =>
-      read<import('@snh/contracts/relay').RelayView>(
-        await fetch('/api/relay/view', { credentials: 'same-origin' }),
-      ),
-    ),
+    identityGet<import('@snh/contracts/relay').RelayView>('relay/view'),
   relayAction: (action: import('@snh/contracts/relay').RelayAction) =>
-    write(async (headers) =>
-      read<import('@snh/contracts/relay').RelayView>(
-        await fetch('/api/relay/action', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(action),
-        }),
-      ),
+    mutate<import('@snh/contracts/relay').RelayView>('relay/action', action),
+  relayLibrary: (page = 1) =>
+    identityGet<import('@snh/contracts/relay').RelayLibrary>(
+      'relay/stories?' + new URLSearchParams({ page: String(page) }),
+    ),
+  relayStory: (id: string, page = 1) =>
+    identityGet<import('@snh/contracts/relay').RelayStoryPage>(
+      'relay/stories/' + encodeURIComponent(id) + '?page=' + page,
     ),
   account: () =>
     accountRead<import('@snh/contracts/account').AccountContext>('view'),
@@ -361,7 +257,7 @@ export const api = {
         ),
       ),
     );
-    session = undefined;
+    invalidateSession();
     return result;
   },
   importData: (profile: Profile, contributions: ImportedContribution[]) =>
@@ -390,7 +286,7 @@ export const api = {
     const result = await write((header) =>
       unwrap(client().api.me.$delete({}, { headers: header })),
     );
-    session = undefined;
+    invalidateSession();
     return result;
   },
 };

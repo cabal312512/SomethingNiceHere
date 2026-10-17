@@ -110,10 +110,6 @@
   overflow: visible;
   filter: drop-shadow(0 4px 5px #17678730);
 }
-.game-button .play-mark {
-  width: 31px;
-  height: 31px;
-}
 .entrance .enter-button {
   position: relative;
   isolation: isolate;

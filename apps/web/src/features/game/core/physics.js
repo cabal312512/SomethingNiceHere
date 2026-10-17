@@ -1,4 +1,4 @@
-// Adapted from the owner-provided puchi-workshop. No platform integration.
+// Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math } from './config.js';
 
 const { clamp } = math;
@@ -160,21 +160,32 @@ class Body {
     this.static = !!options.static;
     this.circle = options.radius || 0;
     this.local = vertices || [];
+    this.localParts = options.parts || null;
+    this.parts = null;
     this.area = this.circle
       ? Math.PI * this.circle * this.circle
-      : Math.abs(area(this.local));
+      : (this.localParts || [this.local]).reduce(
+          (sum, polygon) => sum + Math.abs(area(polygon)),
+          0,
+        );
     this.mass = Math.max(0.06, (this.area / 1200) * (options.density || 1));
     this.invMass = this.static ? 0 : 1 / this.mass;
     let inertia = this.mass * (this.circle * this.circle) * 0.5;
     if (!this.circle) {
       let numerator = 0,
         denominator = 0;
-      for (let i = 0; i < this.local.length; i++) {
-        const p = this.local[i],
-          q = this.local[(i + 1) % this.local.length],
-          c = Math.abs(cross(p, q));
-        numerator += c * (dot(p, p) + dot(p, q) + dot(q, q));
-        denominator += c;
+      for (const polygon of this.localParts || [this.local]) {
+        let polygonNumerator = 0,
+          polygonDenominator = 0;
+        for (let i = 0; i < polygon.length; i++) {
+          const p = polygon[i],
+            q = polygon[(i + 1) % polygon.length],
+            c = this.localParts ? cross(p, q) : Math.abs(cross(p, q));
+          polygonNumerator += c * (dot(p, p) + dot(p, q) + dot(q, q));
+          polygonDenominator += c;
+        }
+        numerator += Math.abs(polygonNumerator);
+        denominator += Math.abs(polygonDenominator);
       }
       inertia = (this.mass * numerator) / Math.max(6 * denominator, 1);
     }
@@ -190,6 +201,26 @@ class Body {
     this.aabb = {};
     this.sync();
   }
+  scale(factor) {
+    if (!Number.isFinite(factor) || factor <= 0 || Math.abs(factor - 1) < 1e-6)
+      return;
+    const previousMass = this.mass;
+    this.circle *= factor;
+    this.local = this.local.map((p) => ({ x: p.x * factor, y: p.y * factor }));
+    if (this.localParts)
+      this.localParts = this.localParts.map((points) =>
+        points.map((p) => ({ x: p.x * factor, y: p.y * factor })),
+      );
+    this.area *= factor * factor;
+    this.mass = Math.max(0.06, this.mass * factor * factor);
+    const inertiaRatio = (factor * factor * this.mass) / previousMass;
+    if (this._sceneInvInertia) this._sceneInvInertia /= inertiaRatio;
+    if (!this.static) {
+      this.invMass = 1 / this.mass;
+      this.invInertia /= inertiaRatio;
+    }
+    this.sync();
+  }
   sync() {
     if (this.circle) {
       this.aabb = {
@@ -202,10 +233,28 @@ class Body {
     }
     const c = Math.cos(this.angle),
       s = Math.sin(this.angle);
-    this.vertices = this.local.map((p) => ({
+    const transform = (p) => ({
       x: this.x + p.x * c - p.y * s,
       y: this.y + p.x * s + p.y * c,
-    }));
+    });
+    this.vertices = this.local.map(transform);
+    if (this.localParts)
+      this.parts = this.localParts.map((polygon) => {
+        const vertices = polygon.map(transform),
+          center = centroid(vertices);
+        return {
+          x: center.x,
+          y: center.y,
+          circle: 0,
+          vertices,
+          aabb: {
+            minX: Math.min(...vertices.map((p) => p.x)),
+            maxX: Math.max(...vertices.map((p) => p.x)),
+            minY: Math.min(...vertices.map((p) => p.y)),
+            maxY: Math.max(...vertices.map((p) => p.y)),
+          },
+        };
+      });
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -250,6 +299,19 @@ class Body {
   renderPolygon() {
     return this.polygon();
   }
+  overlapsCircle(x, y, radius) {
+    return !!contact(this, {
+      x,
+      y,
+      circle: radius,
+      aabb: {
+        minX: x - radius,
+        maxX: x + radius,
+        minY: y - radius,
+        maxY: y + radius,
+      },
+    });
+  }
   visualMetrics() {
     const w = this.circle
       ? this.circle * 2
@@ -276,6 +338,25 @@ class Body {
   }
   static circle(x, y, r, o = {}) {
     return new Body(x, y, null, { ...o, radius: r });
+  }
+  // Convex pieces share one rigid body; gaps between them have no collision surface.
+  static compound(x, y, parts, o = {}) {
+    const points = parts.flat(),
+      left = Math.min(...points.map((p) => p.x)),
+      right = Math.max(...points.map((p) => p.x)),
+      top = Math.min(...points.map((p) => p.y)),
+      bottom = Math.max(...points.map((p) => p.y));
+    return new Body(
+      x,
+      y,
+      [
+        { x: left, y: top },
+        { x: right, y: top },
+        { x: right, y: bottom },
+        { x: left, y: bottom },
+      ],
+      { ...o, parts },
+    );
   }
   static fromPolygon(poly, o = {}) {
     const c = centroid(poly);
@@ -316,6 +397,17 @@ function support(body, n, maximize) {
   return selected;
 }
 function contact(a, b) {
+  if (!a.parts && !b.parts) return convexContact(a, b);
+  let deepest = null;
+  for (const partA of a.parts || [a])
+    for (const partB of b.parts || [b]) {
+      const candidate = convexContact(partA, partB);
+      if (candidate && (!deepest || candidate.depth > deepest.depth))
+        deepest = candidate;
+    }
+  return deepest;
+}
+function convexContact(a, b) {
   const aa = a.aabb,
     bb = b.aabb;
   if (
@@ -561,6 +653,40 @@ class SoftBody {
       add(this.nodes[i], this.nodes[(i + Math.floor(n / 2)) % n], 0.008);
     this.radius = Math.sqrt(a / Math.PI);
     this.popStrain = 0;
+    this.kinematic = false;
+  }
+  setKinematic(value) {
+    if (this.kinematic === value) return;
+    this.kinematic = value;
+    if (value) {
+      this.motionStates = this.bodies.map((body) => ({
+        body,
+        static: body.static,
+        invMass: body.invMass,
+        invInertia: body.invInertia,
+      }));
+      for (const { body } of this.motionStates) {
+        body.static = true;
+        body.invMass = body.invInertia = 0;
+        body.vx = body.vy = body.omega = body.fx = body.fy = body.torque = 0;
+      }
+    } else {
+      for (const state of this.motionStates) {
+        Object.assign(state.body, {
+          static: state.static,
+          invMass: state.invMass,
+          invInertia: state.invInertia,
+          vx: 0,
+          vy: 0,
+          omega: 0,
+          fx: 0,
+          fy: 0,
+          torque: 0,
+        });
+        state.body.wake();
+      }
+      this.motionStates = undefined;
+    }
   }
   polygon() {
     return this.nodes.map((n) => ({ x: n.x, y: n.y }));
@@ -604,6 +730,7 @@ class SoftBody {
     }
   }
   solve(dt) {
+    if (this.kinematic) return;
     const old = this.bodies.map((b) => ({ x: b.x, y: b.y }));
     if (this.plastic && this.molding)
       for (const l of this.links) {
@@ -662,15 +789,16 @@ class World {
     this.onImpact = null;
     this.pairs = 0;
     this.bounds = [];
+    this.floorInset = 15;
+    this.ceiling = 36;
     this.resize(w, h);
   }
   resize(w, h) {
     this.width = w;
     this.height = h;
     const o = { static: true, bounce: 0.65, friction: 0.65 };
-    this.ceiling = 36;
     this.bounds = [
-      Body.rectangle(w / 2, h + 35, w + 200, 100, o),
+      Body.rectangle(w / 2, h + 50 - this.floorInset, w + 200, 100, o),
       Body.rectangle(-45, h / 2, 100, h + 400, o),
       Body.rectangle(w + 45, h / 2, 100, h + 400, o),
       Body.rectangle(w / 2, this.ceiling - 50, w + 200, 100, o),
@@ -726,11 +854,22 @@ class World {
       seen = new Set(),
       size = 48;
     for (const b of this.bodies) {
+      if (
+        !Number.isFinite(b.x + b.y + b.vx + b.vy + b.angle) ||
+        Math.abs(b.x) > this.width + 10000 ||
+        Math.abs(b.y) > this.height + 10000
+      ) {
+        b.x = this.width / 2;
+        b.y = this.ceiling + Math.max(5, b.circle);
+        b.vx = b.vy = b.omega = b.angle = 0;
+        b.sync();
+      }
       const q = b.aabb;
-      const x0 = Math.floor(q.minX / size),
-        x1 = Math.floor(q.maxX / size),
-        y0 = Math.floor(q.minY / size),
-        y1 = Math.floor(q.maxY / size);
+      if (![q.minX, q.maxX, q.minY, q.maxY].every(Number.isFinite)) continue;
+      const x0 = Math.max(-1, Math.floor(q.minX / size)),
+        x1 = Math.min(Math.ceil(this.width / size), Math.floor(q.maxX / size)),
+        y0 = Math.max(-1, Math.floor(q.minY / size)),
+        y1 = Math.min(Math.ceil(this.height / size), Math.floor(q.maxY / size));
       if (x1 - x0 > 60 || y1 - y0 > 60) continue;
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
@@ -812,8 +951,8 @@ class World {
     const dy =
       q.minY < this.ceiling
         ? this.ceiling - q.minY
-        : q.maxY > this.height - 15
-          ? this.height - 15 - q.maxY
+        : q.maxY > this.height - this.floorInset
+          ? this.height - this.floorInset - q.maxY
           : 0;
     if (dx) {
       b.x += dx;

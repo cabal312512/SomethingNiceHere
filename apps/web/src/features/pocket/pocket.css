@@ -1163,14 +1163,14 @@
 .account-form[data-mode='login'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.account-form[data-mode='login'] > .account-field:nth-child(3),
-.account-form[data-mode='login'] > .account-actions {
+.account-form[data-mode='login'] .account-field:nth-child(3),
+.account-form[data-mode='login'] .account-actions {
   grid-column: 1 / -1;
 }
-.account-form[data-mode='register'] > .account-field:first-child,
-.account-form[data-mode='register'] > .account-field:nth-child(4),
-.account-form[data-mode='register'] > .account-check,
-.account-form[data-mode='register'] > .account-actions {
+.account-form[data-mode='register'] .account-field:first-child,
+.account-form[data-mode='register'] .account-field:nth-child(4),
+.account-form[data-mode='register'] .account-check,
+.account-form[data-mode='register'] .account-actions {
   grid-column: 1/-1;
 }
 @media (max-width: 700px) {

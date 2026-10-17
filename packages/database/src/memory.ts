@@ -12,13 +12,8 @@ import type {
   TagRecord,
 } from '@snh/contracts';
 import { profileSchema } from '@snh/contracts';
-import {
-  DomainError,
-  publicOrigin,
-  reviewFlags,
-  assessText,
-  type Repository,
-} from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { publicOrigin, reviewFlags, assessText, type Repository } from '@snh/domain';
 import { fingerprint } from './fingerprint';
 import { createMemoryAdmin } from './admin-memory';
 import { memoryTags } from './tags-memory';
@@ -29,7 +24,7 @@ import { memoryJournal } from './journal-memory';
 import { memoryHabitats } from './habitats';
 import { memoryCanvas } from './canvas';
 import { memoryCanvasIdentity } from './canvas-identity';
-import { emptyRelay } from '@snh/contracts/relay';
+import { emptyRelay, relayStateSchema } from '@snh/contracts/relay';
 import type { RelayState } from '@snh/contracts/relay';
 import type { RelayRepository } from '@snh/domain/relay';
 import type {
@@ -82,7 +77,7 @@ export class MemoryRepository implements Repository {
   );
   private relayQueue: Promise<unknown> = Promise.resolve();
   readonly relay: RelayRepository = {
-    read: async () => structuredClone(this.state.relay ?? emptyRelay()),
+    read: async () => relayStateSchema.parse(this.state.relay ?? emptyRelay()),
     atomic: <T>(
       change: (state: RelayState) => T,
       accountId?: string,
@@ -96,7 +91,7 @@ export class MemoryRepository implements Repository {
           )
             throw new DomainError('ACCOUNT_REQUIRED', 403);
           const previous = this.state.relay;
-          const state = structuredClone(previous ?? emptyRelay());
+          const state = relayStateSchema.parse(previous ?? emptyRelay());
           const result = change(state);
           this.state.relay = state;
           try {

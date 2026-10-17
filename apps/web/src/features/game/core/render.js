@@ -1,38 +1,18 @@
-// Adapted from the owner-provided puchi-workshop. No platform integration.
+import * as toyArt from './toy-art.js';
+import { paintSceneBackdrop, paintRoller } from './scene-art.js';
+// Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
+import { paintJelly } from './jelly-art.js';
 import { math, config } from './config.js';
-import { Physics } from './physics.js';
+import {
+  paintRigidMaterial,
+  paintSoftMaterial,
+  paintDamageFlash,
+  paintVillageDetail,
+  paintBuildingDetail,
+} from './material-art.js';
 
 const { clamp } = math;
 const TAU = Math.PI * 2;
-function blend(hex, target, t) {
-  const p = parseInt(hex.slice(1), 16),
-    q = parseInt(target.slice(1), 16);
-  const r = Math.round((p >> 16) + ((q >> 16) - (p >> 16)) * t),
-    g = Math.round(
-      ((p >> 8) & 255) + (((q >> 8) & 255) - ((p >> 8) & 255)) * t,
-    ),
-    b = Math.round((p & 255) + ((q & 255) - (p & 255)) * t);
-  return `rgb(${r},${g},${b})`;
-}
-function path(ctx, points, soft = false) {
-  ctx.beginPath();
-  if (!points.length) return;
-  if (soft) {
-    const last = points.at(-1),
-      first = points[0];
-    ctx.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i],
-        q = points[(i + 1) % points.length];
-      ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
-    }
-  } else {
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++)
-      ctx.lineTo(points[i].x, points[i].y);
-  }
-  ctx.closePath();
-}
 function star(ctx, x, y, r) {
   ctx.beginPath();
   ctx.moveTo(x, y - r);
@@ -83,8 +63,8 @@ class Renderer {
     edge.addColorStop(1, '#FFFFFF00');
     x.strokeStyle = edge;
     x.beginPath();
-    x.moveTo(0, H - 15);
-    x.lineTo(W, H - 15);
+    x.moveTo(0, H - this.game.world.floorInset);
+    x.lineTo(W, H - this.game.world.floorInset);
     x.stroke();
     this.background = c;
   }
@@ -104,7 +84,9 @@ class Renderer {
         Math.cos(time * 173) * g.fx.shake * 0.6,
       );
     this.eggBackdrop?.(ctx, time);
+    paintSceneBackdrop(this, ctx, time);
     for (const e of g.entities.values()) {
+      if (e.workshopActor) continue;
       const age = g.time - e.born,
         fade = Number.isFinite(e.ttl) ? clamp((e.ttl - age) / 1.2, 0, 1) : 1;
       ctx.save();
@@ -121,6 +103,7 @@ class Renderer {
       if (e.kind === 'soft') this.jelly(ctx, e, time);
       else this.rigid(ctx, e, time);
       this.texture?.(ctx, e, time);
+      paintDamageFlash(ctx, e);
       ctx.restore();
     }
     this.currentEntity = null;
@@ -130,166 +113,17 @@ class Renderer {
     g.fx.draw(ctx);
     this.grips(ctx);
     ctx.restore();
+    g.actorWorld?.draw(ctx);
   }
   rigid(ctx, e, time) {
-    const b = e.body,
-      g = this.game,
-      pts = b.polygon(),
-      q = b.aabb;
-    if (e.bomb) {
-      this.bomb(ctx, e, time);
-      return;
-    }
-    const grad = ctx.createLinearGradient(q.minX, q.minY, q.maxX, q.maxY);
-    grad.addColorStop(
-      0,
-      blend(e.color, '#FFFFFF', e.material === 'glass' ? 0.34 : 0.29),
-    );
-    grad.addColorStop(0.42, e.color);
-    grad.addColorStop(1, blend(e.color, '#1D233A', 0.25));
-    path(ctx, pts);
-    if (!g.fx.low && e.gen === 0) {
-      ctx.shadowColor = e.material === 'glass' ? e.color + '45' : '#277D9540';
-      ctx.shadowBlur = e.material === 'glass' ? 11 : 7;
-      ctx.shadowOffsetY = e.material === 'glass' ? 0 : 4;
-    }
-    ctx.fillStyle = grad;
-    if (e.material === 'glass') ctx.globalAlpha *= 0.83;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle =
-      e.material === 'glass' ? '#F4FFFFC0' : blend(e.color, '#FFFFFF', 0.38);
-    ctx.lineWidth = e.gen ? 1 : 1.6;
-    ctx.stroke();
-    ctx.save();
-    path(ctx, pts);
-    ctx.clip();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(b.angle);
-    const r = Math.sqrt(b.area),
-      lw = b.circle
-        ? b.circle * 2
-        : Math.max(...b.local.map((p) => p.x)) -
-          Math.min(...b.local.map((p) => p.x)),
-      lh = b.circle
-        ? b.circle * 2
-        : Math.max(...b.local.map((p) => p.y)) -
-          Math.min(...b.local.map((p) => p.y));
-    if (e.material === 'glass') {
-      ctx.fillStyle = '#FFFFFF23';
-      ctx.beginPath();
-      ctx.moveTo(-r, -r);
-      ctx.lineTo(-r * 0.3, -r);
-      ctx.lineTo(r, r);
-      ctx.lineTo(r * 0.3, r);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#FFFFFF70';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-lw * 0.3, -lh * 0.31);
-      ctx.lineTo(lw * 0.08, -lh * 0.31);
-      ctx.moveTo(-lw * 0.3, -lh * 0.31);
-      ctx.lineTo(-lw * 0.3, -lh * 0.06);
-      ctx.stroke();
-      if (e.gen === 0 && lw > 28) {
-        ctx.fillStyle = '#FFFFFFCC';
-        star(ctx, lw * 0.2, -lh * 0.18, 3);
-      }
-    } else if (e.material === 'wood') {
-      ctx.strokeStyle = '#442F3928';
-      ctx.lineWidth = 1.8;
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo(-lw, i * lh * 0.2);
-        ctx.quadraticCurveTo(
-          0,
-          i * lh * 0.2 + Math.sin(i) * 5,
-          lw,
-          i * lh * 0.2,
-        );
-        ctx.stroke();
-      }
-    } else if (e.material === 'rubber' || e.material === 'superball') {
-      ctx.strokeStyle = '#FFFFFF24';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(2, lw * 0.34), 0.1, Math.PI * 1.55);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#FFFFFF38';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-lw * 0.34, lh * 0.26);
-      ctx.lineTo(-lw * 0.34, -lh * 0.29);
-      ctx.lineTo(lw * 0.27, -lh * 0.29);
-      ctx.stroke();
-      if (e.detail === 'stud') {
-        ctx.fillStyle = '#FFFFFF26';
-        ctx.beginPath();
-        ctx.arc(0, 0, lw * 0.21, 0, TAU);
-        ctx.fill();
-        ctx.strokeStyle = '#FFFFFF28';
-        ctx.stroke();
-      }
-    }
-    if (e.detail === 'window') {
-      ctx.fillStyle = '#2D4464';
-      roundRect(ctx, -lw * 0.19, -lh * 0.27, lw * 0.38, lh * 0.54, 2);
-      ctx.fill();
-      ctx.fillStyle = '#BCEFFF';
-      roundRect(ctx, -lw * 0.16, -lh * 0.25, lw * 0.14, lh * 0.24, 1);
-      ctx.fill();
-    }
-    if (e.detail === 'roof') {
-      ctx.strokeStyle = '#453D4A29';
-      ctx.lineWidth = 2;
-      for (let i = -4; i < 5; i++) {
-        ctx.beginPath();
-        ctx.moveTo(-lw, i * 9);
-        ctx.lineTo(lw, i * 9);
-        ctx.stroke();
-      }
-    }
-    if (
-      e.gen === 0 &&
-      e.seed > 0.6 &&
-      b.area > 500 &&
-      !e.detail &&
-      e.material !== 'glass'
-    )
-      this.face(ctx, 0, 0, Math.min(lw, lh) * 0.25, 0, false);
-    const damage = clamp(1 - e.hp / e.maxHp, 0, 1);
-    if (damage > 0.08) {
-      ctx.strokeStyle = e.material === 'glass' ? '#EDFFFFCC' : '#3A314E8A';
-      ctx.lineWidth = e.material === 'glass' ? 1 : 1.5;
-      for (let i = 0; i < Math.ceil(damage * 4); i++) {
-        const a = e.seed * TAU + i * 1.9;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * lw * 0.45, Math.sin(a) * lh * 0.45);
-        ctx.lineTo(
-          Math.cos(a + 0.3) * lw * 0.14,
-          Math.sin(a + 0.3) * lh * 0.18,
-        );
-        ctx.lineTo(
-          Math.cos(a - 0.35) * lw * 0.08,
-          Math.sin(a - 0.35) * lh * 0.07,
-        );
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-    if (e.flash > 0.05) {
-      ctx.save();
-      ctx.globalAlpha *= e.flash * 0.45;
-      path(ctx, pts);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.restore();
-    }
+    if (e.planet) return this.ringPlanet(ctx, e, time);
+    if (e.ufo) return this.flyingSaucer(ctx, e, time);
+    if (e.sceneToy === 'roller') return paintRoller(this, ctx, e);
+    if (e.bomb) return this.bomb(ctx, e, time);
+    paintRigidMaterial(this, ctx, e, time);
   }
   face(ctx, x, y, r, strain = 0, blink = false) {
+    if (this.currentEntity?.abduction) return this.cryFace(ctx, x, y, r);
     const eyeR = clamp(r * 0.22, 2, 5.4),
       space = r * 0.64;
     ctx.fillStyle = '#276978';
@@ -341,131 +175,23 @@ class Renderer {
     }
   }
   jelly(ctx, e, time) {
-    const soft = e.soft,
-      pts = soft.polygon(),
-      center = Physics.centroid(pts),
-      r = soft.radius;
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-    for (const p of pts) {
-      minX = Math.min(minX, p.x);
-      minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x);
-      maxY = Math.max(maxY, p.y);
-    }
-    const grad = ctx.createLinearGradient(minX, minY, maxX, maxY);
-    grad.addColorStop(0, blend(e.color, '#FFFFFF', 0.47));
-    grad.addColorStop(0.45, e.color);
-    grad.addColorStop(1, blend(e.color, '#397C91', 0.35));
-    if (!this.game.fx.low) {
-      ctx.shadowColor = e.color + '60';
-      ctx.shadowBlur = 17;
-      ctx.shadowOffsetY = 3;
-    }
-    path(ctx, pts, true);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = blend(e.color, '#FFFFFF', 0.48);
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.save();
-    path(ctx, pts, true);
-    ctx.clip();
-    if (e.material === 'clay') {
-      ctx.strokeStyle = '#FFFFFF35';
-      ctx.lineWidth = 3;
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath();
-        ctx.ellipse(
-          center.x,
-          center.y + i * r * 0.23,
-          r * 0.65,
-          r * 0.2,
-          -0.3,
-          0,
-          Math.PI,
-        );
-        ctx.stroke();
-      }
-    } else if (e.material === 'foam') {
-      ctx.fillStyle = '#FFFFFF30';
-      for (let i = 0; i < 12; i++) {
-        const a = i * 2.4;
-        ctx.beginPath();
-        ctx.arc(
-          center.x + Math.cos(a) * r * 0.65,
-          center.y + Math.sin(a) * r * 0.55,
-          3 + (i % 3),
-          0,
-          TAU,
-        );
-        ctx.fill();
-      }
-    }
-    // 果冻表面的亮斑与小气泡。只有外观，不创建额外刚体。
-    ctx.fillStyle = '#FFFFFF59';
-    ctx.beginPath();
-    ctx.ellipse(
-      center.x - r * 0.29,
-      minY + (maxY - minY) * 0.23,
-      Math.min(r * 0.28, (maxX - minX) * 0.19),
-      Math.max(3, r * 0.1),
-      -0.35,
-      0,
-      TAU,
-    );
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF34';
-    ctx.beginPath();
-    ctx.arc(
-      center.x + r * 0.34,
-      center.y + r * 0.42,
-      Math.max(3, r * 0.075),
-      0,
-      TAU,
-    );
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF22';
-    ctx.beginPath();
-    ctx.arc(
-      center.x - r * 0.4,
-      center.y + r * 0.32,
-      Math.max(2, r * 0.045),
-      0,
-      TAU,
-    );
-    ctx.fill();
-    const strain =
-      Math.max(0, (maxX - minX) / (r * 2) - 1) +
-      Math.max(0, (maxY - minY) / (r * 2) - 1);
-    if (r > 13)
-      this.face(
-        ctx,
-        center.x,
-        center.y,
-        Math.min(r * 0.3, 20),
-        strain,
-        Math.sin(time * 0.95 + e.seed * 10) > 0.996,
-      );
-    ctx.restore();
-    if (e.flash > 0.05) {
-      ctx.save();
-      ctx.globalAlpha *= e.flash * 0.16;
-      ctx.fillStyle = '#FFFFFF';
-      path(ctx, pts, true);
-      ctx.fill();
-      ctx.restore();
-    }
+    if (e.material === 'jelly') paintJelly(this, ctx, e, time);
+    else paintSoftMaterial(this, ctx, e, time);
+  }
+  texture(ctx, e, time) {
+    if (e.sceneToy === 'village') return paintVillageDetail(this, ctx, e, time);
+    if (['clay', 'village-cloud', 'roller'].includes(e.sceneToy)) return;
+    toyArt.paintToyDetail(this, ctx, e, time);
+  }
+  buildingDetail(ctx, entity) {
+    paintBuildingDetail(ctx, entity);
   }
   bomb(ctx, e, time) {
     const b = e.body;
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
+    ctx.scale(b.circle / 17, b.circle / 17);
     ctx.shadowBlur = this.game.fx.low ? 0 : 15;
     ctx.shadowColor = '#FFAF6544';
     ctx.fillStyle = '#443C64';
@@ -505,7 +231,13 @@ class Renderer {
       0,
       21,
       -Math.PI / 2,
-      -Math.PI / 2 + TAU * clamp((e.detonateAt - this.game.time) / 1.45, 0, 1),
+      -Math.PI / 2 +
+        TAU *
+          clamp(
+            (e.detonateAt - this.game.time) / this.game.profile.bomb.fuse,
+            0,
+            1,
+          ),
     );
     ctx.stroke();
     ctx.restore();
@@ -645,6 +377,30 @@ class Renderer {
       ctx.fill();
     }
     ctx.restore();
+  }
+  cracks(...args) {
+    return toyArt.cracks(this, ...args);
+  }
+  drawPress(...args) {
+    return toyArt.drawPress(this, ...args);
+  }
+  planetFace(...args) {
+    return toyArt.planetFace(this, ...args);
+  }
+  cryFace(...args) {
+    return toyArt.cryFace(this, ...args);
+  }
+  ringPlanet(...args) {
+    return toyArt.ringPlanet(this, ...args);
+  }
+  flyingSaucer(...args) {
+    return toyArt.flyingSaucer(this, ...args);
+  }
+  eggBackdrop(...args) {
+    return toyArt.eggBackdrop(this, ...args);
+  }
+  eggForeground(...args) {
+    return toyArt.eggForeground(this, ...args);
   }
 }
 

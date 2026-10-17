@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import type { AppConfig } from '@snh/config';
 import type { Session, Geo } from '@snh/contracts';
 import type { Repository } from '@snh/domain';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import { SESSION_LIFETIME_MS } from '@snh/shared';
 import type { Account, AuthSession } from '@snh/contracts/account';
 

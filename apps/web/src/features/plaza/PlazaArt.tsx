@@ -542,7 +542,7 @@ export function PlazaArt({
   kind,
   entry = false,
 }: {
-  kind: 'core' | 'journal' | 'terrarium' | 'canvas' | 'relay';
+  kind: 'core' | 'journal' | 'canvas' | 'relay';
   entry?: boolean;
 }) {
   const id = useId().replaceAll(':', '');
@@ -741,44 +741,6 @@ export function PlazaArt({
             fill="#a7c7ef"
             stroke="#ecf6ff"
           />
-        </>
-      ) : kind === 'terrarium' ? (
-        <>
-          <ellipse
-            cx="162"
-            cy="168"
-            rx="99"
-            ry="13"
-            fill="#438da5"
-            opacity=".09"
-          />
-          <path
-            d="M80 68 160 31l82 37v83l-82 27-80-27V68Z"
-            fill={`url(#${id}-glass)`}
-            stroke="#eeffff"
-          />
-          <path
-            d="m80 68 80 32 82-32M160 100v78"
-            stroke="white"
-            strokeOpacity=".6"
-          />
-          <path
-            d="M90 140c39-40 84-35 141 1l-71 25-70-26Z"
-            fill={`url(#${id}-mint)`}
-            fillOpacity=".7"
-          />
-          <path
-            d="M150 141v-31m0 15c-20 1-28-11-25-20 16-2 26 7 25 20Zm0-9c-2-17 8-28 23-26 2 14-7 26-23 26Z"
-            fill="#68c89c"
-            stroke="#3d9b84"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M198 145v-15m-13-1c0-17 28-17 28 0h-28Z"
-            fill="#f7b19e"
-            stroke="#ffe6cb"
-          />
-          <circle cx="111" cy="141" r="7" fill="#a4b8ed" />
         </>
       ) : kind === 'canvas' ? (
         <>

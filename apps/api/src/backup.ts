@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
-import { DomainError, type Repository } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { type Repository } from '@snh/domain';
 import { canAdmin } from '@snh/domain/admin';
 import type { AdminActor } from '@snh/contracts/admin';
 import {

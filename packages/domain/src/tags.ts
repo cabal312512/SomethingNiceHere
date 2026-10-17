@@ -11,7 +11,8 @@ import {
   type AdminTagInput,
   type UpdateTagInput,
 } from '@snh/contracts';
-import { DomainError, reviewFlags } from './index';
+import { DomainError } from './errors';
+import { reviewFlags } from './moderation';
 
 export interface TagRepository {
   published(): Promise<PublicTag[]>;

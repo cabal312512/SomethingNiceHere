@@ -18,6 +18,7 @@ export function useDiscovery(
   notify: (text: string) => void,
   canSubmit = true,
   readOnly = false,
+  disabled = false,
 ) {
   const t = copy[locale];
   const [query, setQuery] = useState<Discover>({
@@ -51,6 +52,7 @@ export function useDiscovery(
     next = query,
     exclude: string | null = item?.id ?? null,
   ) {
+    if (disabled) return;
     const request = ++requests.current;
     setBusy(true);
     setError('');
@@ -79,19 +81,21 @@ export function useDiscovery(
     }
   }
   useEffect(() => {
-    void discover();
+    if (!disabled) void discover();
+    else setBusy(false);
     return () => {
       requests.current++;
     };
-  }, []);
+  }, [disabled]);
 
   function choose(values: Partial<Discover>) {
+    if (disabled) return;
     const next = { ...query, ...values };
     setQuery(next);
     void discover(next, null);
   }
   async function feedback(action: 'borrow' | 'complete' | 'helpful') {
-    if (!item || busy) return;
+    if (disabled || !item || busy) return;
     if (!canSubmit) {
       setError(t.submissionsPaused);
       return;
@@ -115,7 +119,7 @@ export function useDiscovery(
     }
   }
   async function report(reason: ReportReason) {
-    if (!item || busy) return false;
+    if (disabled || !item || busy) return false;
     if (readOnly) {
       setError(t.submissionsPaused);
       return false;
@@ -135,6 +139,7 @@ export function useDiscovery(
   }
   return {
     kind,
+    disabled,
     canSubmit,
     readOnly,
     locale,

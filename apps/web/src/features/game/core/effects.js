@@ -1,9 +1,10 @@
-// Adapted from the owner-provided puchi-workshop. No platform integration.
+// Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math, config } from './config.js';
 
 const { rand, pick, clamp } = math;
 class Effects {
-  constructor() {
+  constructor(maxParticles = config.maxParticles) {
+    this.maxParticles = maxParticles;
     this.particles = [];
     this.rings = [];
     this.texts = [];
@@ -15,7 +16,8 @@ class Effects {
   }
   burst(x, y, color, kind = 'candy', count = 15, power = 1) {
     count = Math.ceil(count * (this.low ? 0.55 : 1));
-    const cap = config.maxParticles;
+    const cap = this.maxParticles;
+    count = Math.min(count, cap);
     if (this.particles.length + count > cap)
       this.particles.splice(0, this.particles.length + count - cap);
     for (let i = 0; i < count; i++) {

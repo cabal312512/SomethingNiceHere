@@ -1,0 +1,118 @@
+.feature-gate {
+  position: relative;
+}
+.feature-gate-content {
+  display: contents;
+}
+.feature-disabled {
+  isolation: isolate;
+}
+.feature-disabled > .feature-gate-content > *,
+.feature-disabled > .active-room {
+  filter: blur(6px);
+  pointer-events: none;
+  user-select: none;
+}
+.feature-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(155deg, #f7fdff4d, #e4f3f73d 55%, #ffffff52);
+  backdrop-filter: blur(7px) saturate(0.8);
+  -webkit-backdrop-filter: blur(7px) saturate(0.8);
+  cursor: default;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.feature-cover-lines {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 43px,
+      #ffffff50 43px 44px,
+      transparent 44px 88px
+    ),
+    linear-gradient(
+      120deg,
+      transparent 40%,
+      #ffffff24 40% 40.2%,
+      transparent 40.2%
+    );
+  mask-image: linear-gradient(180deg, #0009, #0002 55%, #0008);
+}
+.feature-cover > p {
+  position: absolute;
+  top: clamp(24px, 5%, 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 9px 18px;
+  border: 1px solid #ffffffa6;
+  border-radius: 10px;
+  background: #fffaf5bb;
+  box-shadow:
+    0 3px 16px #6f6b6610,
+    inset 0 1px #ffffffe0;
+  color: #b63b43;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: center;
+  letter-spacing: 0.07em;
+}
+.feature-cover > p > i {
+  width: 22px;
+  height: 1px;
+  background: #c85c615c;
+  flex-shrink: 0;
+}
+.feature-escape {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid #fff9;
+  border-radius: 18px;
+  background: #edfcffbb;
+  color: #215f79;
+  font-size: 12px;
+}
+.feature-escape:hover {
+  background: #fff;
+  box-shadow: 0 2px 10px #205f7820;
+}
+.corner.feature-disabled > .feature-cover > p {
+  top: 68px;
+}
+.account-form.feature-gate {
+  isolation: isolate;
+}
+.relay-v2 .relay-main.feature-disabled {
+  border-radius: 24px;
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  .feature-cover > p {
+    font-size: 12px;
+    padding: 8px 12px;
+    gap: 9px;
+  }
+  .feature-cover > p > i {
+    width: 14px;
+  }
+}

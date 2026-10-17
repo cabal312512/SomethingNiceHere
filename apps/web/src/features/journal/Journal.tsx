@@ -13,6 +13,8 @@ import {
   type JournalEntry,
 } from '@snh/contracts/journal';
 import { Icon } from '../../components/Icon';
+import { FeatureGate } from '../../components/FeatureGate';
+import { useSiteSettings } from '../../lib/site-controls';
 import { MoodFace, JournalGlyph } from './JournalArt';
 import { JournalBoard } from './JournalBoard';
 import { journalText, localDay, moodLabelKeys } from './copy';
@@ -43,6 +45,7 @@ export default function Journal({
   draft: JournalDraft | null;
   setDraft: (d: JournalDraft | null) => void;
 }) {
+  const { journalEnabled } = useSiteSettings();
   const t = journalText(locale),
     today = localDay(),
     [day, setDay] = useState(draft?.day ?? today),
@@ -137,7 +140,7 @@ export default function Journal({
       valid = false;
     };
     // Edits must not trigger a read that replaces the editor.
-  }, [month.slice(0, 4), reload]);
+  }, [month.slice(0, 4), reload, journalEnabled]);
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -149,6 +152,7 @@ export default function Journal({
     return () => window.removeEventListener('beforeunload', leave);
   }, [dirty]);
   function change(next: JournalData) {
+    if (!journalEnabled) return;
     setData(next);
     setSaved(false);
     setDraft({ accountId, day, data: next, version, baseline });
@@ -182,6 +186,7 @@ export default function Journal({
     }
   }
   async function save() {
+    if (!journalEnabled) return;
     if (!accountId) {
       onLogin();
       return;
@@ -225,6 +230,7 @@ export default function Journal({
   }
   async function remove() {
     if (
+      !journalEnabled ||
       busy ||
       version === null ||
       !accountId ||
@@ -267,7 +273,12 @@ export default function Journal({
     day: 'numeric',
     weekday: 'short',
   }).format(new Date(day + 'T12:00:00'));
-  const blocked = busy || !loaded || (!!accountId && !writable) || conflict;
+  const blocked =
+    !journalEnabled ||
+    busy ||
+    !loaded ||
+    (!!accountId && !writable) ||
+    conflict;
   return (
     <section className="garden journal-stage" aria-label={t.title}>
       <div
@@ -286,7 +297,7 @@ export default function Journal({
             </button>
           </div>
         </header>
-        {(!loaded || error || (!!accountId && !writable)) && (
+        {(!loaded || error || (journalEnabled && !!accountId && !writable)) && (
           <div className="j-notice" role={error ? 'alert' : 'status'}>
             {error || (!loaded ? t.entryLoading : t.readonly)}
             {error && (
@@ -305,7 +316,12 @@ export default function Journal({
             )}
           </div>
         )}
-        <section className="j-card j-feeling">
+        <FeatureGate
+          as="section"
+          className="j-card j-feeling"
+          locale={locale}
+          disabled={!journalEnabled}
+        >
           <div className="j-card-label">
             <h2>{t.feeling}</h2>
             <span>{pretty}</span>
@@ -354,8 +370,13 @@ export default function Journal({
             disabled={blocked}
             locale={locale}
           />
-        </section>
-        <section className="j-card j-moments">
+        </FeatureGate>
+        <FeatureGate
+          as="section"
+          className="j-card j-moments"
+          locale={locale}
+          disabled={!journalEnabled}
+        >
           <div className="j-card-label">
             <h2>{t.moments}</h2>
             <span className="j-count">{data.activities.length}/8</span>
@@ -394,8 +415,13 @@ export default function Journal({
               {data.note.length}/{journalNoteLimit}
             </small>
           </label>
-        </section>
-        <section className="j-card j-board-card">
+        </FeatureGate>
+        <FeatureGate
+          as="section"
+          className="j-card j-board-card"
+          locale={locale}
+          disabled={!journalEnabled}
+        >
           <div className="j-card-label j-board-heading">
             <div>
               <h2>{t.board}</h2>
@@ -433,14 +459,15 @@ export default function Journal({
             locale={locale}
             disabled={blocked}
           />
-        </section>
+        </FeatureGate>
         <MemoryCapsule
           key={accountId}
           day={day}
           accountId={accountId}
           locale={locale}
-          disabled={busy || !loaded}
-          writable={writable}
+          disabled={!journalEnabled || busy || !loaded}
+          writable={journalEnabled && writable}
+          featureDisabled={!journalEnabled}
         />
         <section
           className="j-card j-calendar"
@@ -540,7 +567,7 @@ export default function Journal({
           </div>
           <button
             className="j-delete-day"
-            disabled={busy || version === null || !accountId}
+            disabled={!journalEnabled || busy || version === null || !accountId}
             onClick={() => void remove()}
           >
             <JournalGlyph name="trash" size={14} />

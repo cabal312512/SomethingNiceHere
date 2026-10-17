@@ -1,37 +1,45 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Kind, Locale } from '@snh/contracts';
 import type { RelayView } from '@snh/contracts/relay';
 import { api } from '@snh/api-client';
 import { copy, kinds } from '../../lib/i18n';
 import { Icon } from '../../components/Icon';
 import { plazaCopy } from './copy';
-import { LittleArt, PlazaArt } from './PlazaArt';
+import { LittleArt } from './PlazaArt';
 import { RelayEntryArt } from './RelayEntryArt';
-import { CanvasEntry } from './CanvasEntry';
+import { SettingsArea } from '../settings/SettingsArea';
 import './plaza.css';
 import './relay-entry.css';
 import './small-entry.css';
 import { JournalEntry } from '../journal/JournalEntry';
+import { CoreWorld } from './world/CoreWorld';
+import type { CoreMemory } from './world/core-world';
+import { GameEntry } from '../game/GameEntry.tsx';
 
 export default function Plaza({
   locale,
-  enabled,
   onSmall,
   onRelay,
   onJournal,
   onCanvas,
+  onGame,
+  coreMemory,
+  suspended,
 }: {
   locale: Locale;
-  enabled: (kind: Kind) => boolean;
   onSmall: (kind?: Kind) => void;
   onRelay: (start?: boolean) => void;
   onJournal: () => void;
   onCanvas: () => void;
+  onGame: () => void;
+  coreMemory: RefObject<CoreMemory>;
+  suspended?: boolean;
 }) {
   const t = plazaCopy[locale];
   const [relay, setRelay] = useState<RelayView>();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
+  const [settingsOverlay, setSettingsOverlay] = useState(false);
   const serverOffset = useRef(0);
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
@@ -135,48 +143,27 @@ export default function Plaza({
           className="plaza-card plaza-core"
           aria-labelledby="plaza-heading"
         >
-          <div className="plaza-card-heading">
-            <h1 id="plaza-heading" tabIndex={-1}>
-              {t.plaza}
-            </h1>
-            <span className="plaza-pending">
-              <i />
-              {t.space} · {t.soon}
-            </span>
-          </div>
-          <PlazaArt kind="core" />
-          <span className="plaza-exit-seam" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <div className="plaza-core-foot" aria-hidden="true">
-            <span />
-            <i />
-            <i />
-            <i />
-            <span />
-          </div>
+          <h1 className="sr-only" id="plaza-heading" tabIndex={-1}>
+            {t.plaza}
+          </h1>
+          <CoreWorld
+            locale={locale}
+            memory={coreMemory}
+            suspended={suspended || settingsOverlay}
+          />
         </section>
         <JournalEntry locale={locale} onOpen={onJournal} />
-        <section
-          className="plaza-card plaza-terrarium"
-          aria-label={t.terrarium}
-        >
-          <div className="plaza-card-heading">
-            <h2>{t.terrarium}</h2>
-            <span className="plaza-pending">{t.soon}</span>
-          </div>
-          <PlazaArt kind="terrarium" />
-        </section>
-        <section className="plaza-card plaza-settings" aria-label={t.settings}>
-          <span className="plaza-settings-icon">
-            <Icon name="tune" size={25} />
-          </span>
-          <h2>{t.settings}</h2>
-          <span className="plaza-pending">{t.soon}</span>
-        </section>
-        <CanvasEntry title={t.canvas} onOpen={onCanvas} />
+        <GameEntry
+          locale={locale}
+          onOpen={onGame}
+          suspended={suspended || settingsOverlay}
+        />
+        <SettingsArea
+          locale={locale}
+          canvasTitle={t.canvas}
+          onCanvas={onCanvas}
+          onOverlayChange={setSettingsOverlay}
+        />
         <section
           className="plaza-card plaza-small small-entry"
           aria-label={t.small}
@@ -215,7 +202,7 @@ export default function Plaza({
             </button>
           </div>
           <div className="plaza-little-grid">
-            {kinds.filter(enabled).map((kind) => (
+            {kinds.map((kind) => (
               <button
                 key={kind}
                 className={`plaza-little plaza-little-${kind}`}

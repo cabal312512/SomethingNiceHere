@@ -80,7 +80,16 @@ export function CanvasStage({
     setDraft(undefined);
     gesture.current = null;
     if (!committingMove.current) setMoving(undefined);
-  }, [tool]);
+    if (!writable) {
+      for (const id of fingers.current.keys()) {
+        if (host.current?.hasPointerCapture(id))
+          host.current.releasePointerCapture(id);
+      }
+      fingers.current.clear();
+      pinch.current = undefined;
+      space.current = false;
+    }
+  }, [tool, writable]);
   useEffect(() => {
     const node = host.current!,
       observe = new ResizeObserver(() =>

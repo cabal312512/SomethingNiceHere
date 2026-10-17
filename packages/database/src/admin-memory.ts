@@ -1,7 +1,7 @@
 import type { Store } from './memory';
 import type { AdminRepository } from '@snh/domain/admin';
 import { auditEntry, nextAdminStatus, canAdmin } from '@snh/domain/admin';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import {
   siteConfigSchema,
   type AdminReport,

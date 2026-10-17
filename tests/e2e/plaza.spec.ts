@@ -135,6 +135,7 @@ async function register(page: Page, suffix: string) {
 test('square status distinguishes personal invitations, writing, guests and failures; start opens the editor directly', async ({
   page,
 }) => {
+  test.setTimeout(60000);
   let mode = 'empty';
   const accountId = '11111111-1111-4111-8111-111111111111';
   const story = {
@@ -145,7 +146,11 @@ test('square status distinguishes personal invitations, writing, guests and fail
     updatedAt: Date.now(),
     version: 1,
     state: 'waiting',
-    maxTurns: 8,
+    maxTurns: 0,
+    turnCount: 0,
+    turnOffset: 0,
+    startedByMe: false,
+    joinedByMe: false,
     turns: [],
     participants: 1,
   };
@@ -181,6 +186,14 @@ test('square status distinguishes personal invitations, writing, guests and fail
                 : [],
           },
         }),
+  );
+  await page.route(/\/api\/relay\/stories(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: { items: [story], total: 1, page: 1, pages: 1, pageSize: 18 },
+    }),
+  );
+  await page.route(/\/api\/relay\/stories\/[a-f\d-]+(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: { story, page: 1, pages: 1, pageSize: 40 } }),
   );
   const appearances = new Set<string>();
   for (const [state, label] of [
@@ -246,6 +259,66 @@ test('square status distinguishes personal invitations, writing, guests and fail
     page.getByLabel('给故事起个名字', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.relay-new')).toBeVisible();
+  await expect(page.locator('.relay-compose-heading')).toHaveCount(0);
+  await expect(page.locator('.relay-quota-badge')).toHaveCount(0);
+  await page.getByLabel('给故事起个名字', { exact: true }).fill('楼下的猫');
+  await page
+    .getByLabel('从这里开始……', { exact: true })
+    .fill('门口放着一张纸，压住纸的是一只猫爪。');
+  for (const size of [
+    { width: 1366, height: 768 },
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForFunction(
+      ({ width, height }) => innerWidth === width && innerHeight === height,
+      size,
+    );
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const paper = await page.locator('.relay-new').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return {
+        writingHeight: el.querySelector('textarea')!.clientHeight,
+        pageOverflow:
+          document.documentElement.scrollWidth > innerWidth ||
+          document.documentElement.scrollHeight > innerHeight,
+        fits:
+          box.left >= 0 &&
+          box.right <= innerWidth + 1 &&
+          box.top >= 0 &&
+          box.bottom <= innerHeight + 1 &&
+          [
+            ...el.querySelectorAll(
+              '.relay-compose-sheet,.relay-new-toolbar,.relay-draft-note',
+            ),
+          ].every((child) => {
+            const b = child.getBoundingClientRect();
+            return (
+              b.left >= box.left &&
+              b.right <= box.right + 1 &&
+              b.top >= box.top &&
+              b.bottom <= box.bottom + 1
+            );
+          }),
+      };
+    });
+    expect(paper.fits).toBe(true);
+    expect(paper.pageOverflow).toBe(false);
+    expect(paper.writingHeight).toBeGreaterThan(
+      size.width > 700 && size.height > 620 ? 200 : 40,
+    );
+    await page.screenshot({
+      path: `.cache/previews/relay-new-paper-${size.width}x${size.height}.png`,
+    });
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
   await expect(page.locator('.relay-story-heading')).toHaveCount(0);
   await page.locator('.relay-return').click();
   await page.locator('.relay-entry-status').click();
@@ -259,7 +332,7 @@ test('two registered people pass one story through the real UI, including a pock
   page,
   browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?place=relay');
@@ -271,6 +344,13 @@ test('two registered people pass one story through the real UI, including a pock
   await page
     .getByLabel('从这里开始……', { exact: true })
     .fill('楼下的猫今天叼来一张纸，放在了我的门口。');
+  await expect(
+    page.getByLabel('从这里开始……', { exact: true }),
+  ).toHaveAttribute('maxlength', '5000');
+  await expect(
+    page.getByRole('button', { name: '匿名发表', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '显示昵称', exact: true }).click();
   await page.getByRole('button', { name: '交给下一位', exact: true }).click();
   await expect(page.locator('.relay-story-heading h2')).toHaveText('猫的纸条');
   await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
@@ -296,19 +376,119 @@ test('two registered people pass one story through the real UI, including a pock
     await second
       .getByLabel('接着写……', { exact: true })
       .fill('翻过来一看，上面是隔壁的字：帮我劝劝它，别再来偷袜子了。');
+    await expect(second.locator('.relay-turn-heading time')).toContainText(
+      /[23]天/,
+    );
+    await expect
+      .poll(() =>
+        second.evaluate(() =>
+          Object.entries(localStorage).some(
+            ([key, value]) =>
+              key.startsWith('snh-relay-draft:v2:') &&
+              value.includes('别再来偷袜子'),
+          ),
+        ),
+      )
+      .toBe(true);
+    await second.reload();
+    await expect(second.getByLabel('接着写……', { exact: true })).toHaveValue(
+      '翻过来一看，上面是隔壁的字：帮我劝劝它，别再来偷袜子了。',
+    );
     await mkdir('.cache/previews', { recursive: true });
-    await second.screenshot({
-      path: '.cache/previews/relay-writing-desktop.png',
-    });
+    for (const size of [
+      { width: 1366, height: 768 },
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+      { width: 844, height: 390 },
+    ]) {
+      await second.setViewportSize(size);
+      await second.waitForFunction(
+        ({ width, height }) => innerWidth === width && innerHeight === height,
+        size,
+      );
+      const fit = await second.locator('.relay-surface').evaluate((el) => {
+        const a = el.getBoundingClientRect();
+        const sendText = document.createRange();
+        sendText.selectNodeContents(
+          el.querySelector('.relay-write-actions .relay-primary')!.firstChild!,
+        );
+        return {
+          sendLines: sendText.getClientRects().length,
+          headerWidth: el
+            .querySelector('.relay-header')!
+            .getBoundingClientRect().width,
+          controlsWidth: el
+            .querySelector('.relay-side-controls')!
+            .getBoundingClientRect().width,
+          headerTop: el.querySelector('.relay-header')!.getBoundingClientRect()
+            .top,
+          readerTop: el
+            .querySelector('.relay-reading-card')!
+            .getBoundingClientRect().top,
+          readingHeight: el.querySelector('.relay-scroll-paper')!.clientHeight,
+          overflow:
+            document.documentElement.scrollWidth > innerWidth ||
+            document.documentElement.scrollHeight > innerHeight,
+          cards: [
+            ...el.querySelectorAll(
+              '.relay-header,.relay-side-controls,.relay-library,.relay-reading-card,.relay-turn-desk',
+            ),
+          ].map((card) => {
+            const b = card.getBoundingClientRect();
+            return (
+              b.left >= a.left - 1 &&
+              b.right <= a.right + 1 &&
+              b.top >= a.top - 1 &&
+              b.bottom <= a.bottom + 1
+            );
+          }),
+        };
+      });
+      expect(fit.overflow).toBe(false);
+      expect(fit.sendLines).toBe(1);
+      expect(Math.abs(fit.headerWidth - fit.controlsWidth)).toBeLessThan(2);
+      if (size.width > 700)
+        expect(Math.abs(fit.headerTop - fit.readerTop)).toBeLessThan(2);
+      expect(fit.readingHeight).toBeGreaterThan(
+        size.width > 700 && size.height > 620 ? 200 : 40,
+      );
+      expect(fit.cards.every(Boolean)).toBe(true);
+      await expect(second.getByText('按顺序阅读', { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(second.locator('.relay-reader-top')).toHaveCount(0);
+      await second.screenshot({
+        path: `.cache/previews/relay-writing-${size.width}x${size.height}.png`,
+      });
+    }
+    await second.setViewportSize({ width: 1366, height: 768 });
     await second
       .getByRole('button', { name: '交给下一位', exact: true })
       .click();
     await expect(second.locator('.relay-paragraph')).toHaveCount(2);
+    const footers = second.locator('.relay-paragraph footer');
+    await expect(footers.first().locator('strong')).toContainText(
+      'relay_first',
+    );
+    await expect(footers.nth(1).locator('strong')).toHaveCount(0);
     await page
-      .locator('.relay-list-heading')
+      .locator('.relay-library-heading')
       .getByRole('button', { name: '刷新', exact: true })
       .click();
     await expect(page.locator('.relay-paragraph')).toHaveCount(2);
+    await page
+      .getByRole('checkbox', { name: '愿意接一棒', exact: true })
+      .check();
+    await expect(page.locator('.relay-turn-heading')).toContainText(
+      '有一棒交给你',
+    );
+    await page.getByRole('button', { name: '接过这一棒', exact: true }).click();
+    await page
+      .getByLabel('接着写……', { exact: true })
+      .fill('第二天，门口多了两只配不成一对的袜子。');
+    await page.getByRole('button', { name: '交给下一位', exact: true }).click();
+    await expect(page.locator('.relay-paragraph')).toHaveCount(3);
+    await expect(second.locator('.relay-story-list')).toContainText('猫的纸条');
     await page.screenshot({ path: '.cache/previews/relay-story-desktop.png' });
     await second.setViewportSize({ width: 390, height: 844 });
     await second.screenshot({ path: '.cache/previews/relay-story-mobile.png' });
@@ -396,15 +576,34 @@ test('owner can change relay settings and approve a submitted opening', async ({
     await expect(page.locator('.relay-admin-turn')).toContainText('待审核');
     await page.getByRole('button', { name: '通过并继续', exact: true }).click();
     await expect(page.locator('.relay-admin-turn')).toContainText('公开');
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: '编辑本段', exact: true }).click();
+    await page
+      .getByLabel('第 1 段正文', { exact: true })
+      .fill('公交站的椅子上留了一把蓝色雨伞。');
+    await page
+      .getByRole('button', { name: '保存正文（保留状态）', exact: true })
+      .click();
+    await expect(page.locator('.relay-admin-body')).toContainText('蓝色雨伞');
     await page.screenshot({ path: '.cache/previews/relay-admin.png' });
     await author.reload();
     await expect(author.locator('.relay-story-list')).toContainText(
       '等审核的故事',
     );
+    await expect(author.locator('.relay-paragraph')).toContainText('蓝色雨伞');
+    await page.getByRole('button', { name: '删除本段', exact: true }).click();
+    await expect(page.locator('.relay-admin-turn')).toContainText('已删除');
+    await author.reload();
+    await expect(author.locator('.relay-story-list')).toContainText(
+      '等审核的故事',
+    );
+    await expect(author.locator('.relay-paragraph')).toContainText(
+      '这一段已被删除',
+    );
   } finally {
     await context.close();
     await page.getByLabel('每一棒人工审核', { exact: true }).uncheck();
-    await page.getByLabel('每人同时接力数', { exact: true }).fill('1');
+    await page.getByLabel('每人同时接力数', { exact: true }).fill('0');
     await page.getByRole('button', { name: '保存设置', exact: true }).click();
   }
 });

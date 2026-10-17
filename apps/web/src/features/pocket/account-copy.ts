@@ -274,6 +274,12 @@ const words = {
     'ユーザー名か復旧コードが違います',
     '사용자 이름 또는 복구 코드가 틀렸어요',
   ],
+  registrationClosed: [
+    '注册功能暂时停用',
+    'Registration is temporarily unavailable',
+    '新規登録は一時停止中です',
+    '회원가입이 잠시 중단되었어요',
+  ],
   error: [
     '暂时未能完成，请重试',
     'Could not complete. Try again',
@@ -317,6 +323,7 @@ export function accountError(
     (
       {
         CAPTCHA_INVALID: t.invalidCaptcha,
+        REGISTRATION_DISABLED: t.registrationClosed,
         LOGIN_FAILED: t.loginFailed,
         USERNAME_UNAVAILABLE: t.taken,
         PASSWORD_INCORRECT: t.proofFailed,

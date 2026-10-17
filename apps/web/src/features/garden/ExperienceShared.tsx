@@ -271,7 +271,7 @@ export function SourceNote({
   const id = useId();
   const u = uiCopy[state.locale];
   const origin = originLabel(state.item?.origin, state.locale);
-  useEffect(() => setMenu(false), [state.item?.id]);
+  useEffect(() => setMenu(false), [state.item?.id, state.disabled]);
   return (
     <div className="source-note">
       {origin && (

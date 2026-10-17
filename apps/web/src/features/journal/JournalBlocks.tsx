@@ -110,6 +110,7 @@ export function BlockArt({
             />
             <path
               d="M20 39c4-12 10-17 20-19"
+              fill="none"
               stroke="#fff9"
               strokeWidth="4"
               strokeLinecap="round"

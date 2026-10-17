@@ -42,6 +42,7 @@ function setup() {
 describe('one-line relay state machine', () => {
   it('allocates one exclusive invitation, counts invitations against quota, and never gives a story back to its author', () => {
     const s = setup();
+    s.settings.maxAssignments = 1;
     actRelay(s, ids[0]!, start(), time);
     actRelay(
       s,
@@ -63,8 +64,9 @@ describe('one-line relay state machine', () => {
       ),
     ).toThrow('RELAY_TASK_EXPIRED');
   });
-  it('accepts once, extends once, deduplicates submission and finishes without a branch', () => {
+  it('accepts once, optionally extends once and deduplicates without limiting story length', () => {
     const s = setup();
+    s.settings.extensionMinutes = 10;
     const story = s.stories[0]!;
     story.maxTurns = 2;
     const leaseId = story.lease!.id;
@@ -87,13 +89,15 @@ describe('one-line relay state machine', () => {
     actRelay(s, ids[1]!, action, time + 400);
     actRelay(s, ids[1]!, action, time + 500);
     expect(story.turns).toHaveLength(2);
-    expect(story.state).toBe('complete');
+    expect(story.state).toBe('waiting');
+    expect(story.maxTurns).toBe(0);
     expect(story.lease).toBeNull();
   });
   it('reclaims expired work, rejects late submissions and skips to a different eligible account', () => {
     const s = setup();
     const story = s.stories[0]!;
     const old = story.lease!.id;
+    const duration = s.settings.writingMinutes * 60000;
     actRelay(
       s,
       ids[1]!,
@@ -104,9 +108,9 @@ describe('one-line relay state machine', () => {
       s,
       ids[2]!,
       { action: 'presence', willing: true, locale: 'zh' },
-      time + 1199000,
+      time + duration - 1000,
     );
-    settleRelay(s, time + 1200001, () => 0);
+    settleRelay(s, time + duration + 1, () => 0);
     expect(story.lease!.accountId).toBe(ids[2]);
     expect(() =>
       actRelay(
@@ -119,7 +123,7 @@ describe('one-line relay state machine', () => {
           body: '迟到的一段',
           requestId: crypto.randomUUID(),
         },
-        time + 1200002,
+        time + duration + 2,
       ),
     ).toThrow('RELAY_TASK_EXPIRED');
     expect(story.turns).toHaveLength(1);
@@ -168,7 +172,7 @@ describe('one-line relay state machine', () => {
       time,
     );
     expect(story.state).toBe('review');
-    expect(relayView(s, time).stories[0]!.turns).toHaveLength(1);
+    expect(relayView(s, time, ids[0]).stories[0]!.turns).toHaveLength(1);
     adminRelay(
       s,
       {
@@ -180,7 +184,7 @@ describe('one-line relay state machine', () => {
       time,
     );
     expect(story.state).toBe('waiting');
-    expect(relayView(s, time).stories[0]!.turns).toHaveLength(1);
+    expect(relayView(s, time, ids[0]).stories[0]!.turns).toHaveLength(1);
   });
   it('respects admin versions, paused settings and lower quotas without cancelling existing work', () => {
     const s = setup();
@@ -325,7 +329,7 @@ describe('relay persistence and permissions', () => {
     expect((await post({ Origin: 'https://elsewhere.test' })).status).toBe(403);
     expect((await post()).status).toBe(200);
     const publicData = await (await app.request('/api/relay/public')).json();
-    expect(publicData.stories).toHaveLength(1);
+    expect(publicData.stories).toHaveLength(0);
     expect(JSON.stringify(publicData)).not.toContain(accountId);
     for (let i = 0; i < 91; i++) {
       const pulse = await app.request('/api/relay/action', {

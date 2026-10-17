@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { normalizeTerm } from '@snh/contracts';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import {
   draftTag,
   editedTag,

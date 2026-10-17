@@ -1,7 +1,8 @@
 import { and, eq, gt, inArray, isNull, sql, desc } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { AccountRepository } from '@snh/domain/accounts';
-import { DomainError, publicOrigin } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { publicOrigin } from '@snh/domain';
 import { profileSchema } from '@snh/contracts';
 import * as s from './schema';
 import { eraseRelayAccount } from '@snh/domain/relay';

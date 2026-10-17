@@ -103,6 +103,17 @@ export function useCanvasRoom() {
             setBoard(incoming.board);
             incoming = undefined;
             publish();
+            if (
+              !currentBoard.current.settings.enabled ||
+              currentBoard.current.settings.frozen
+            ) {
+              remote.current.clear();
+              for (const [id, item] of pending.current) {
+                clearTimeout(item.timer);
+                item.reject(new Error('CANVAS_FROZEN'));
+                pending.current.delete(id);
+              }
+            }
             setStatus('online');
             if (firstSync)
               stable = setTimeout(() => {
@@ -221,6 +232,8 @@ export function useCanvasRoom() {
       b = currentBoard.current;
     if (!ws || ws.readyState !== WebSocket.OPEN || !b || status !== 'online')
       return Promise.reject(new Error('CANVAS_OFFLINE'));
+    if (!b.settings.enabled || b.settings.frozen)
+      return Promise.reject(new Error('CANVAS_FROZEN'));
     const command = {
       ...input,
       requestId: crypto.randomUUID(),
@@ -244,6 +257,8 @@ export function useCanvasRoom() {
     const ws = socket.current;
     if (
       object &&
+      currentBoard.current?.settings.enabled &&
+      !currentBoard.current.settings.frozen &&
       status === 'online' &&
       ws?.readyState === WebSocket.OPEN &&
       ws.bufferedAmount < 64000

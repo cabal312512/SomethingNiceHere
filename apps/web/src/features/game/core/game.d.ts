@@ -34,7 +34,14 @@ export type Size = 'small' | 'medium' | 'large';
 export class Game {
   constructor(
     canvas: HTMLCanvasElement,
-    settings?: { sound?: boolean; reducedMotion?: boolean; lowPower?: boolean },
+    settings?: {
+      sound?: boolean;
+      reducedMotion?: boolean;
+      lowPower?: boolean;
+      profile?: 'entry' | 'workshop';
+      locale?: Locale;
+      onActors?: (actors: WorkshopActorView[]) => void;
+    },
   );
   audio: { setEnabled(value: boolean): void; init(): void };
   tool: Tool;
@@ -42,7 +49,8 @@ export class Game {
   slow: boolean;
   onChange: () => void;
   setTool(tool: Tool): boolean;
-  loadPreset(preset: Preset): void;
+  loadPreset(preset: Preset | 'entry'): void;
+  addEntryToy(): void;
   setGravity(x: number, y: number): void;
   queueSpawn(options: {
     material: Material;
@@ -62,4 +70,10 @@ export class Game {
   renderOnce(): void;
   resume(reason: string): void;
   dispose(): void;
+  setLocale(locale: Locale): void;
+  bindActor(id: number, node: HTMLElement | null): void;
+  bindActorBubble(id: number, node: HTMLElement | null): void;
+  nudgeActor(id: number, key: string): void;
 }
+import type { Locale } from '@snh/contracts';
+import type { WorkshopActorView } from '../WorkshopActors';

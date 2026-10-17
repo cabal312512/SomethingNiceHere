@@ -1,4 +1,5 @@
-import { DomainError, assessText } from './index';
+import { DomainError } from './errors';
+import { assessText } from './moderation';
 import {
   canvasObjectSchema,
   canvasObjectLimit,

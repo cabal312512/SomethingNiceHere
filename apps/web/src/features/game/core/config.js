@@ -1,4 +1,4 @@
-// Adapted from the owner-provided puchi-workshop. No platform integration.
+// Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 export const config = {
   maxEntities: 180,
   maxPhysicsBodies: 420,

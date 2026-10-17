@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppConfig } from '@snh/config';
-import { DomainError, type Repository } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { type Repository } from '@snh/domain';
 import { administerCanvas } from '@snh/domain/canvas';
 import {
   canvasAdminActionSchema,

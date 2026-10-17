@@ -24,6 +24,8 @@ export const siteConfigSchema = z
   .object({
     readOnly: z.boolean().default(false),
     submissions: z.boolean().default(true),
+    registrationEnabled: z.boolean().default(true),
+    journalEnabled: z.boolean().default(true),
     sameLanguagePercent: z.number().int().min(0).max(100).default(80),
     modules: z
       .object({
@@ -43,6 +45,24 @@ export const siteConfigSchema = z
   .strict();
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
 export type SiteControls = { version: number; config: SiteConfig };
+export const managedFeatureSchema = z.enum([
+  'borrow',
+  'found',
+  'patch',
+  'letter',
+  'canvas',
+  'relay',
+  'journal',
+  'registration',
+]);
+export type ManagedFeature = z.infer<typeof managedFeatureSchema>;
+export type FeatureAvailability = Record<ManagedFeature, boolean>;
+export const featureToggleSchema = z
+  .object({
+    enabled: z.boolean(),
+    previous: z.boolean(),
+  })
+  .strict();
 export const adminQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),

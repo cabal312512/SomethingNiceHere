@@ -1,5 +1,9 @@
 # 扭蛋小伙伴
 
+主页的两个互动场景见[主页场景与伙伴活动](plaza-core-world-design.md)。绵绵共用慢飞、漂浮、偶尔落地与互动唤醒规则；草地初始睡觉的绵绵不参与三伙伴活动。本文下方描述扭蛋功能。
+
+小游戏复用伙伴外观、短对话、受击反馈和小叶的蓄力冲刺。小游戏内小叶可以被杀死；主页和扭蛋的不可破坏规则保持不变。入口是可玩的微缩界面，见[小游戏](game-guide.md)。
+
 这套小伙伴以 SVG 组件绘制，可以随页面尺寸缩放，不依赖位图或外部素材请求。它们有各自的色板、轮廓、性格和动作；两只石头兄弟共用轮廓，通过颜色、头顶小翘发和行为区分。
 
 | 名字 | 外观                               | 性格与动作                                                 | 首抽概率（约） |
@@ -47,7 +51,7 @@
 
 表情可选 `idle`、`happy`、`surprised`、`sleepy`、`hurt`、`dizzy`、`flying`、`looking`。小叶可以额外传入 `tone` 选择 `sproutTints` 中的色板。每个 SVG 的渐变 ID 使用 React 的 `useId`，同页复用多个实例不会串色。不同 React 根单独服务端渲染时应提供不同 `identifierPrefix`。
 
-普通伙伴的特殊表情还包括 `content`、`excited`、`yawning`、`determined`、`wink`、`shy`、`twinkle`、`glowing`。动作通过组件上的 `data-expression` 驱动，实际移动仍由物理控制器负责，不使用逐帧 React 状态更新。
+普通伙伴的特殊表情还包括 `content`、`excited`、`yawning`、`determined`、`wink`、`shy`、`twinkle`、`glowing`、`disappointed`。动作通过组件上的 `data-expression` 驱动，实际移动仍由物理控制器负责，不使用逐帧 React 状态更新。
 
 物理控制器在 `habitat-world.ts`，复用现有小游戏的碰撞引擎；逐帧只改元素位移，表情或实体列表变化时才更新 React。粒子在独立 Canvas 层绘制，数量有上限，碎片数量也受固定拆分规则约束。后台页或标签页不可见时不推进模拟，销毁场景时停止帧回调与尺寸监听。
 

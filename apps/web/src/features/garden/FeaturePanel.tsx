@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Kind, Locale, ReportReason } from '@snh/contracts';
 import { Dialog } from '../../components/Dialog';
 import { GlassChoice } from '../../components/GlassChoice';
@@ -15,6 +15,7 @@ export function FeaturePanel({
   notify,
   readOnly = false,
   canSubmit = true,
+  disabled = false,
 }: {
   kind: Kind;
   locale: Locale;
@@ -22,10 +23,21 @@ export function FeaturePanel({
   notify: (text: string) => void;
   readOnly?: boolean;
   canSubmit?: boolean;
+  disabled?: boolean;
 }) {
-  const state = useDiscovery(kind, locale, notify, canSubmit, readOnly);
+  const state = useDiscovery(
+    kind,
+    locale,
+    notify,
+    canSubmit,
+    readOnly,
+    disabled,
+  );
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason>('harmful');
+  useEffect(() => {
+    if (disabled) setReportOpen(false);
+  }, [disabled]);
   const { t, error, busy, discover, report } = state;
   const props = { state, onCompose, onReport: () => setReportOpen(true) };
   return (

@@ -1,8 +1,10 @@
 import type { HabitatObject } from '@snh/contracts/companions';
 export function HabitatArt({
   object,
+  palette,
 }: {
   object: Pick<HabitatObject, 'kind' | 'source' | 'part'>;
+  palette?: readonly string[];
 }) {
   const { kind, source, part } = object;
   if (kind === 'piece') {
@@ -49,11 +51,12 @@ export function HabitatArt({
         </svg>
       );
     const colors =
-      source === 'house'
-        ? ['#e8b894', '#ec9a84', '#c5d5e3', '#f3dba9', '#e8b894', '#ec9a84']
+      palette ??
+      (source === 'house'
+        ? ['#f1c9a6', '#ec9f8b', '#acdce2', '#f1c9a6', '#deae93', '#ec9f8b']
         : source === 'tree'
-          ? ['#b4c994', '#87bb94', '#9bd9aa', '#c9a885', '#82b99a']
-          : ['#f2bf8f', '#f5d99d', '#9dcc9d', '#eec38c'];
+          ? ['#8bc39a', '#abd3a2', '#8bc39a', '#c9a382', '#8bc39a']
+          : ['#efbb9b', '#f5d59f', '#abd3a2', '#e5b76b']);
     return (
       <svg viewBox="0 0 60 50" aria-hidden="true">
         <path

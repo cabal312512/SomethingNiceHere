@@ -1,6 +1,6 @@
 import { and, desc, eq, lte, sql, type SQL } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import {
   auditEntry,
   canAdmin,

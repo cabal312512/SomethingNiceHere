@@ -1,0 +1,710 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  CoreWorld,
+  type CoreSnapshot,
+} from '../../apps/web/src/features/plaza/world/core-world';
+import {
+  cloudMotion,
+  chooseCloudMotion,
+  wakeCloud,
+} from '../../apps/web/src/features/companions/cloud-behavior';
+import type { CoreScene } from '../../apps/web/src/features/plaza/world/scenes';
+import { Physics } from '../../apps/web/src/features/game/core/physics.js';
+
+describe('homepage physical scenes', () => {
+  let clock = 0,
+    next: FrameRequestCallback | undefined,
+    world: CoreWorld;
+  let hidden = false;
+  const host = {
+    clientWidth: 800,
+    clientHeight: 480,
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  } as unknown as HTMLElement;
+  const make = (scene: CoreScene, snapshot?: CoreSnapshot) =>
+    new CoreWorld(
+      host,
+      { getContext: () => null } as unknown as HTMLCanvasElement,
+      () => {},
+      'zh',
+      false,
+      snapshot,
+      scene,
+      () => 0.55,
+    );
+  const advance = (ms: number) => {
+    for (let t = 0; t < ms; t += 16) {
+      clock += 16;
+      const cb = next;
+      next = undefined;
+      cb?.(clock);
+    }
+  };
+  const item = (id: string) => world.capture().items.find((i) => i.id === id)!;
+  const placeLeftOnRoof = () => {
+    const left = item('actor-pebble'),
+      castle = item('castle'),
+      y = castle.y - castle.h * 0.43 - left.h * 0.38 - 1;
+    world.down(left.id, left.x, left.y);
+    clock += 2000;
+    world.move(left.x, y - 20);
+    clock += 2000;
+    world.move(castle.x - castle.w * 0.1, y);
+    clock += 200;
+    world.up();
+  };
+  beforeEach(() => {
+    clock = 0;
+    hidden = false;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      next = cb;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      next = undefined;
+    });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('document', {
+      get hidden() {
+        return hidden;
+      },
+    });
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => {
+    world?.dispose();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  it('burrow: the welcome, mushroom landing, closing hatch and rolling guest complete in order', () => {
+    world = make('burrow');
+    const count = world.items.size;
+    advance(3000);
+    expect(item('actor-lantern').bubble).toBe('欢迎！');
+    advance(2450);
+    expect(
+      Math.abs(item('actor-lantern').x - item('actor-lantern').homeX),
+    ).toBeLessThan(3);
+    expect(item('actor-lantern').x).toBeGreaterThan(item('right-bench').x + 50);
+    expect(item('actor-lantern').y).toBeGreaterThan(item('right-bench').y - 10);
+    advance(1750);
+    expect(item('actor-moss').bubble).toBe('！');
+    expect(item('welcome-mushroom').support?.id).toBe('plate');
+    expect(world.capture().cues).not.toContain(104);
+    advance(4000);
+    expect(world.capture().cues).toContain(104);
+    expect(Math.abs(item('hatch').angle)).toBeLessThan(0.1);
+    const lantern = item('actor-lantern'),
+      seat = item('right-bench');
+    expect(Math.abs(lantern.x - seat.x)).toBeLessThan(8);
+    expect(
+      Math.abs(lantern.y + lantern.h * 0.38 - (seat.y - seat.h * 0.45)),
+    ).toBeLessThan(6);
+    advance(10100);
+    expect(world.capture().activity).toBe('done');
+    expect(world.items.size).toBe(count);
+    expect(item('actor-pebble').y).toBeLessThan(200);
+    expect(item('actor-pebble').expression).toBe('disappointed');
+    expect(world.capture().lines).toBe(2);
+  });
+  it('burrow: surface props yield to the rolling guest and real door impacts flash without causing damage', () => {
+    world = make('burrow');
+    const hatch = world.items.get('hatch')!,
+      guest = world.items.get('actor-pebble')!;
+    const decorations = [...world.items.values()].filter((i) =>
+      i.id.startsWith('surface-'),
+    );
+    const initial = decorations.map((i) => ({
+      id: i.id,
+      x: i.body.x,
+      angle: i.body.angle,
+      hp: i.hp,
+    }));
+    const onImpact = world.world.onImpact!;
+    const flashes: number[] = [];
+    world.world.onImpact = (a, b, speed, point) => {
+      onImpact(a, b, speed, point);
+      if (
+        (a === hatch.body && b === guest.body) ||
+        (b === hatch.body && a === guest.body)
+      ) {
+        if (hatch.hitUntil > world.time) flashes.push(world.time);
+      }
+    };
+    advance(21000);
+    expect(flashes.length).toBeGreaterThanOrEqual(2);
+    expect(hatch.hp).toBe(390);
+    expect(guest.hp).toBe(1000);
+    expect(
+      initial.some((p) => {
+        const body = world.items.get(p.id)!.body;
+        return (
+          Math.abs(body.x - p.x) > 8 || Math.abs(body.angle - p.angle) > 0.4
+        );
+      }),
+    ).toBe(true);
+    for (const p of initial) expect(world.items.get(p.id)!.hp).toBe(p.hp);
+  });
+  it('burrow: the divider is absent, and a damaged lamp detaches before breaking', () => {
+    world = make('burrow');
+    advance(22000);
+    expect(world.items.has('partition')).toBe(false);
+    const lamp = world.items.get('pendant')!,
+      sprout = world.items.get('actor-sprout')!;
+    const root = { ...lamp.joint! };
+    world.down(lamp.id, lamp.body.x, lamp.body.y);
+    world.move(lamp.body.x + 40, lamp.body.y + 20);
+    world.up();
+    expect(lamp.joint!.x).toBe(root.x);
+    expect(lamp.joint!.y).toBe(root.y);
+    expect(lamp.joint!.detached).not.toBe(true);
+    expect(lamp.fixed).toBe(false);
+    for (let n = 0; n < 3; n++) {
+      sprout.thrownUntil = world.time + 1000;
+      world.world.onImpact!(lamp.body, sprout.body, 850, {
+        x: lamp.body.x,
+        y: lamp.body.y,
+      });
+      advance(400);
+    }
+    expect(lamp.detached).toBe(true);
+    expect(lamp.fixed).toBe(false);
+    expect(lamp.hp).toBeGreaterThan(0);
+    for (let n = 0; n < 4; n++) {
+      sprout.thrownUntil = world.time + 1000;
+      world.world.onImpact!(lamp.body, sprout.body, 850, {
+        x: lamp.body.x,
+        y: lamp.body.y,
+      });
+      advance(400);
+    }
+    expect(world.items.has('pendant')).toBe(false);
+    expect(
+      [...world.items.values()].some((i) => i.fragment?.source === 'pendant'),
+    ).toBe(true);
+  });
+  it('burrow: a short pull rebounds, but sustained tension breaks the elastic lamp cord', () => {
+    world = make('burrow');
+    advance(1300);
+    const lamp = world.items.get('pendant')!,
+      joint = lamp.joint!;
+    const pull = () => {
+      world.down(lamp.id, lamp.body.x, lamp.body.y);
+      world.move(joint.x + 80, joint.y + joint.length + 110);
+    };
+    pull();
+    advance(650);
+    expect(joint.detached).not.toBe(true);
+    world.up();
+    advance(1800);
+    expect(joint.detached).not.toBe(true);
+    expect(
+      Math.hypot(lamp.body.x - joint.x, lamp.body.y - lamp.h * 0.37 - joint.y),
+    ).toBeLessThan(joint.length * 1.27);
+    pull();
+    advance(1900);
+    expect(joint.detached).toBe(true);
+    expect(lamp.detached).toBe(true);
+    world.up();
+    advance(750);
+    expect(lamp.body.y).toBeGreaterThan(joint.y + joint.length * 1.5);
+  });
+  it('burrow: bringing the outside guest indoors produces a delayed, one-time thanks', () => {
+    world = make('burrow');
+    advance(22000);
+    const pebble = world.items.get('actor-pebble')!;
+    world.down(pebble.id, pebble.body.x, pebble.body.y);
+    clock += 2000;
+    world.move(170, world.height - 85);
+    clock += 200;
+    world.up();
+    advance(350);
+    expect(item(pebble.id).bubble).not.toBe('谢谢');
+    advance(450);
+    expect(item(pebble.id).bubble).toBe('谢谢');
+    expect(world.capture().cues).toContain(109);
+  });
+  for (const scene of ['meadow', 'beach'] as const)
+    it(`${scene}: a full activity and idle period leave scenery intact`, () => {
+      world = make(scene);
+      const before = world.capture();
+      advance(65000);
+      const after = world.capture();
+      expect(after.activity).toBe('done');
+      expect(after.lines).toBeLessThanOrEqual(5);
+      expect(after.items.filter((i) => i.fragment)).toHaveLength(0);
+      for (const i of after.items)
+        expect(i.hp).toBe(before.items.find((b) => b.id === i.id)!.hp);
+      expect(after.items.filter((i) => i.actor)).toHaveLength(
+        scene === 'meadow' ? 4 : 3,
+      );
+      expect(after.items.some((i) => i.actor === 'sprout')).toBe(true);
+      expect(
+        after.items.every((i) => Number.isFinite(i.x) && Number.isFinite(i.y)),
+      ).toBe(true);
+    });
+  it('registers cloud alongside the other companions and preserves sleep until interaction', () => {
+    world = make('meadow');
+    const cloud = item('actor-cloud');
+    advance(45000);
+    expect(item(cloud.id).cloud!.mode).toBe('sleep');
+    expect(item(cloud.id).x).toBeCloseTo(cloud.x, 2);
+    expect(item(cloud.id).y).toBeCloseTo(cloud.y, 2);
+    world.down(cloud.id, cloud.x, cloud.y);
+    world.up();
+    advance(1500);
+    expect(item(cloud.id).cloud!.mode).toBe('float');
+    expect(world.capture().activity).toBe('done');
+  });
+  it('materializes sprout into the picnic, then knocks the place settings off without damaging them', () => {
+    world = make('meadow');
+    const initial = world.capture();
+    expect(initial.items.filter((i) => i.actor).map((i) => i.actor)).toEqual([
+      'sprout',
+      'ember',
+      'plum',
+      'cloud',
+    ]);
+    advance(2000);
+    expect(item('actor-sprout').arrival).toBeDefined();
+    advance(3100);
+    expect(item('actor-sprout').arrival).toBeUndefined();
+    expect(item('actor-ember').expression).toBe('surprised');
+    advance(3900);
+    expect(item('mug').support?.id).toBe('table');
+    advance(5000);
+    expect(world.capture().cues).toContain(17);
+    expect(item('actor-sprout').expression).toBe('shy');
+    expect(item('plate').support?.id).toBe('table');
+    for (const id of ['basket', 'mug']) {
+      expect(item(id).support).toBeUndefined();
+      expect(item(id).hp).toBe(initial.items.find((i) => i.id === id)!.hp);
+    }
+    advance(5000);
+    for (const id of ['basket', 'mug'])
+      expect(item(id).levitation).toBeDefined();
+    const center = initial.items.find((i) => i.id === 'plate')!;
+    expect(item('plate').levitation).toBeUndefined();
+    expect(item('plate').x).toBeCloseTo(center.x, 2);
+    expect(item('plate').y).toBeCloseTo(center.y, 2);
+    expect(item('actor-ember').expression).toBe('surprised');
+    expect(item('actor-plum').expression).toBe('surprised');
+    expect(item('actor-sprout').orbit!.until).toBeGreaterThan(world.time);
+    advance(5000);
+    for (const id of ['basket', 'mug']) {
+      expect(item(id).levitation).toBeUndefined();
+      expect(item(id).support?.id).toBe('table');
+      expect(item(id).x).toBeCloseTo(
+        initial.items.find((i) => i.id === id)!.x,
+        2,
+      );
+      expect(item(id).y).toBeCloseTo(
+        initial.items.find((i) => i.id === id)!.y,
+        2,
+      );
+    }
+    advance(7000);
+    expect(world.capture().activity).toBe('done');
+    expect(item('actor-sprout').x).toBeLessThan(item('actor-ember').x - 30);
+    expect(world.capture().lines).toBe(3);
+  });
+  it('makes both picnic companions bounce together with a visible jump', () => {
+    world = make('meadow');
+    const before = ['actor-ember', 'actor-plum'].map(item);
+    advance(850);
+    for (const actor of before) {
+      expect(item(actor.id).y).toBeLessThan(actor.y - 15);
+      expect(item(actor.id).vy).toBeLessThan(-50);
+    }
+    expect(item('actor-ember').y).toBeCloseTo(item('actor-plum').y, 1);
+  });
+  it('lets a grabbed cup interrupt its magical return without restoring stolen props', () => {
+    world = make('meadow');
+    advance(19500);
+    const cup = item('mug');
+    expect(cup.levitation).toBeDefined();
+    world.down(cup.id, cup.x, cup.y);
+    clock += 2000;
+    world.move(80, 80);
+    world.up(true);
+    advance(18000);
+    expect(world.capture().activity).toBe('interrupted');
+    expect(item(cup.id).x).toBeLessThan(180);
+    for (const id of ['basket', 'mug']) {
+      expect(item(id).levitation).toBeUndefined();
+      expect(item(id).support).toBeUndefined();
+      expect(world.items.get(id)!.body.static).toBe(false);
+    }
+  });
+  it('resumes a magical return from a snapshot and puts both settings precisely back on the table', () => {
+    world = make('meadow');
+    advance(19500);
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('beach', snapshot);
+    expect(item('mug').levitation).toEqual(
+      snapshot.items.find((i) => i.id === 'mug')!.levitation,
+    );
+    advance(12000);
+    expect(world.capture().activity).toBe('done');
+    for (const id of ['basket', 'mug'])
+      expect(item(id).support?.id).toBe('table');
+  });
+  it('allows gripping the sails separately and lifting the complete mill', () => {
+    world = make('meadow');
+    advance(1000);
+    const mill = item('mill'),
+      rotation = world.capture().rotor;
+    const pivotY = mill.y - mill.h * 0.25;
+    world.down('mill', mill.x + 120, pivotY, true);
+    clock += 16;
+    world.move(mill.x, pivotY + 120);
+    world.up();
+    expect(world.capture().rotor - rotation).toBeCloseTo(Math.PI / 2, 1);
+    expect(item('mill').x).toBe(mill.x);
+    expect(world.capture().activity).toBe('playing');
+    world.down('mill', mill.x, mill.y);
+    clock += 16;
+    world.move(mill.x - 100, mill.y - 100);
+    world.up(true);
+    expect(item('mill').y).toBeLessThan(mill.y - 80);
+  });
+  it('interrupts instead of pulling a stolen activity prop back into the performance', () => {
+    world = make('beach');
+    advance(3000);
+    const shell = item('shell');
+    world.down(shell.id, shell.x, shell.y);
+    clock += 16;
+    world.move(100, 80);
+    world.up(true);
+    advance(12000);
+    expect(world.capture().activity).toBe('interrupted');
+    expect(item('shell').x).toBeLessThan(300);
+    expect(world.capture().lines).toBeLessThanOrEqual(5);
+  });
+  it('keeps the picnic neatly on the table, carries it gently and allows a cup to be picked up separately', () => {
+    world = make('meadow');
+    const before = ['basket', 'plate', 'mug'].map(item);
+    advance(6000);
+    for (const i of before) {
+      expect(item(i.id).x).toBeCloseTo(i.x, 2);
+      expect(item(i.id).y).toBeCloseTo(i.y, 2);
+    }
+    const table = item('table'),
+      cup = item('mug');
+    world.down('table', table.x, table.y);
+    clock += 400;
+    world.move(table.x - 45, table.y - 35);
+    expect(item('mug').x - cup.x).toBeCloseTo(-45, 2);
+    expect(item('mug').y - cup.y).toBeCloseTo(-35, 2);
+    world.up(true);
+    const lifted = item('mug');
+    world.down('mug', lifted.x, lifted.y);
+    clock += 400;
+    world.move(lifted.x - 80, lifted.y - 80);
+    world.up(true);
+    expect(item('mug').support).toBeUndefined();
+    expect(item('plate').support?.id).toBe('table');
+  });
+  it('pulling outward by a sail lifts the heavy mill instead of only turning the rotor', () => {
+    world = make('meadow');
+    const mill = item('mill'),
+      pivotY = mill.y - mill.h * 0.25;
+    expect(world.items.get('mill')!.mass).toBeLessThan(
+      world.items.get('actor-plum')!.mass / 10,
+    );
+    world.down('mill', mill.x, pivotY - 100, true);
+    clock += 400;
+    world.move(mill.x, pivotY - 180);
+    expect(item('mill').y).toBeLessThan(mill.y - 70);
+    world.up(true);
+  });
+  it('ordinary scenery clouds return softly to their original sky positions after dragging', () => {
+    world = make('meadow');
+    const cloud = item('cloud-a');
+    world.down(cloud.id, cloud.x, cloud.y);
+    clock += 400;
+    world.move(cloud.x + 160, cloud.y + 100);
+    world.up(true);
+    advance(18000);
+    expect(item(cloud.id).x).toBeCloseTo(cloud.x, 0);
+    expect(item(cloud.id).y).toBeCloseTo(cloud.y, 0);
+  });
+  it('starts sprout high on the left, gives the right companion two request jumps, then lets the left give up', () => {
+    world = make('beach');
+    const initial = world.capture();
+    expect(item('actor-sprout').x).toBeLessThan(item('actor-pebble').x - 70);
+    expect(item('actor-sprout').y).toBeLessThan(world.height * 0.55);
+    advance(15450);
+    expect(item('actor-tide').bubble).toBe('也拉我上去！');
+    expect(item('actor-tide').vy).toBeLessThan(-80);
+    advance(1000);
+    expect(item('actor-tide').vy).toBeLessThan(-80);
+    advance(10300);
+    expect(world.capture().cues).toContain(25);
+    expect(item('actor-pebble').y).toBeLessThan(
+      initial.items.find((i) => i.id === 'actor-pebble')!.y - 15,
+    );
+    advance(6500);
+    expect(world.capture().activity).toBe('done');
+    expect(world.capture().lines).toBe(4);
+    const tide = item('actor-tide'),
+      castle = item('castle'),
+      roof = castle.y - castle.h * 0.46;
+    expect(tide.y + tide.h * 0.38).toBeLessThan(roof + 8);
+    expect(Math.abs(tide.x - castle.x)).toBeLessThan(castle.w * 0.2);
+    expect(item('actor-pebble').expression).toBe('disappointed');
+    expect(item('actor-pebble').y).toBeGreaterThan(castle.y);
+  });
+  it('starts the beach activity with two left-hand jumps and a short choice bubble', () => {
+    world = make('beach');
+    advance(800);
+    expect(item('actor-pebble').bubble).toBe('这个！');
+    expect(item('actor-pebble').vy).toBeLessThan(-50);
+    advance(950);
+    expect(item('actor-pebble').bubble).toBe('这个！');
+    expect(item('actor-pebble').vy).toBeLessThan(-50);
+  });
+  it('thanks the user once after a completed beach activity when they gently place the left companion on the untouched roof', () => {
+    world = make('beach');
+    advance(33500);
+    placeLeftOnRoof();
+    for (let n = 0; n < 150 && item('actor-pebble').bubble !== '谢谢你！'; n++)
+      advance(16);
+    expect(item('actor-pebble').bubble).toBe('谢谢你！');
+    expect(item('actor-pebble').vy).toBeLessThan(-80);
+    expect(item('actor-pebble').expression).toBe('happy');
+    expect(world.capture().cues).toContain(40);
+    expect(world.capture().lines).toBe(5);
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('beach', snapshot);
+    advance(4000);
+    placeLeftOnRoof();
+    advance(1200);
+    expect(item('actor-pebble').bubble).not.toBe('谢谢你！');
+    expect(world.capture().lines).toBe(5);
+  });
+  it('remembers that the castle was moved even after it is put back and the scene resumes', () => {
+    world = make('beach');
+    advance(33500);
+    const castle = item('castle');
+    world.down(castle.id, castle.x, castle.y);
+    clock += 2000;
+    world.move(castle.x + 10, castle.y);
+    clock += 2000;
+    world.move(castle.x, castle.y);
+    world.up(true);
+    expect(item('castle').displaced).toBe(true);
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('beach', snapshot);
+    placeLeftOnRoof();
+    advance(1800);
+    expect(world.capture().cues).not.toContain(40);
+    expect(item('actor-pebble').bubble).not.toBe('谢谢你！');
+  });
+  it('does not trigger the roof response for a damaged castle or an unassisted arrival', () => {
+    world = make('beach');
+    advance(33500);
+    const snapshot = world.capture();
+    const castle = snapshot.items.find((i) => i.id === 'castle')!;
+    castle.hp -= 10;
+    castle.lastHit = snapshot.time;
+    world.dispose();
+    world = make('beach', snapshot);
+    placeLeftOnRoof();
+    advance(1400);
+    expect(world.capture().cues).not.toContain(40);
+    world.dispose();
+    world = make('beach');
+    advance(33500);
+    const left = world.items.get('actor-pebble')!,
+      tower = item('castle');
+    left.body.x = tower.x - tower.w * 0.1;
+    left.body.y = tower.y - tower.h * 0.43 - left.h * 0.38 - 1;
+    left.body.sync();
+    left.body.wake();
+    advance(1400);
+    expect(world.capture().cues).not.toContain(40);
+  });
+  it('matches castle collision to the low wings and tall tower, excluding both flags and the air above them', () => {
+    world = make('beach');
+    const castle = world.items.get('castle')!,
+      b = castle.body;
+    const point = (x: number, y: number) => ({
+      x: b.x + (x - 0.5) * castle.w,
+      y: b.y + (y - 0.5) * castle.h,
+    });
+    for (const x of [0.235, 0.77]) {
+      for (const y of [0.15, 0.28, 0.35]) {
+        const p = point(x, y);
+        expect(b.overlapsCircle(p.x, p.y, 2)).toBe(false);
+      }
+    }
+    for (const [x, y] of [
+      [0.5, 0.16],
+      [0.2, 0.6],
+      [0.8, 0.6],
+    ]) {
+      const p = point(x!, y!);
+      expect(b.overlapsCircle(p.x, p.y, 2)).toBe(true);
+    }
+    const p = point(0.235, 0.3),
+      probe = Physics.Body.circle(p.x, p.y, 3);
+    probe.vy = -60;
+    world.world.gravity = 0;
+    world.world.add(probe);
+    for (let n = 0; n < 60; n++) world.world.step(1 / 120);
+    expect(probe.y).toBeLessThan(p.y - 27);
+    expect(probe.x).toBeCloseTo(p.x, 2);
+    const local = { x: -castle.w * 0.265, y: -castle.h * 0.2 };
+    b.angle = Math.PI / 4;
+    b.sync();
+    expect(
+      b.overlapsCircle(
+        b.x + local.x * Math.cos(b.angle) - local.y * Math.sin(b.angle),
+        b.y + local.x * Math.sin(b.angle) + local.y * Math.cos(b.angle),
+        2,
+      ),
+    ).toBe(false);
+  });
+  it('does not register a held impact when sweeping only through the flag and empty sky', () => {
+    world = make('beach');
+    const castle = item('castle'),
+      shell = item('shell');
+    const y = castle.y - castle.h * 0.25;
+    world.down(shell.id, shell.x, shell.y);
+    clock += 2000;
+    world.move(castle.x - castle.w * 0.41, y);
+    clock += 16;
+    world.move(castle.x - castle.w * 0.24, y);
+    world.up(true);
+    expect(item('castle').hp).toBe(castle.hp);
+    expect(world.items.get('castle')!.fixed).toBe(true);
+  });
+  it('a destroyed cloud disperses without leaving permanent pieces', () => {
+    world = make('meadow');
+    advance(500);
+    const cloud = world.items.get('actor-cloud')!;
+    cloud.hp = 1;
+    world.down(cloud.id, cloud.body.x, cloud.body.y);
+    clock += 16;
+    world.move(500, 150);
+    clock += 16;
+    world.move(1200, 150);
+    world.up(true);
+    advance(64);
+    expect(item(cloud.id)).toBeUndefined();
+    expect(
+      world.capture().items.some((i) => i.fragment?.source === cloud.id),
+    ).toBe(false);
+  });
+  it('damages scenery while held, makes persistent material fragments, and never fractures sprout', () => {
+    world = make('meadow');
+    advance(500);
+    const hit = (id: string) => {
+      const i = item(id);
+      world.down(id, i.x, i.y);
+      clock += 16;
+      world.move(500, 150);
+      clock += 16;
+      world.move(1200, 150);
+      world.up(true);
+      advance(400);
+    };
+    const hp = item('house').hp;
+    hit('house');
+    expect(item('house').hp).toBeLessThan(hp);
+    for (let i = 0; i < 25 && item('house'); i++) hit('house');
+    const pieces = world
+      .capture()
+      .items.filter((i) => i.fragment?.source === 'house');
+    expect(pieces).toHaveLength(6);
+    advance(45000);
+    expect(
+      world.capture().items.filter((i) => i.fragment?.source === 'house'),
+    ).toHaveLength(6);
+    for (let i = 0; i < 12; i++) hit('actor-sprout');
+    expect(item('actor-sprout').hp).toBe(100000);
+  });
+  it('explodes the sun without sun fragments and applies an outward impulse', () => {
+    world = make('beach');
+    advance(500);
+    const sun = world.items.get('sun')!;
+    sun.hp = 1;
+    world.down(sun.id, sun.body.x, sun.body.y);
+    clock += 16;
+    world.move(500, 130);
+    clock += 16;
+    world.move(1200, 130);
+    world.up(true);
+    advance(64);
+    expect(item('sun')).toBeUndefined();
+    expect(
+      world.capture().items.some((i) => i.fragment?.source === 'sun'),
+    ).toBe(false);
+    expect(
+      world.capture().items.some((i) => Math.hypot(i.vx, i.vy) > 100),
+    ).toBe(true);
+  });
+  it('leaves more regular blocks when larger scenery breaks', () => {
+    world = make('beach');
+    advance(500);
+    const counts: number[] = [];
+    for (const id of ['bucket', 'boat', 'castle']) {
+      const target = world.items.get(id)!;
+      target.hp = 1;
+      world.down(id, target.body.x, target.body.y);
+      clock += 16;
+      world.move(500, 150);
+      clock += 16;
+      world.move(1200, 150);
+      world.up(true);
+      advance(64);
+      expect(world.items.has(id)).toBe(false);
+      counts.push(
+        world.capture().items.filter((i) => i.fragment?.source === id).length,
+      );
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts[1]).toBeGreaterThan(counts[0]!);
+    expect(counts[2]).toBeGreaterThan(counts[1]!);
+  });
+  it('pauses hidden time and round snapshots resume without restarting the activity', () => {
+    world = make('meadow');
+    advance(4200);
+    const t = world.time;
+    hidden = true;
+    advance(60000);
+    expect(world.time).toBe(t);
+    hidden = false;
+    advance(100);
+    expect(world.time - t).toBeLessThan(150);
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('beach', snapshot);
+    expect(world.scene).toBe('meadow');
+    expect(world.time).toBe(snapshot.time);
+    expect(world.capture().cues).toEqual(snapshot.cues);
+    advance(28000);
+    expect(world.capture().activity).toBe('done');
+  });
+});
+
+it('cloud sleep does not expire by itself; interaction enables slow flight again', () => {
+  const state = cloudMotion(300, 100, true);
+  chooseCloudMotion(state, 999999, 1000, 600, () => 0.5);
+  expect(state.mode).toBe('sleep');
+  wakeCloud(state, 999999);
+  expect(state.mode).toBe('float');
+  chooseCloudMotion(state, 1009999, 1000, 600, () => 0.01);
+  expect(state.mode).toBe('sleep');
+});

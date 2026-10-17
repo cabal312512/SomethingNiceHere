@@ -80,23 +80,27 @@ test('hidden entry, login, review, controls and logout work together', async ({
     expect(
       mine.items.find((item: { id: string }) => item.id === id)?.status,
     ).toBe('published');
-    await admin.getByRole('button', { name: '运营开关', exact: true }).click();
+    await admin.getByRole('button', { name: '运营设置', exact: true }).click();
     await admin.getByRole('switch', { name: '只读模式', exact: true }).click();
-    await admin
-      .getByRole('switch', { name: '以后有人会遇见开放', exact: true })
-      .click();
     await admin.getByRole('button', { name: '保存设置', exact: true }).click();
     await expect(
       admin.getByRole('status').filter({ hasText: '服务器开关已生效' }),
     ).toBeVisible();
+    await admin.getByRole('button', { name: '功能开放', exact: true }).click();
+    await admin
+      .getByRole('switch', { name: '以后有人会遇见开放', exact: true })
+      .click();
+    await expect(
+      admin.getByRole('switch', { name: '以后有人会遇见开放', exact: true }),
+    ).toHaveAttribute('aria-checked', 'false');
     const blocked = await context.request.post('/api/contributions', {
       headers: userHeaders,
       data: body,
     });
     expect(blocked.status()).toBe(403);
-    await page.reload();
+    await page.goto('/?place=garden');
     await expect(page.locator('.world')).toHaveAttribute('data-ready', 'true');
-    await expect(page.locator('.corner-letter')).toHaveCount(0);
+    await expect(page.locator('.corner-letter')).toHaveCount(1);
     await admin.getByRole('button', { name: '操作记录', exact: true }).click();
     await admin.getByLabel('搜索操作记录').fill(id);
     await admin.getByRole('button', { name: '搜索', exact: true }).click();

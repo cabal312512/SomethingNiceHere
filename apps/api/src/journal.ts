@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { idSchema } from '@snh/contracts';
-import { DomainError, type Repository } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { type Repository } from '@snh/domain';
 import { auditEntry } from '@snh/domain/admin';
 import {
   normalizeJournalData,
@@ -11,6 +12,7 @@ import {
   journalDeleteSchema as deletion,
 } from '@snh/contracts/journal';
 import type { ApiEnv } from './security';
+import { requireAccount } from './request-account';
 import {
   habitatActionSchema,
   normalizeHabitatState,
@@ -22,6 +24,14 @@ const saveInput = (value: unknown) => {
 };
 export function createJournalApp(repo: Repository) {
   return new Hono<ApiEnv>()
+    .use('*', async (c, next) => {
+      if (
+        c.req.method !== 'GET' &&
+        !(await repo.admin.controls()).config.journalEnabled
+      )
+        throw new DomainError('MODULE_DISABLED', 403);
+      await next();
+    })
     .get('/habitat/:day', async (c) => {
       const account = c.get('account');
       if (!account) return c.json(null);
@@ -36,9 +46,7 @@ export function createJournalApp(repo: Repository) {
       );
     })
     .post('/habitat/:day', async (c) => {
-      const account = c.get('account');
-      if (!account || !c.get('login'))
-        throw new DomainError('ACCOUNT_REQUIRED', 403);
+      const account = requireAccount(c);
       if (c.req.header('x-journal-account') !== account.id)
         throw new DomainError('ACCOUNT_CHANGED', 409);
       if ((await repo.admin.controls()).config.readOnly)
@@ -67,7 +75,7 @@ export function createJournalApp(repo: Repository) {
               (e) => ({ ...e, data: normalizeJournalData(e.data) }),
             )
           : [],
-        writable: !!account && !config.readOnly,
+        writable: !!account && !config.readOnly && config.journalEnabled,
       });
     })
     .get('/random', async (c) => {
@@ -83,9 +91,7 @@ export function createJournalApp(repo: Repository) {
       );
     })
     .put('/:day', async (c) => {
-      const account = c.get('account');
-      if (!account || !c.get('login'))
-        throw new DomainError('ACCOUNT_REQUIRED', 403);
+      const account = requireAccount(c);
       if (c.req.header('x-journal-account') !== account.id)
         throw new DomainError('ACCOUNT_CHANGED', 409);
       if ((await repo.admin.controls()).config.readOnly)
@@ -99,9 +105,7 @@ export function createJournalApp(repo: Repository) {
       );
     })
     .delete('/:day', async (c) => {
-      const account = c.get('account');
-      if (!account || !c.get('login'))
-        throw new DomainError('ACCOUNT_REQUIRED', 403);
+      const account = requireAccount(c);
       if (c.req.header('x-journal-account') !== account.id)
         throw new DomainError('ACCOUNT_CHANGED', 409);
       const { version } = deletion.parse(await c.req.json());

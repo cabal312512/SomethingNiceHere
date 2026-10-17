@@ -194,11 +194,11 @@
 .plaza-mood-colors i:nth-child(4n) {
   opacity: 0.35;
 }
-.plaza-terrarium {
+.plaza-game {
   grid-column: 8/13;
   grid-row: 2;
 }
-.plaza-art-terrarium {
+.plaza-art-game {
   inset: 0 0 0 auto;
   width: 70%;
   height: 110%;
@@ -474,8 +474,8 @@
 .scene-switching .plaza-journal {
   view-transition-name: plaza-journal;
 }
-.scene-switching .plaza-terrarium {
-  view-transition-name: plaza-terrarium;
+.scene-switching .plaza-game {
+  view-transition-name: plaza-game;
 }
 .scene-switching .plaza-canvas {
   view-transition-name: plaza-canvas;
@@ -615,7 +615,7 @@
     grid-column: 1;
     grid-row: 2;
   }
-  .plaza-terrarium {
+  .plaza-game {
     grid-column: 2;
     grid-row: 2;
   }
@@ -641,7 +641,7 @@
     font-size: 9px;
   }
   .plaza-journal .plaza-pending,
-  .plaza-terrarium .plaza-pending {
+  .plaza-game .plaza-pending {
     position: absolute;
     left: 15px;
     top: 35px;
@@ -677,7 +677,7 @@
     height: 100%;
     top: 6%;
   }
-  .plaza-art-terrarium {
+  .plaza-art-game {
     width: 79%;
     right: -9%;
     height: 120%;
@@ -1292,7 +1292,7 @@
   .plaza-journal {
     grid-column: 1/4;
   }
-  .plaza-terrarium {
+  .plaza-game {
     grid-column: 4/7;
   }
   .plaza-settings {

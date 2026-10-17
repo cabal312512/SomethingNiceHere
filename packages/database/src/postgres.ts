@@ -9,12 +9,8 @@ import type {
   ReportReason,
   Session,
 } from '@snh/contracts';
-import {
-  DomainError,
-  publicOrigin,
-  assessText,
-  type Repository,
-} from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { publicOrigin, assessText, type Repository } from '@snh/domain';
 import { profileSchema } from '@snh/contracts';
 import { fingerprint } from './fingerprint';
 import * as schema from './schema';
@@ -28,7 +24,7 @@ import { postgresJournal } from './journal-postgres';
 import { postgresHabitats } from './habitats';
 import { postgresCanvas } from './canvas';
 import { postgresCanvasIdentity } from './canvas-identity';
-import { emptyRelay } from '@snh/contracts/relay';
+import { emptyRelay, relayStateSchema } from '@snh/contracts/relay';
 const fromRow = ({
   payload,
   provenance: _provenance,
@@ -87,7 +83,7 @@ export function createPostgresRepository(url: string, max = 5) {
           .select()
           .from(schema.relayWorkspace)
           .where(eq(schema.relayWorkspace.id, 1));
-        return row?.state ?? emptyRelay();
+        return relayStateSchema.parse(row?.state ?? emptyRelay());
       },
       async atomic(change, accountId) {
         return db.transaction(async (tx) => {
@@ -108,7 +104,7 @@ export function createPostgresRepository(url: string, max = 5) {
             .from(schema.relayWorkspace)
             .where(eq(schema.relayWorkspace.id, 1))
             .for('update');
-          const state = row!.state;
+          const state = relayStateSchema.parse(row!.state);
           const result = change(state);
           await tx
             .update(schema.relayWorkspace)

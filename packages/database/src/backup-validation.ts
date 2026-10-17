@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import type { SiteSnapshot } from '@snh/domain/backup';
 
 export type Shape =
@@ -85,12 +85,26 @@ const previousConfig = object(
   previousConfigFields,
   Object.keys(previousConfigFields),
 );
-export const config = object(
+const discoveryConfig = object(
   {
     ...previousConfigFields,
     sameLanguagePercent: 'percentage',
   },
   [...Object.keys(previousConfigFields), 'sameLanguagePercent'],
+);
+export const config = object(
+  {
+    ...previousConfigFields,
+    sameLanguagePercent: 'percentage',
+    registrationEnabled: bool,
+    journalEnabled: bool,
+  },
+  [
+    ...Object.keys(previousConfigFields),
+    'sameLanguagePercent',
+    'registrationEnabled',
+    'journalEnabled',
+  ],
 );
 export const reasonDetails = array(
   object({ reason: text, createdAt: integer }),
@@ -238,9 +252,30 @@ export function schemaFingerprints(
 ): readonly [string, ...string[]] {
   const hash = (serialized: string) =>
     createHash('sha256').update(serialized).digest('hex');
+  const beforeFeatureControls = JSON.stringify(description).replaceAll(
+    JSON.stringify(config),
+    JSON.stringify(discoveryConfig),
+  );
+  const priorFeatureControls =
+    beforeFeatureControls !== JSON.stringify(description)
+      ? schemaFingerprints(JSON.parse(beforeFeatureControls))
+      : [];
   const canvasNames = ['shared_canvas', 'canvas_objects', 'canvas_snapshots'];
-  const withoutCanvas = JSON.stringify(description, (key, value) => canvasNames.includes(key) ? undefined : Array.isArray(value) ? value.filter(v => !(isRecord(v) && canvasNames.includes(String(v.name))) && !(Array.isArray(v) && canvasNames.includes(String(v[0])))) : value);
-  const priorCanvas = withoutCanvas !== JSON.stringify(description) ? schemaFingerprints(JSON.parse(withoutCanvas)) : [];
+  const withoutCanvas = JSON.stringify(description, (key, value) =>
+    canvasNames.includes(key)
+      ? undefined
+      : Array.isArray(value)
+        ? value.filter(
+            (v) =>
+              !(isRecord(v) && canvasNames.includes(String(v.name))) &&
+              !(Array.isArray(v) && canvasNames.includes(String(v[0]))),
+          )
+        : value,
+  );
+  const priorCanvas =
+    withoutCanvas !== JSON.stringify(description)
+      ? schemaFingerprints(JSON.parse(withoutCanvas))
+      : [];
   // Accept known additive versions: content languages, discovery preference,
   // and the relay table. Every uploaded row still uses the current validators.
   const previousLocale = enumeration('zh', 'en', 'ja', 'ko');
@@ -327,6 +362,7 @@ export function schemaFingerprints(
       : [];
   return [
     ...existing,
+    ...priorFeatureControls,
     ...priorCanvas,
     ...priorHabitats,
     oldCurrent,
@@ -367,9 +403,14 @@ export function snapshotTables(
     (value.schema === fingerprints[0] ||
       missing.some(
         (name) =>
-          !['shared_canvas', 'canvas_objects', 'canvas_snapshots', 'relay_workspace', 'journal_entries', 'daily_habitats'].includes(
-            name,
-          ),
+          ![
+            'shared_canvas',
+            'canvas_objects',
+            'canvas_snapshots',
+            'relay_workspace',
+            'journal_entries',
+            'daily_habitats',
+          ].includes(name),
       ))
   )
     invalid();

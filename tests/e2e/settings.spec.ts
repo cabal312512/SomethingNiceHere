@@ -1,0 +1,174 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+
+async function settled(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          !document.documentElement.matches(
+            '.scene-switching,.scene-fallback,.scene-card-switching,.scene-card-fallback',
+          ),
+      ),
+    )
+    .toBe(true);
+}
+
+test('settings merges the two cards, keeps music preferences, and opens the author in place', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?place=plaza');
+  const trigger = page.getByRole('button', { name: '设置', exact: true });
+  await expect(trigger).toBeVisible();
+  expect(await trigger.innerText()).toBe('');
+  const settingsBox = (await trigger.boundingBox())!,
+    canvasBox = (await page.locator('.canvas-entry').boundingBox())!;
+  const unchangedCards = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (
+            !document.documentElement.matches(
+              '.scene-card-switching,.scene-card-fallback',
+            )
+          )
+            return;
+          observer.disconnect();
+          resolve(
+            [
+              '.plaza-core',
+              '.plaza-journal',
+              '.plaza-game',
+              '.plaza-small',
+              '.plaza-relay',
+            ].map(
+              (selector) =>
+                getComputedStyle(document.querySelector(selector)!)
+                  .viewTransitionName,
+            ),
+          );
+        });
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['class'],
+        });
+      }),
+  );
+  await trigger.click();
+  expect(await unchangedCards).toEqual([
+    'none',
+    'none',
+    'none',
+    'none',
+    'none',
+  ]);
+  const panel = page.locator('.plaza-preferences');
+  await expect(panel).toBeVisible();
+  await expect(page.locator('.canvas-entry')).toHaveCount(0);
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeCloseTo(settingsBox.x, 0);
+  expect(box.width).toBeCloseTo(
+    canvasBox.x + canvasBox.width - settingsBox.x,
+    0,
+  );
+  await expect(panel).not.toContainText('还没有添加音乐');
+  await panel.getByRole('switch', { name: '背景音乐' }).click();
+  await panel.getByRole('slider', { name: '音乐音量' }).fill('72');
+  await expect(panel.getByRole('switch')).toBeChecked();
+  await panel.getByRole('button', { name: '联系作者', exact: true }).click();
+  await expect(panel.locator('img')).toBeVisible();
+  await expect(
+    panel.getByRole('link', { name: 'X · cabal312512_' }),
+  ).toHaveAttribute('href', 'https://x.com/cabal312512_');
+  await expect(
+    panel.getByRole('link', { name: 'GitHub · cabal312512' }),
+  ).toHaveAttribute('href', 'https://github.com/cabal312512');
+  await expect(
+    panel.getByRole('link', { name: '发送邮件 · user31436@proton.me' }),
+  ).toHaveAttribute('href', 'mailto:user31436@proton.me');
+  await settled(page);
+  await page.screenshot({ path: '.cache/previews/settings-contact.png' });
+  await panel.getByRole('button', { name: '返回设置' }).click();
+  await expect(panel.getByRole('slider')).toHaveValue('72');
+  await page.reload();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(panel.getByRole('slider')).toHaveValue('72');
+  await expect(panel.getByRole('switch')).toBeChecked();
+  await settled(page);
+  await page.screenshot({ path: '.cache/previews/settings-expanded.png' });
+  await panel.getByRole('button', { name: '收起设置' }).click();
+  await expect(page.locator('.canvas-entry')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('statement dialogs show ten interactive companions, scroll locally, and restore focus', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?place=plaza');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '代码与依赖', exact: true }).click();
+  const dialog = page.getByRole('dialog'),
+    sprites = dialog.locator('.statement-companion');
+  await expect(dialog).toBeVisible();
+  await expect(sprites).toHaveCount(10);
+  await expect(sprites.last()).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /react-dom/ })).toBeVisible();
+  const notices = await page.request.get('/licenses/third-party-notices.txt');
+  expect(notices.ok()).toBe(true);
+  expect(await notices.text()).toContain('Permission is hereby granted');
+  await page.waitForTimeout(800);
+  const sprite = sprites.first(),
+    rect = (await sprite.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(100, 120, { steps: 4 });
+  const moved = (await sprite.boundingBox())!;
+  expect(Math.abs(moved.x + moved.width / 2 - 100)).toBeLessThan(12);
+  await page.mouse.up();
+  await page.screenshot({ path: '.cache/previews/settings-statement.png' });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: '代码与依赖', exact: true }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: '版权声明', exact: true }).click();
+  await expect(dialog).toContainText('All Rights Reserved.');
+  await expect(dialog).toContainText('不包含第三方');
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '音乐署名', exact: true }).click();
+  await expect(dialog).not.toContainText('暂未配置');
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('settings and the interactive statement fit a phone without page overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?place=plaza');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const panel = page.locator('.plaza-preferences');
+  await expect(
+    panel.getByRole('button', { name: '版权声明', exact: true }),
+  ).toBeVisible();
+  await settled(page);
+  await page.screenshot({ path: '.cache/previews/settings-phone.png' });
+  await panel.getByRole('button', { name: '版权声明', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.statement-companion').last()).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: '.cache/previews/settings-statement-phone.png',
+  });
+  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: '收起设置' }).click();
+  await expect(page.locator('.canvas-entry')).toBeVisible();
+});

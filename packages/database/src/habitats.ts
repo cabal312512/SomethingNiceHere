@@ -1,15 +1,16 @@
 import type { HabitatRepository } from '@snh/domain/journal';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import { emptyHabitat } from '@snh/contracts/companions';
 import type { Store } from './memory';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { and, eq } from 'drizzle-orm';
 import { accounts, dailyHabitats } from './schema';
+import { SerialQueue } from './serial-queue';
 export function memoryHabitats(
   get: () => Store,
   persist: () => Promise<void>,
 ): HabitatRepository {
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = new SerialQueue();
   return {
     async read(accountId, day) {
       return structuredClone(
@@ -19,41 +20,32 @@ export function memoryHabitats(
       );
     },
     atomic(accountId, day, version, change) {
-      const operation = queue
-        .catch(() => {})
-        .then(async () => {
-          const before = structuredClone(get().habitats ?? []);
-          try {
-            if (!get().accounts?.some((a) => a.id === accountId))
-              throw new DomainError('ACCOUNT_REQUIRED', 403);
-            const rows = (get().habitats ??= []),
-              old = rows.find(
-                (e) => e.accountId === accountId && e.day === day,
-              );
-            if ((old?.version ?? null) !== version)
-              throw new DomainError('VERSION_CONFLICT', 409);
-            const state = change(structuredClone(old?.state ?? emptyHabitat())),
-              record = {
-                id: old?.id ?? crypto.randomUUID(),
-                accountId,
-                day,
-                state,
-                version: (old?.version ?? -1) + 1,
-                updatedAt: Date.now(),
-              };
-            get().habitats = [
-              ...rows.filter((e) => e.id !== record.id),
-              record,
-            ];
-            await persist();
-            return structuredClone(record);
-          } catch (error) {
-            get().habitats = before;
-            throw error;
-          }
-        });
-      queue = operation;
-      return operation;
+      return queue.run(async () => {
+        const before = structuredClone(get().habitats ?? []);
+        try {
+          if (!get().accounts?.some((a) => a.id === accountId))
+            throw new DomainError('ACCOUNT_REQUIRED', 403);
+          const rows = (get().habitats ??= []),
+            old = rows.find((e) => e.accountId === accountId && e.day === day);
+          if ((old?.version ?? null) !== version)
+            throw new DomainError('VERSION_CONFLICT', 409);
+          const state = change(structuredClone(old?.state ?? emptyHabitat())),
+            record = {
+              id: old?.id ?? crypto.randomUUID(),
+              accountId,
+              day,
+              state,
+              version: (old?.version ?? -1) + 1,
+              updatedAt: Date.now(),
+            };
+          get().habitats = [...rows.filter((e) => e.id !== record.id), record];
+          await persist();
+          return structuredClone(record);
+        } catch (error) {
+          get().habitats = before;
+          throw error;
+        }
+      });
     },
   };
 }

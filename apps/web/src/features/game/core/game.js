@@ -1,11 +1,24 @@
-// Adapted from the owner-provided puchi-workshop. No platform integration.
+import { bindGameInput } from './game-input.js';
+import { EntityBudget } from './entity-budget.js';
+import { toyPartCounts } from './toy-kits.js';
+import { resizeScene } from './scene-viewport.js';
+import * as sceneInteractions from './scene-interactions.js';
+import * as specialToys from './special-toys.js';
+import * as toyScenes from './toy-scenes.js';
+import * as toyAssemblies from './toy-assemblies.js';
+import * as pressTool from './press-tool.js';
+import * as cutTool from './cut-tool.js';
+// Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math, config } from './config.js';
 import { Physics } from './physics.js';
 import { Sound } from './audio.js';
 import { Effects } from './effects.js';
 import { Renderer } from './render.js';
-import { installGameExtras } from './game-extras.js';
-import { installSceneToys } from './scene-toys.js';
+
+import { WorkshopActorWorld } from './workshop-actors.js';
+import { gameProfiles } from './profiles.js';
+import { buildEntryScene, addEntryToy, tickEntryScene } from './entry-scene.js';
+import { pinRigidBody } from './rigid-grip.js';
 
 const { Body, World, SoftBody, area, centroid, pointIn, hull, split } = Physics;
 const { rand, pick, clamp, dist } = math;
@@ -20,10 +33,13 @@ class Game {
       lowPower: false,
       ...settings,
     };
+    this.profile = gameProfiles[settings.profile || 'workshop'];
+    this.limits = this.profile.limits;
     this.lifecycle = new AbortController();
     this.audio = new Sound();
-    this.fx = new Effects();
+    this.fx = new Effects(this.limits.particles);
     this.entities = new Map();
+    this.budget = new EntityBudget(this);
     this.grips = new Map();
     this.pointers = new Map();
     this.spawnQueue = [];
@@ -35,6 +51,8 @@ class Game {
     this.W = 400;
     this.H = 550;
     this.world = new World(this.W, this.H);
+    this.world.floorInset = this.profile.floorInset;
+    this.world.ceiling = this.profile.ceiling;
     this.world.onImpact = (...args) => this.onImpact(...args);
     this.onChange = () => {};
     this.generator = {
@@ -49,7 +67,7 @@ class Game {
     this.lastLaser = -10;
     this.lastBomb = -10;
     this.lastVortex = -10;
-    this.gravityVector = { x: 0, y: 850 };
+    this.gravityVector = { x: 0, y: this.profile.gravity };
     this.autoSpawn = false;
     this.slow = false;
     this.nextAuto = 0;
@@ -60,7 +78,7 @@ class Game {
     this.bindInput();
     this.resize();
     this.renderer = new Renderer(canvas, this);
-    this.loadPreset('welcome');
+    this.loadPreset(this.profile.initialScene);
     this.waitingForInput = false;
     this.lastFrame = performance.now();
     this.accumulator = 0;
@@ -84,6 +102,21 @@ class Game {
     this.listen(window, 'orientationchange', this._scheduleResize);
     if (window.visualViewport)
       this.listen(window.visualViewport, 'resize', this._scheduleResize);
+    const trackPixelDensity = () => {
+      const resolution = matchMedia(
+        `(resolution: ${window.devicePixelRatio || 1}dppx)`,
+      );
+      this.listen(
+        resolution,
+        'change',
+        () => {
+          this._scheduleResize();
+          trackPixelDensity();
+        },
+        { once: true },
+      );
+    };
+    trackPixelDensity();
     this.listen(document, 'visibilitychange', () => {
       if (document.hidden) this.pause('hidden');
       else this.resume('hidden');
@@ -92,6 +125,11 @@ class Game {
       this.pause('pagehide');
     });
     this.listen(window, 'pageshow', () => this.resume('pagehide'));
+    this._intersection = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) this.resume('offscreen');
+      else this.pause('offscreen');
+    });
+    this._intersection.observe(canvas);
   }
   get paused() {
     return this.pauseReasons.size > 0;
@@ -115,12 +153,17 @@ class Game {
       this.frame = requestAnimationFrame(this.loop);
   }
   resize() {
+    this._assemblyMass?.clear();
     // Canvas 的 CSS 尺寸不包含场景外框，保持物理坐标与触摸坐标一致。
     const r = this.canvas.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
     const dpr = Math.min(
       window.devicePixelRatio || 1,
-      this.settings.lowPower ? 1.25 : 2,
+      this.settings.profile === 'entry'
+        ? this.profile.maxPixelRatio
+        : this.settings.lowPower
+          ? 1.25
+          : this.profile.maxPixelRatio,
     );
     // ResizeObserver also fires on mount; don't clear and redraw an unchanged canvas.
     if (
@@ -141,12 +184,17 @@ class Game {
     // 旋转屏幕时保留当前桌面，移动现有实体而不是重新生成场景。
     if (
       this.entities.size &&
-      (Math.abs(oldW - this.W) > 2 || Math.abs(oldH - this.H) > 2)
+      (Math.abs(oldW - this.W) > 0.01 || Math.abs(oldH - this.H) > 0.01)
     ) {
+      this.actorWorld?.opening?.stop();
       for (const e of this.entities.values()) {
         const p = this.position(e),
           x = clamp((p.x / oldW) * this.W, 20, this.W - 20),
-          y = clamp((p.y / oldH) * this.H, 20, this.H - 45);
+          y = clamp(
+            (p.y / oldH) * this.H,
+            this.world.ceiling + 2,
+            this.H - this.world.floorInset - 2,
+          );
         for (const b of this.bodies(e)) {
           b.x += x - p.x;
           b.y += y - p.y;
@@ -155,6 +203,8 @@ class Game {
         }
       }
       this.cancelPointers();
+      this.press = null;
+      resizeScene(this, oldW, oldH);
     }
     if (this.renderer) {
       this.renderer.invalidateBackground();
@@ -171,27 +221,20 @@ class Game {
     return e.kind === 'soft' ? hull(e.soft.polygon()) : e.body.polygon();
   }
   limitOK(extra = 1, soft = false) {
-    if (
-      this.entities.size < config.maxEntities &&
-      this.world.bodies.length + extra <= config.maxPhysicsBodies &&
-      (!soft || this.world.soft.length < config.maxSoftBodies)
-    )
-      return true;
-    // 优先回收旧碎片，绝不偷偷移除完整原物体。
-    for (const e of [...this.entities.values()])
-      if (e.gen > 0) {
-        this.remove(e);
-        if (
-          this.entities.size < config.maxEntities &&
-          this.world.bodies.length + extra <= config.maxPhysicsBodies
-        )
-          break;
-      }
-    return (
-      this.entities.size < config.maxEntities &&
-      this.world.bodies.length + extra <= config.maxPhysicsBodies &&
-      (!soft || this.world.soft.length < config.maxSoftBodies)
+    return this.budget.reserve({
+      bodies: extra,
+      entities: 1,
+      softBodies: soft ? 1 : 0,
+    });
+  }
+  reserveParts(bodies, soft = false) {
+    return this.budget.reserve(
+      { bodies, entities: soft ? 1 : bodies, softBodies: soft ? 1 : 0 },
+      true,
     );
+  }
+  ownedBodyCount() {
+    return this.budget.measure().bodies;
   }
   addRigid(body, material = 'candy', options = {}) {
     if (!this.limitOK()) return null;
@@ -257,6 +300,10 @@ class Game {
     return e;
   }
   spawn(material, x, y, size = 36, shape = 'square', options = {}) {
+    if (toyPartCounts[material] && material !== 'house') {
+      this.buildToy(material, x, y, size * 2);
+      return null;
+    }
     const s = Math.max(12, size),
       m = config.materials[material] || config.materials.candy;
     if (material === 'house') {
@@ -369,6 +416,11 @@ class Game {
       }
   }
   wakeStructure(e) {
+    if (
+      (['glass', 'village'].includes(e?.sceneToy) || e?.sceneCastle) &&
+      e.sceneAnchored
+    )
+      this.releaseKit(e.structure);
     if (e?.structure)
       for (const q of this.entities.values())
         if (q.structure === e.structure)
@@ -376,6 +428,10 @@ class Game {
   }
   remove(e) {
     if (!e || !this.entities.has(e.id)) return;
+    if (e.ufo)
+      for (const q of this.entities.values())
+        if (q.abduction?.ship === e.id) this.releaseAbduction(q);
+    if (e.structure) this.releaseKit(e.structure);
     for (const [id, g] of this.grips)
       if (g.entity === e) {
         this.grips.delete(id);
@@ -386,8 +442,25 @@ class Game {
     else this.world.remove(e.body);
     this.entities.delete(e.id);
     this.damageQueue.delete(e.id);
+    if (e.workshopActor) this.actorWorld?.publish(true);
   }
   clear() {
+    this.actorWorld?.dispose();
+    this.actorWorld = null;
+    this.settings.onActors?.([]);
+    this.press = null;
+    this.world.bounds = this.world.bounds.filter((body) => !body.press);
+    this.rainUntil = this.nextRain = 0;
+    this.eggAssemblies = [];
+    this.planetBlasts = [];
+    this._eggSnapshot = [];
+    this._eggHeld?.clear();
+    this._eggClaims?.clear();
+    this._eggCounts?.clear();
+    this.sceneLinks = [];
+    this.actorSpawns = undefined;
+    this.villageConnections = null;
+    this._assemblyMass = new Map();
     this.autoSpawn = false;
     this.cancelPointers();
     this.hammerPoint = null;
@@ -407,7 +480,9 @@ class Game {
     this.updateGravity();
     const W = this.W,
       H = this.H;
-    if (id === 'welcome') {
+    if (id === 'entry') {
+      buildEntryScene(this);
+    } else if (id === 'welcome') {
       this.buildWelcomeStudio();
     } else if (id === 'glass') {
       this.buildGlassStudio();
@@ -467,14 +542,19 @@ class Game {
     } else if (id === 'space') {
       this.buildFloatingStudio();
     }
+    this.actorWorld = new WorkshopActorWorld(this);
+    this.renderer?.invalidateBackground();
     this.renderer?.draw(this.time);
     this.onChange();
   }
+  addEntryToy() {
+    if (this.preset === 'entry') addEntryToy(this);
+  }
   setTool(id) {
-    if (!config.tools.some((tool) => tool.id === id) && id !== 'spawn')
-      return false;
+    if (!this.profile.tools.includes(id)) return false;
     this.cancelPointers();
     this.tool = id;
+    this.movePress(1 / 120);
     this.onChange();
     return true;
   }
@@ -524,19 +604,8 @@ class Game {
     this.waitingForInput = false;
     this.onChange();
   }
-  randomSpawn(count = Math.floor(rand(4, 10))) {
-    this.waitingForInput = false;
-    for (let i = 0; i < count && this.spawnQueue.length < 200; i++) {
-      const material = pick([...Object.keys(config.materials), 'house']),
-        size = rand(25, 75);
-      this.spawnQueue.push({
-        material,
-        size,
-        shape: pick(['circle', 'square', 'triangle', 'hexagon']),
-        x: rand(size * 0.7 + 6, this.W - size * 0.7 - 6),
-        y: rand(45 + size * 0.7, Math.max(46 + size * 0.7, this.H * 0.6)),
-      });
-    }
+  randomSpawn(...args) {
+    return toyAssemblies.randomSpawn(this, ...args);
   }
   crowdPop(e) {
     const p = this.position(e);
@@ -545,44 +614,46 @@ class Game {
     this.remove(e);
   }
   makeRoom(material) {
-    const soft = !!config.materials[material]?.soft,
-      extra = soft ? 21 : material === 'house' ? 11 : 1;
-    while (
-      this.entities.size &&
-      (this.entities.size + extra > config.maxEntities ||
-        this.world.bodies.length + extra > config.maxPhysicsBodies ||
-        (soft && this.world.soft.length >= config.maxSoftBodies))
-    ) {
-      const candidates = [...this.entities.values()].filter(
-        (e) => ![...this.grips.values()].some((g) => g.entity === e),
-      );
-      const e =
-        soft && this.world.soft.length >= config.maxSoftBodies
-          ? candidates.find((e) => e.kind === 'soft')
-          : candidates[0];
-      if (!e) return false;
-      this.crowdPop(e);
-    }
-    return true;
+    const soft = !!config.materials[material]?.soft;
+    return this.reserveParts(soft ? 21 : toyPartCounts[material] || 1, soft);
   }
   onImpact(a, b, speed, p) {
+    if (!this.profile.collisionDamage) {
+      this.actorWorld?.bump(a, b, speed);
+      return;
+    }
+    specialToys.impactSpecialToys(this, a, b, speed, p);
+    for (const [body, other] of [
+      [a, b],
+      [b, a],
+    ])
+      if (
+        body.entity?.structure &&
+        body.group &&
+        !this.actorWorld?.protectsScenery(body, other) &&
+        this.impactStrength(body, other, speed) > 320
+      )
+        this.releaseKit(body.entity.structure);
     for (const body of [a, b]) {
+      const other = body === a ? b : a,
+        impact = this.impactStrength(body, other, speed);
       const e = body.entity;
       if (!e || !this.entities.has(e.id) || e.bomb) continue;
-      if (speed > 160) this.wakeStructure(e);
-      if (speed > 110) this.audio.play('hit', Math.min(1, speed / 400));
+      if (this.actorWorld?.protectsScenery(body, other)) continue;
+      if (impact > 160) this.wakeStructure(e);
+      if (impact > 110) this.audio.play('hit', Math.min(1, impact / 400));
       if (e.kind === 'soft') {
-        e.flash = Math.max(e.flash, Math.min(0.6, speed / 1100));
+        e.flash = Math.max(e.flash, Math.min(0.6, impact / 1100));
         continue;
       }
       const m = config.materials[e.material];
       if (
         this.time - e.born < 1 ||
         this.time - e.lastImpact < 0.22 ||
-        speed < m.impact
+        impact < m.impact
       )
         continue;
-      const damage = (speed - m.impact) / 380;
+      const damage = (impact - m.impact) / 380;
       if (damage > 0.035) {
         e.lastImpact = this.time;
         const old = this.damageQueue.get(e.id);
@@ -595,12 +666,46 @@ class Game {
           });
       }
     }
+    if (speed > 280 && this.time - (this.sparkTime || 0) > 0.06) {
+      this.sparkTime = this.time;
+      this.fx.burst(
+        p.x,
+        p.y,
+        a.entity?.color || b.entity?.color || '#A5DDE4',
+        'spark',
+        Math.min(9, Math.floor(speed / 75)),
+        0.35,
+      );
+    }
+  }
+  impactStrength(body, other, speed) {
+    // Light cloth or glass chips should not unlock a large assembled structure.
+    if (!other?.entity || other.static) return speed;
+    let mass = body.mass;
+    if (body.group && body.entity?.structure) {
+      this._assemblyMass ??= new Map();
+      if (!this._assemblyMass.has(body.group))
+        this._assemblyMass.set(
+          body.group,
+          [...this.entities.values()]
+            .filter((e) => e.structure === body.entity.structure)
+            .reduce(
+              (sum, e) => sum + this.bodies(e).reduce((n, b) => n + b.mass, 0),
+              0,
+            ),
+        );
+      mass = this._assemblyMass.get(body.group);
+    }
+    return speed * Math.sqrt(Math.min(1, other.mass / Math.max(0.06, mass)));
   }
   damage(e, amount, p, source = 'hammer') {
     if (!this.entities.has(e.id)) return;
+    if (e.workshopActor && !this.actorWorld?.hurt(e, p)) return;
+    if (specialToys.damageSpecialToy(this, e, amount, p, source)) return;
+    if (e.structure && e.body?.group) this.releaseKit(e.structure);
     this.wakeStructure(e);
     if (e.bomb) {
-      this.explode(e.body.x, e.body.y, 1);
+      this.explode(e.body.x, e.body.y);
       this.remove(e);
       return;
     }
@@ -624,6 +729,8 @@ class Game {
   }
   shatter(e, p, source = 'hammer') {
     if (!this.entities.has(e.id)) return;
+    if (e.workshopActor) return this.actorWorld?.burst(e);
+    if (specialToys.shatterSpecialToy(this, e)) return;
     const pos = { x: this.position(e).x, y: this.position(e).y },
       color = e.color,
       poly = this.polygon(e),
@@ -679,10 +786,12 @@ class Game {
         parts = next;
       }
       for (const part of parts.slice(0, config.maxFragmentsPerEvent)) {
-        if (this.world.bodies.length >= config.maxPhysicsBodies) break;
+        if (this.ownedBodyCount() >= this.limits.bodies) break;
         const c = centroid(part),
           m = config.materials[e.material],
-          body = Body.fromPolygon(part, { density: m.density });
+          body = Body.fromPolygon(part, {
+            density: m.density * (e.fragmentDensity ?? 1),
+          });
         const child = this.addRigid(body, e.material, {
           color,
           gen: e.gen + 1,
@@ -710,80 +819,8 @@ class Game {
       y: b.reduce((s, p) => s + p.vy, 0) / b.length,
     };
   }
-  slice(a, b, laser = false) {
-    if (dist(a, b) < 12) return 0;
-    let count = 0;
-    for (const e of [...this.entities.values()]) {
-      if (count >= (laser ? 3 : 10) || e.bomb || this.time - e.born < 0.12)
-        continue;
-      const poly = this.polygon(e),
-        min = e.kind === 'soft' ? 190 : 55,
-        parts = split(poly, a, b, min);
-      if (!parts) continue;
-      if (
-        e.kind === 'soft' &&
-        (this.world.soft.length >= config.maxSoftBodies || e.gen >= 2)
-      ) {
-        this.shatter(e, centroid(poly), 'knife');
-        count++;
-        continue;
-      }
-      if (!this.limitOK(e.kind === 'soft' ? 21 : 1, e.kind === 'soft'))
-        continue;
-      this.wakeStructure(e);
-      const vel = this.averageVelocity(e),
-        pos = centroid(poly),
-        color = e.color;
-      this.remove(e);
-      const normal = {
-        x: -(b.y - a.y) / dist(a, b),
-        y: (b.x - a.x) / dist(a, b),
-      };
-      parts.forEach((part, i) => {
-        const sign = i === 0 ? 1 : -1,
-          shift = part.map((p) => ({
-            x: p.x + normal.x * 2 * sign,
-            y: p.y + normal.y * 2 * sign,
-          }));
-        let child;
-        if (e.kind === 'soft')
-          child = this.addSoft(shift, {
-            color,
-            material: e.material,
-            gen: e.gen + 1,
-            hp: 3,
-          });
-        else
-          child = this.addRigid(
-            Body.fromPolygon(shift, {
-              density: config.materials[e.material].density,
-            }),
-            e.material,
-            {
-              color,
-              gen: e.gen + 1,
-              detail: 'shard',
-              hp: Math.max(0.3, e.hp * 0.8),
-            },
-          );
-        if (child)
-          for (const body of this.bodies(child)) {
-            body.vx = vel.x + normal.x * 100 * sign;
-            body.vy = vel.y + normal.y * 100 * sign;
-            body.omega = e.kind === 'rigid' ? e.body.omega : 0;
-          }
-      });
-      this.fx.burst(pos.x, pos.y, color, e.material, laser ? 7 : 16, 0.7);
-      this.fx.ring(pos.x, pos.y, color, 36);
-      this.audio.play(e.material, 0.7);
-      count++;
-    }
-    if (count && !laser) {
-      this.audio.play('knife');
-      this.fx.kick(1.5);
-    }
-    if (!laser) this.fx.line(a, b, '#AEDEFF', count ? 6 : 3);
-    return count;
+  slice(...args) {
+    return cutTool.slice(this, ...args);
   }
   hammer(p, power = 1) {
     if (this.time - this.lastHammer < 0.17) return;
@@ -817,14 +854,17 @@ class Game {
   dropBomb(p) {
     if (
       this.time - this.lastBomb < 0.3 ||
-      [...this.entities.values()].filter((e) => e.bomb).length >= 4
+      [...this.entities.values()].filter((e) => e.bomb).length >=
+        this.profile.bomb.count
     )
       return;
     this.lastBomb = this.time;
-    const e = this.addRigid(Body.circle(p.x, p.y, 17), 'rubber', {
+    if (!this.makeRoom('rubber')) return;
+    const bomb = this.profile.bomb;
+    const e = this.addRigid(Body.circle(p.x, p.y, bomb.radius), 'rubber', {
       color: '#453B64',
       bomb: true,
-      detonateAt: this.time + 1.45,
+      detonateAt: this.time + bomb.fuse,
       ttl: 4,
       detail: 'bomb',
     });
@@ -834,7 +874,7 @@ class Game {
       this.audio.play('spawn');
     }
   }
-  explode(x, y, power = 1) {
+  explode(x, y, power = this.profile.bomb.power) {
     const r = 160 * power;
     this.fx.burst(x, y, '#FFE595', 'rainbow', 58, 1.65);
     this.fx.burst(x, y, '#FF925D', 'spark', 28, 2.1);
@@ -888,146 +928,12 @@ class Game {
     return best;
   }
   bindInput() {
-    const c = this.canvas;
-    const point = (e) => {
-      const r = c.getBoundingClientRect();
-      return {
-        x: clamp(e.clientX - r.left, 5, this.W - 5),
-        y: clamp(e.clientY - r.top, this.world.ceiling, this.H - 17),
-      };
-    };
-    this.listen(c, 'contextmenu', (e) => e.preventDefault());
-    this.listen(
-      c,
-      'pointerdown',
-      (e) => {
-        if (e.button > 0 || this.paused) return;
-        this.waitingForInput = false;
-        e.preventDefault();
-        this.audio.init();
-        c.setPointerCapture?.(e.pointerId);
-        const p = point(e),
-          state = {
-            id: e.pointerId,
-            x: p.x,
-            y: p.y,
-            start: { ...p },
-            points: [{ ...p }],
-            born: this.time,
-            tool: this.tool,
-          };
-        this.pointers.set(e.pointerId, state);
-        if (this.primary === null) this.primary = e.pointerId;
-        if (this.tool === 'hand') {
-          const ent = this.pick(p);
-          if (ent) {
-            if (ent.detail === 'carnival') this.releaseKit(ent.structure);
-            this.wakeStructure(ent);
-            let body;
-            if (ent.kind === 'soft') {
-              body = ent.soft.nodes.reduce((a, b) =>
-                dist(a, p) < dist(b, p) ? a : b,
-              );
-            } else body = ent.body;
-            const ca = Math.cos(-body.angle),
-              sa = Math.sin(-body.angle),
-              dx = p.x - body.x,
-              dy = p.y - body.y;
-            const local = { x: dx * ca - dy * sa, y: dx * sa + dy * ca };
-            this.grips.set(e.pointerId, {
-              entity: ent,
-              body,
-              local,
-              weights: ent.kind === 'soft' ? ent.soft.gripAt(p) : null,
-              target: { ...p },
-              lastTarget: { ...p },
-              velocity: { x: 0, y: 0 },
-              origin: { ...p },
-              born: this.time,
-            });
-            state.entity = ent;
-            body.wake();
-            ent.flash = 0.4;
-            this.audio.play(ent.material, 0.3);
-            // 桌面端用 Shift 固定软糖另一端，模拟第二根手指。
-            if (e.shiftKey && ent.kind === 'soft') {
-              const ns = ent.soft.nodes,
-                idx = ns.indexOf(body),
-                other = ns[(idx + Math.floor(ns.length / 2)) % ns.length],
-                origin = { x: other.x, y: other.y };
-              this.grips.set('anchor-' + e.pointerId, {
-                entity: ent,
-                body: other,
-                local: { x: 0, y: 0 },
-                weights: [{ body: other, w: 1 }],
-                target: { ...origin },
-                lastTarget: { ...origin },
-                velocity: { x: 0, y: 0 },
-                origin: { ...origin },
-                born: this.time,
-              });
-            }
-          } else this.fx.ring(p.x, p.y, '#91DACA', 25);
-        } else if (this.tool === 'hammer') this.hammer(p);
-        else if (this.tool === 'bomb') this.dropBomb(p);
-        else if (this.tool === 'megabomb' && this.time - this.lastBomb > 0.3) {
-          this.lastBomb = this.time;
-          this.explode(p.x, p.y, 1.8);
-        } else if (this.tool === 'crusher') this.hammer(p, 2.5);
-        else if (this.tool === 'spawn') this.queueSpawn({ count: 1 }, p);
-      },
-      { passive: false },
-    );
-    this.listen(
-      c,
-      'pointermove',
-      (e) => {
-        const s = this.pointers.get(e.pointerId);
-        if (!s) return;
-        e.preventDefault();
-        const p = point(e);
-        s.x = p.x;
-        s.y = p.y;
-        if (s.points.length < 80 && dist(p, s.points.at(-1)) > 3)
-          s.points.push({ ...p });
-        const g = this.grips.get(e.pointerId);
-        if (g) g.target = { ...p };
-      },
-      { passive: false },
-    );
-    const end = (e, cancel) => {
-      const s = this.pointers.get(e.pointerId);
-      if (!s) return;
-      if (!cancel && !this.paused) {
-        if (s.tool === 'knife') this.slice(s.start, { x: s.x, y: s.y });
-        else if (s.tool === 'vortex') this.releaseVortex({ x: s.x, y: s.y });
-      }
-      this.grips.delete(e.pointerId);
-      this.grips.delete('anchor-' + e.pointerId);
-      this.pointers.delete(e.pointerId);
-      if (this.primary === e.pointerId)
-        this.primary = this.pointers.keys().next().value ?? null;
-      if (c.hasPointerCapture?.(e.pointerId))
-        c.releasePointerCapture(e.pointerId);
-    };
-    this.listen(c, 'pointerup', (e) => end(e, false));
-    this.listen(c, 'pointercancel', (e) => end(e, true));
-    this.listen(c, 'lostpointercapture', (e) => end(e, true));
-    this.listen(window, 'blur', () => this.cancelPointers());
-    this.listen(c, 'keydown', (e) => {
-      if (e.target.matches('input,textarea,select') || this.paused) return;
-      const keys = {
-        q: 'hand',
-        w: 'knife',
-        e: 'hammer',
-        r: 'bomb',
-        t: 'laser',
-        y: 'vortex',
-      };
-      if (keys[e.key.toLowerCase()]) this.setTool(keys[e.key.toLowerCase()]);
-    });
+    bindGameInput(this);
   }
   cancelPointers() {
+    for (const id of this.pointers.keys())
+      if (this.canvas.hasPointerCapture?.(id))
+        this.canvas.releasePointerCapture(id);
     this.grips.clear();
     this.pointers.clear();
     this.primary = null;
@@ -1037,16 +943,7 @@ class Game {
     }
   }
   pinRigid(g) {
-    const b = g.body,
-      c = Math.cos(b.angle),
-      s = Math.sin(b.angle);
-    b.x = g.target.x - g.local.x * c + g.local.y * s;
-    b.y = g.target.y - g.local.x * s - g.local.y * c;
-    b.vx = g.velocity.x;
-    b.vy = g.velocity.y;
-    b.omega *= 0.7;
-    b.wake();
-    b.sync();
+    pinRigidBody(g);
   }
   releaseVortex(p) {
     for (const b of this.world.bodies) {
@@ -1059,7 +956,14 @@ class Game {
     this.audio.play('jelly');
   }
   step(dt) {
+    if (this.paused) return;
+    this.actorWorld?.beforeStep(dt);
+    sceneInteractions.beforeSceneStep(this, dt);
+    this.updateGravity();
+    this.movePress(dt);
+    this.tickEggs(dt);
     this.time += dt;
+    if (this.preset === 'entry') tickEntryScene(this);
     this.updateGravity();
     if (this.autoSpawn && this.time >= this.nextAuto) {
       this.nextAuto = this.time + 1.1;
@@ -1196,6 +1100,7 @@ class Game {
         const e = [...this.entities.values()].find(
           (e) =>
             this.time - e.born > 1.5 &&
+            !e.workshopActor &&
             ![...this.grips.values()].some((g) => g.entity === e),
         );
         if (e) this.crowdPop(e);
@@ -1225,6 +1130,9 @@ class Game {
         this.remove(e);
       }
     }
+    this.solveEggAssemblies();
+    this.enforcePress(dt);
+    sceneInteractions.afterSceneStep(this);
   }
   loop(now) {
     if (!this.running) return;
@@ -1251,8 +1159,35 @@ class Game {
       signal: this.lifecycle.signal,
     });
   }
+  setLocale(locale) {
+    this.settings.locale = locale;
+  }
+  bindActor(id, node) {
+    this.actorWorld?.bind(id, node);
+  }
+  bindActorBubble(id, node) {
+    this.actorWorld?.bindBubble(id, node);
+  }
+  nudgeActor(id, key) {
+    this.actorWorld?.nudge(id, key);
+  }
   setGravity(x, y) {
     if (!Number.isFinite(x + y)) return;
+    if (
+      ['welcome', 'castle'].includes(this.preset) &&
+      Math.abs(this.gravityVector.x - x) + Math.abs(this.gravityVector.y - y) >
+        3
+    ) {
+      const groups = new Set(
+        [...this.entities.values()]
+          .filter(
+            (e) =>
+              (e.sceneToy === 'village' || e.sceneCastle) && e.sceneAnchored,
+          )
+          .map((e) => e.structure),
+      );
+      for (const group of groups) this.releaseKit(group);
+    }
     const length = Math.hypot(x, y),
       scale = length > 1700 ? 1700 / length : 1;
     this.gravityVector = { x: x * scale, y: y * scale };
@@ -1269,20 +1204,109 @@ class Game {
     this.world.gravityX = x;
     this.world.gravity = y;
   }
+  setSlow(enabled) {
+    this.slow = Boolean(enabled);
+    this.onChange();
+  }
   dispose() {
     this.running = false;
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this._resizeFrame);
     this.lifecycle.abort();
     this._observer?.disconnect();
+    this._intersection?.disconnect();
     this.onChange = () => {};
     this.clear();
     this.audio.setBlocked(true);
     this.audio.ctx?.close().catch(() => {});
   }
+  movePress(...args) {
+    return pressTool.movePress(this, ...args);
+  }
+  enforcePress(...args) {
+    return pressTool.enforcePress(this, ...args);
+  }
+  crushClosedPress(...args) {
+    return pressTool.crushClosedPress(this, ...args);
+  }
+  releaseKit(...args) {
+    return toyAssemblies.releaseKit(this, ...args);
+  }
+  buildToy(...args) {
+    return toyAssemblies.buildToy(this, ...args);
+  }
+  startToyRain(...args) {
+    return toyAssemblies.startToyRain(this, ...args);
+  }
+  emitToyRain(...args) {
+    return toyAssemblies.emitToyRain(this, ...args);
+  }
+  makeEggToy(...args) {
+    return toyAssemblies.makeEggToy(this, ...args);
+  }
+  spawnEggBatch(...args) {
+    return toyAssemblies.spawnEggBatch(this, ...args);
+  }
+  solveEggAssemblies(...args) {
+    return toyAssemblies.solveEggAssemblies(this, ...args);
+  }
+  linkAssembly(...args) {
+    return toyAssemblies.linkAssembly(this, ...args);
+  }
+  buildCastle(...args) {
+    return toyScenes.buildCastle(this, ...args);
+  }
+  buildOrbit(...args) {
+    return toyScenes.buildOrbit(this, ...args);
+  }
+  buildCarnival(...args) {
+    return toyScenes.buildCarnival(this, ...args);
+  }
+  buildWelcomeStudio(...args) {
+    return toyScenes.buildWelcomeStudio(this, ...args);
+  }
+  buildGlassStudio(...args) {
+    return toyScenes.buildGlassStudio(this, ...args);
+  }
+  buildFloatingStudio(...args) {
+    return toyScenes.buildFloatingStudio(this, ...args);
+  }
+  buildClayStudio(...args) {
+    return toyScenes.buildClayStudio(this, ...args);
+  }
+  updatePlanetExpression(...args) {
+    return specialToys.updatePlanetExpression(this, ...args);
+  }
+  chooseSaucerTarget(...args) {
+    return specialToys.chooseSaucerTarget(this, ...args);
+  }
+  rayHitsSpecial(...args) {
+    return specialToys.rayHitsSpecial(this, ...args);
+  }
+  tickEggs(...args) {
+    return specialToys.tickEggs(this, ...args);
+  }
+  spawnRingPlanet(...args) {
+    return specialToys.spawnRingPlanet(this, ...args);
+  }
+  breakPlanetRing(...args) {
+    return specialToys.breakPlanetRing(this, ...args);
+  }
+  detonatePlanet(...args) {
+    return specialToys.detonatePlanet(this, ...args);
+  }
+  spawnFlyingSaucer(...args) {
+    return specialToys.spawnFlyingSaucer(this, ...args);
+  }
+  releaseAbduction(...args) {
+    return specialToys.releaseAbduction(this, ...args);
+  }
+  captureEntity(...args) {
+    return specialToys.captureEntity(this, ...args);
+  }
+  sceneTap(...args) {
+    return sceneInteractions.sceneTap(this, ...args);
+  }
 }
-
-installGameExtras(Game, Renderer);
-installSceneToys(Game, Renderer);
 
 export { Game };

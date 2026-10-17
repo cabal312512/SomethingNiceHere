@@ -1,4 +1,5 @@
-import { DomainError, type Repository } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { type Repository } from '@snh/domain';
 import { randomToken, hash } from './security';
 type Purpose = 'login' | 'register' | 'reset';
 type Challenge = {

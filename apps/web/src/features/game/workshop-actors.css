@@ -1,0 +1,37 @@
+.workshop-actors,
+.workshop-dialogues {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.workshop-actors {
+  z-index: 3;
+}
+.workshop-actor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  outline: none;
+  pointer-events: none;
+  transform-origin: 50% 56.36%;
+}
+.workshop-actor:focus-visible {
+  outline: 1px dashed #e9ffe2;
+  outline-offset: 2px;
+  border-radius: 35%;
+}
+.workshop-actor .companion-art {
+  filter: none;
+}
+.workshop-dialogues {
+  z-index: 4;
+}
+.workshop-chat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: normal;
+  pointer-events: none;
+}

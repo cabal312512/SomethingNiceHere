@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { SiteConfig } from '@snh/contracts/admin';
 export const initialControls: SiteConfig = {
   readOnly: false,
   submissions: true,
+  registrationEnabled: true,
+  journalEnabled: true,
   sameLanguagePercent: 80,
   modules: {
     borrow: { enabled: true, submissions: true },
@@ -11,6 +13,8 @@ export const initialControls: SiteConfig = {
     letter: { enabled: true, submissions: true },
   },
 };
+export const SiteSettingsContext = createContext(initialControls);
+export const useSiteSettings = () => useContext(SiteSettingsContext);
 export function useSiteControls() {
   const [settings, setSettings] = useState(initialControls);
   useEffect(() => {
@@ -31,13 +35,15 @@ export function useSiteControls() {
       }
     };
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 30000);
+    const timer = window.setInterval(() => void refresh(), 5000);
     window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       disposed = true;
       controller?.abort();
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
   return settings;

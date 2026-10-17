@@ -9,6 +9,7 @@ export type CompanionExpression =
   | 'idle'
   | 'happy'
   | 'surprised'
+  | 'scared'
   | 'sleepy'
   | 'hurt'
   | 'dizzy'
@@ -21,9 +22,10 @@ export type CompanionExpression =
   | 'wink'
   | 'shy'
   | 'twinkle'
-  | 'glowing';
+  | 'glowing'
+  | 'disappointed';
 
-function Face({
+export function CompanionFace({
   expression,
   kind,
 }: {
@@ -32,13 +34,14 @@ function Face({
 }) {
   const sleepy = expression === 'sleepy',
     happy = ['happy', 'flying', 'content', 'glowing'].includes(expression),
-    wide = expression === 'surprised',
+    wide = expression === 'surprised' || expression === 'scared',
     hurt = expression === 'hurt',
     dizzy = expression === 'dizzy',
     yawning = expression === 'yawning',
     shy = expression === 'shy',
     excited = expression === 'excited',
-    twinkle = expression === 'twinkle';
+    twinkle = expression === 'twinkle',
+    disappointed = expression === 'disappointed';
   return (
     <g
       className={`companion-face face-${expression}`}
@@ -49,6 +52,12 @@ function Face({
       strokeLinejoin="round"
     >
       <g className="companion-eyes">
+        {expression === 'scared' && (
+          <>
+            <path d="m30 49 12-3m16 0 12 3" strokeWidth="1.8" />
+            <path d="M77 52q-5 8 0 8t0-8Z" fill="#d4f1ec" stroke="none" />
+          </>
+        )}
         {twinkle ? (
           <path
             d="m37 52 2 5 5 2-5 2-2 5-2-5-5-2 5-2Zm26 0 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"
@@ -66,7 +75,12 @@ function Face({
               stroke="none"
             />
             <circle cx="37.8" cy="57.2" r="1.1" fill="#fff" stroke="none" />
-            <path d="m58 55 9 4-9 4" />
+            <path d="m68 55-9 4 9 4" />
+          </>
+        ) : disappointed ? (
+          <>
+            <path d="m30 54 12-3m16 0 12 3" strokeWidth="1.9" />
+            <path d="M33 61q4 3 8 0m18 0q4 3 8 0" strokeWidth="2.6" />
           </>
         ) : expression === 'determined' ? (
           <>
@@ -126,6 +140,8 @@ function Face({
         />
       ) : expression === 'wink' ? (
         <path d="M44 71q6 9 14-1" strokeWidth="1.8" />
+      ) : disappointed ? (
+        <path d="M44 75q6-6 12 0" strokeWidth="1.8" />
       ) : shy ? (
         <path d="M46 73q4 3 8 0" strokeWidth="1.7" />
       ) : wide ? (
@@ -252,15 +268,21 @@ export function CompanionArt({
           <stop offset="1" stopColor="#277fab" stopOpacity=".35" />
         </linearGradient>
       </defs>
-      <ellipse
-        className="companion-shadow"
-        cx="50"
-        cy="102"
-        rx={kind === 'cloud' ? 30 : 26}
-        ry="3.2"
-        fill={c.shade}
-        opacity=".18"
-      />
+      {kind === 'lantern' && (
+        <g className="companion-lantern-aura">
+          <ellipse
+            cx="50"
+            cy="66"
+            rx="60"
+            ry="57"
+            fill={`url(#${id}-light)`}
+            opacity=".3"
+          />
+          <circle cx="10" cy="65" r="1.2" fill="#fff0b9" />
+          <circle cx="88" cy="37" r="1" fill="#ffe6a7" />
+          <circle cx="84" cy="89" r="1.5" fill="#fff4c4" />
+        </g>
+      )}
       <g className="companion-body">
         {kind === 'sprout' && (
           <>
@@ -562,7 +584,7 @@ export function CompanionArt({
             />
           </>
         )}
-        <Face expression={expression} kind={kind} />
+        <CompanionFace expression={expression} kind={kind} />
       </g>
     </svg>
   );

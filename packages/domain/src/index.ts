@@ -34,14 +34,8 @@ export {
   moderationInfo,
 } from './moderation';
 
-export class DomainError extends Error {
-  constructor(
-    public code: string,
-    public status: 400 | 403 | 404 | 409 | 429 = 400,
-  ) {
-    super(code);
-  }
-}
+import { DomainError } from './errors';
+export { DomainError } from './errors';
 export interface Repository {
   canvas: import('./canvas').CanvasRepository;
   journal: import('./journal').JournalRepository;

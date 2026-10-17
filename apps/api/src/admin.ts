@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { verifyPassword, passwordHash } from './password';
 import type { AppConfig } from '@snh/config';
-import { DomainError, type Repository } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { type Repository } from '@snh/domain';
 import { auditEntry, canAdmin } from '@snh/domain/admin';
 import {
   idSchema,
@@ -29,7 +30,8 @@ import { relayAdminActionSchema } from '@snh/contracts/relay';
 import { adminRelay } from '@snh/domain/relay';
 import { createJournalAdminApp } from './journal';
 import { createCanvasAdminApp, type CanvasLive } from './canvas';
-import {adminAccountCreateSchema,accountView} from '@snh/contracts/account';
+import { createFeatureControls } from './feature-controls';
+import { adminAccountCreateSchema, accountView } from '@snh/contracts/account';
 
 type AdminEnv = {
   Variables: ApiEnv['Variables'] & {
@@ -220,13 +222,41 @@ export function createAdminApp(
         deleteCookie(c, cookie, cookieOptions);
         return c.json({ ok: true });
       })
-      .post('/accounts',async c=>{
-        if(c.get('admin').role!=='owner')throw new DomainError('FORBIDDEN',403);
-        const input=adminAccountCreateSchema.parse(await c.req.json()),now=Date.now(),code=randomToken();
-        const created=await repo.accounts.adminCreate({id:crypto.randomUUID(),userId:crypto.randomUUID(),username:input.username,email:input.email||null,passwordHash:await passwordHash(input.password),recoveryHash:await hash('account-recovery:'+code),version:0,createdAt:now,updatedAt:now,passwordChangedAt:now,recoveryUpdatedAt:now});
-        await repo.admin.audit(auditEntry(c.get('admin').username,'account.create','accounts',created.id,null,{username:created.username}));
-        return c.json({account:accountView(created),recoveryCode:code},201);
+      .post('/accounts', async (c) => {
+        if (c.get('admin').role !== 'owner')
+          throw new DomainError('FORBIDDEN', 403);
+        const input = adminAccountCreateSchema.parse(await c.req.json()),
+          now = Date.now(),
+          code = randomToken();
+        const created = await repo.accounts.adminCreate({
+          id: crypto.randomUUID(),
+          userId: crypto.randomUUID(),
+          username: input.username,
+          email: input.email || null,
+          passwordHash: await passwordHash(input.password),
+          recoveryHash: await hash('account-recovery:' + code),
+          version: 0,
+          createdAt: now,
+          updatedAt: now,
+          passwordChangedAt: now,
+          recoveryUpdatedAt: now,
+        });
+        await repo.admin.audit(
+          auditEntry(
+            c.get('admin').username,
+            'account.create',
+            'accounts',
+            created.id,
+            null,
+            { username: created.username },
+          ),
+        );
+        return c.json(
+          { account: accountView(created), recoveryCode: code },
+          201,
+        );
       })
+      .route('/features', createFeatureControls(repo, canvasLive))
       .route('/journal', createJournalAdminApp(repo))
       .route('/canvas', createCanvasAdminApp(repo, canvasLive))
       .get('/relay', async (c) => {
@@ -249,7 +279,9 @@ export function createAdminApp(
             'relay',
             'storyId' in input ? input.storyId : undefined,
             null,
-            input,
+            input.action === 'editTurn'
+              ? { ...input, body: undefined, bodyLength: input.body.length }
+              : input,
           ),
         );
         return c.json(result);

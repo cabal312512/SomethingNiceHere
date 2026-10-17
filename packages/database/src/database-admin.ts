@@ -24,14 +24,8 @@ import {
   type DatabaseMutation,
   type DatabaseImpact,
 } from '@snh/contracts/admin';
-import {
-  DomainError,
-  assessContribution,
-  assessText,
-  reviewFlags,
-  publicOrigin,
-  resolveContentLocale,
-} from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
+import { assessContribution, assessText, reviewFlags, publicOrigin, resolveContentLocale } from '@snh/domain';
 import { auditEntry, canAdmin, type AdminRepository } from '@snh/domain/admin';
 import { adminAudit, tags, relayWorkspace } from './schema';
 import { eraseRelayAccount } from '@snh/domain/relay';

@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, lte, sql, count } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { JournalRepository } from '@snh/domain/journal';
-import { DomainError } from '@snh/domain';
+import { DomainError } from '@snh/domain/errors';
 import { accounts, journalEntries as entries } from './schema';
 export function postgresJournal(db: PostgresJsDatabase): JournalRepository {
   return {
