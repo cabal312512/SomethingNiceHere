@@ -143,6 +143,40 @@ describe('statement companion physics', () => {
     expect(actor.body.y).toBeLessThan(0);
     expect(rain.world.bodies).toHaveLength(11);
   });
+  it('keeps staggered entrances on schedule at a low frame rate', () => {
+    const rain = create();
+    for (let i = 0; i < 15; i++) rain.step(0.2);
+    expect(rain.actors.every((actor) => actor.spawned)).toBe(true);
+    expect(rain.time).toBe(3000);
+  });
+  it('gathers all ten on one beat, alternates jumping and accents, and preserves a held grip', () => {
+    const rain = new CompanionRain(false, () => 0.5);
+    rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
+    for (let i = 0; i < 330; i++) rain.step(1 / 60);
+    const held = rain.actors[0]!;
+    rain.grab(7, held.kind, { x: held.body.x, y: held.body.y });
+    rain.move(7, { x: 100, y: 130 }, 16);
+    while (!rain.gathering) rain.step(1 / 60);
+    expect(rain.gatheringAction).toBe('jump');
+    expect(rain.actors.every((actor) => actor.reactionUntil > rain.time)).toBe(
+      true,
+    );
+    expect(
+      new Set(rain.actors.map((actor) => actor.expression)).size,
+    ).toBeGreaterThan(1);
+    expect(held.body.x).toBe(100);
+    expect(held.body.y).toBe(130);
+    expect(
+      rain.actors.filter((actor) => actor.body.vy < -150).length,
+    ).toBeGreaterThan(5);
+    rain.release(7, true);
+    while (rain.gathering < 2) rain.step(1 / 60);
+    expect(rain.gatheringAction).toBe('accent');
+    expect(rain.actors.every((actor) => actor.reactionUntil > rain.time)).toBe(
+      true,
+    );
+    expect(rain.world.bodies).toHaveLength(11);
+  });
   it('pins the grabbed point immediately and preserves it during a physics step', () => {
     const rain = create();
     for (let i = 0; i < 60; i++) rain.step(1 / 60);

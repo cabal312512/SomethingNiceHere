@@ -114,6 +114,51 @@ describe('homepage physical scenes', () => {
     expect(item('actor-pebble').expression).toBe('disappointed');
     expect(world.capture().lines).toBe(2);
   });
+  it('burrow: a slower mushroom arc resumes smoothly and settles without crossing the plate', () => {
+    world = make('burrow');
+    advance(6200);
+    expect(item('welcome-mushroom').toss).toBeDefined();
+    expect(item('welcome-mushroom').support).toBeUndefined();
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('burrow', snapshot);
+    const before = item('welcome-mushroom');
+    advance(16);
+    expect(
+      Math.hypot(
+        item('welcome-mushroom').x - before.x,
+        item('welcome-mushroom').y - before.y,
+      ),
+    ).toBeLessThan(5);
+    advance(650);
+    expect(item('welcome-mushroom').toss).toBeDefined();
+    let previous = item('welcome-mushroom');
+    for (let n = 0; n < 30; n++) {
+      advance(16);
+      const mushroom = item('welcome-mushroom'),
+        plate = item('plate');
+      const surface = plate.y - plate.h * 0.05 - mushroom.h * 0.415;
+      expect(mushroom.y).toBeLessThanOrEqual(surface + 0.1);
+      expect(
+        Math.hypot(mushroom.x - previous.x, mushroom.y - previous.y),
+      ).toBeLessThan(2);
+      previous = mushroom;
+    }
+    expect(item('welcome-mushroom').support?.id).toBe('plate');
+    expect(item('welcome-mushroom').toss).toBeUndefined();
+  });
+  it('burrow: grabbing the mushroom during its arc releases it into shared physics', () => {
+    world = make('burrow');
+    advance(6200);
+    const mushroom = item('welcome-mushroom');
+    world.down(mushroom.id, mushroom.x, mushroom.y);
+    expect(world.capture().activity).toBe('interrupted');
+    expect(item(mushroom.id).toss).toBeUndefined();
+    expect(item(mushroom.id).fixed).toBe(false);
+    world.up();
+    advance(300);
+    expect(item(mushroom.id).y).not.toBeCloseTo(mushroom.y);
+  });
   it('burrow: surface props yield to the rolling guest and real door impacts flash without causing damage', () => {
     world = make('burrow');
     const hatch = world.items.get('hatch')!,

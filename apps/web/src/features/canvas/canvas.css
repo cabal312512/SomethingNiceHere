@@ -796,7 +796,7 @@
   .shared-canvas-stage {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 41px auto minmax(0, 1fr);
-    gap: 9px;
+    gap: 5px;
   }
   .shared-canvas-heading {
     grid-column: 1;
@@ -831,8 +831,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 94px;
     grid-template-rows: 29px auto;
-    gap: 5px 8px;
-    padding: 7px 9px;
+    gap: 1px 8px;
+    padding: 5px 9px;
     border-radius: 15px;
     overflow: visible;
   }

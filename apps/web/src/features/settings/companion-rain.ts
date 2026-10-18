@@ -29,6 +29,7 @@ export type RainActor = {
   flying: boolean;
   expression: CompanionExpression;
   reactionUntil: number;
+  reaction: CompanionExpression;
 };
 type Frame = { x: number; y: number; width: number; height: number };
 type Grip = {
@@ -49,6 +50,9 @@ export class CompanionRain {
   private frame: Frame = { x: 0, y: 200, width: 1, height: 1 };
   private width = 1;
   private height = 1;
+  private nextGathering = 5600;
+  gathering = 0;
+  gatheringAction: 'jump' | 'accent' = 'accent';
   time = 0;
   constructor(
     readonly reduced = false,
@@ -71,6 +75,7 @@ export class CompanionRain {
       flying: false,
       expression: 'surprised',
       reactionUntil: 0,
+      reaction: 'happy',
     }));
   }
   resize(width: number, height: number, frame: Frame) {
@@ -114,12 +119,38 @@ export class CompanionRain {
     }
   }
   step(dt: number) {
+    // Schedule entrances by visible elapsed time, even on a slow device.
+    this.time += Math.min(dt, 0.25) * 1000;
     dt = Math.min(dt, 1 / 30);
-    this.time += dt * 1000;
     for (const grip of this.grips.values()) {
       if (this.time - grip.movedAt > 80) grip.velocity = { x: 0, y: 0 };
     }
     const frame = this.frame;
+    if (this.time >= this.nextGathering) {
+      this.gathering++;
+      this.gatheringAction = this.gathering % 2 ? 'jump' : 'accent';
+      this.nextGathering = this.time + 6500 + this.random() * 3500;
+      const expressions: CompanionExpression[] = [
+        'excited',
+        'happy',
+        'wink',
+        'glowing',
+      ];
+      for (const [index, actor] of this.actors.entries()) {
+        if (!actor.spawned) continue;
+        actor.reaction =
+          expressions[(index + this.gathering) % expressions.length]!;
+        actor.reactionUntil = this.time + 1700;
+        actor.expression = actor.reaction;
+        const held = [...this.grips.values()].some(
+          (grip) => grip.body === actor.body,
+        );
+        if (this.gatheringAction === 'jump' && !held && !this.reduced) {
+          actor.body.vy = -210 - actor.size * 0.7;
+          actor.body.wake();
+        }
+      }
+    }
     for (const [index, actor] of this.actors.entries()) {
       const b = actor.body;
       if (!actor.spawned && this.time >= 100 + index * 290) {
@@ -146,7 +177,7 @@ export class CompanionRain {
       }
       if ([...this.grips.values()].some((grip) => grip.body === b)) continue;
       actor.flying = false;
-      actor.expression = this.time < actor.reactionUntil ? 'happy' : 'idle';
+      actor.expression = 'idle';
       if (
         !this.reduced &&
         this.time > actor.next &&
@@ -202,6 +233,7 @@ export class CompanionRain {
         actor.expression = 'looking';
       }
       if (actor.flying) b.vy -= this.world.gravity * dt;
+      if (this.time < actor.reactionUntil) actor.expression = actor.reaction;
       if (isRollingCompanion(actor.kind)) driveCompanionRoll(b, dt);
       else b.omega += (-b.angle * 4 - b.omega * 2) * dt;
       // Occasional small bounces keep the companions on the frame lively.
@@ -247,6 +279,8 @@ export class CompanionRain {
     actor.flight = undefined;
     actor.next = this.time + 4500;
     actor.expression = 'surprised';
+    actor.reaction = 'surprised';
+    actor.reactionUntil = this.time + 1200;
     if (actor.cloud) wakeCloud(actor.cloud, this.time);
   }
   move(pointer: number, point: PhysicsPoint, elapsed: number) {
@@ -271,6 +305,7 @@ export class CompanionRain {
     pinRigidBody(grip);
     this.grips.delete(pointer);
     const actor = this.actors.find((a) => a.body === grip.body)!;
+    actor.reaction = 'happy';
     actor.reactionUntil = this.time + 1400;
   }
 }

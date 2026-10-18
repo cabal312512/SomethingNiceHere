@@ -7,6 +7,7 @@ for (const size of [
   test(`underground base has a complete, interactive room at ${size.width}`, async ({
     page,
   }) => {
+    test.setTimeout(60000);
     await page.setViewportSize(size);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -61,7 +62,12 @@ for (const size of [
     await page.waitForTimeout(1400);
     await page.screenshot({ path: `.cache/previews/burrow-${size.width}.png` });
     if (size.width === 1440) {
-      await page.waitForTimeout(5400);
+      await expect(core.locator('[data-speaker="actor-moss"]')).toContainText(
+        '！',
+        {
+          timeout: 20000,
+        },
+      );
       await core.screenshot({ path: '.cache/previews/burrow-welcome.png' });
       const lantern = (await core
           .locator('[data-core-id="actor-lantern"]')

@@ -197,6 +197,7 @@ type Item = CoreEntity & {
   orbit?: SproutOrbitState;
   arrival?: { from: number; until: number };
   excursion?: SproutExcursion;
+  toss?: { from: number; until: number; x: number; y: number; angle: number };
   levitation?: {
     from: number;
     until: number;
@@ -688,6 +689,9 @@ export class CoreWorld {
           ? { ...saved.cloud, y: saved.cloud.y * ratio }
           : undefined,
         excursion: saved.excursion ? { ...saved.excursion } : undefined,
+        toss: saved.toss
+          ? { ...saved.toss, y: saved.toss.y * ratio }
+          : undefined,
         levitation: saved.levitation
           ? { ...saved.levitation, y: saved.levitation.y * ratio }
           : undefined,
@@ -711,7 +715,8 @@ export class CoreWorld {
         prop.body.group = 91;
     }
     for (const i of this.items.values())
-      if (i.support || i.levitation || i.prop === 'table') i.body.group = 120;
+      if (i.support || i.levitation || i.toss || i.prop === 'table')
+        i.body.group = 120;
     this.supports();
   }
   capture(): CoreSnapshot {
@@ -730,6 +735,7 @@ export class CoreWorld {
           ...rest,
           cloud: rest.cloud ? { ...rest.cloud } : undefined,
           excursion: rest.excursion ? { ...rest.excursion } : undefined,
+          toss: rest.toss ? { ...rest.toss } : undefined,
           levitation: rest.levitation ? { ...rest.levitation } : undefined,
           x: body.x,
           y: body.y,
@@ -1343,8 +1349,9 @@ export class CoreWorld {
     if (this.activity !== 'playing') return;
     this.activity = 'interrupted';
     for (const item of this.items.values()) {
-      if (item.levitation) {
+      if (item.levitation || item.toss) {
         item.levitation = undefined;
+        item.toss = undefined;
         this.unlock(item);
         item.body.group = 0;
       }

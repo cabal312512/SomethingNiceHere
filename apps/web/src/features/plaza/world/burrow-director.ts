@@ -797,9 +797,9 @@ export class BurrowDirector {
       return;
     }
     const seatY = seat.body.y - seat.h * 0.45 - lantern.h * 0.38;
-    if (t < 6800) h.guide(lantern.id, lantern.homeX);
+    if (t < 7200) h.guide(lantern.id, lantern.homeX);
     else {
-      const progress = clamp((t - 6800) / 1400, 0, 1),
+      const progress = clamp((t - 7200) / 1400, 0, 1),
         groundY = floor - lantern.h * 0.38;
       h.guide(
         lantern.id,
@@ -834,37 +834,54 @@ export class BurrowDirector {
     this.cue(101, 5500, () => {
       if (mushroom) {
         h.unlock(mushroom);
-        const duration = 1.05,
-          dx = plate.body.x - mushroom.body.x,
-          dy =
-            plate.body.y -
-            plate.h * 0.05 -
-            mushroom.h * 0.415 -
-            mushroom.body.y;
+        mushroom.toss = {
+          from: t,
+          until: t + 1550,
+          x: mushroom.body.x,
+          y: mushroom.body.y,
+          angle: mushroom.body.angle,
+        };
+        mushroom.fixed = mushroom.body.static = true;
+        mushroom.body.invMass = mushroom.body.invInertia = 0;
         mushroom.body.group = 120;
-        mushroom.body.vx = dx / duration;
-        mushroom.body.vy =
-          (dy - 0.5 * h.world.gravity * duration * duration) / duration;
-        mushroom.body.omega = -2.5;
+        mushroom.body.vx = mushroom.body.vy = mushroom.body.omega = 0;
       }
       lantern.body.vy = -85 * u;
       h.expression(lantern, 'excited');
     });
-    this.cue(102, 6630, () => {
-      if (mushroom) {
-        mushroom.fixed = mushroom.body.static = true;
-        mushroom.body.invMass = mushroom.body.invInertia = 0;
-        mushroom.body.angle = 0;
-        mushroom.support = {
-          id: plate.id,
-          dx: 0,
-          dy: -plate.h * 0.05 - mushroom.h * 0.415,
-        };
+    if (mushroom?.toss) {
+      const flight = mushroom.toss,
+        progress = clamp(
+          (t - flight.from) / (flight.until - flight.from),
+          0,
+          1,
+        ),
+        ease = 1 - (1 - progress) ** 2,
+        dy = -plate.h * 0.05 - mushroom.h * 0.415,
+        a = plate.body.angle,
+        x = plate.body.x - dy * Math.sin(a),
+        y = plate.body.y + dy * Math.cos(a);
+      // Follow one continuous arc to the actual plate surface. Ease the final
+      // descent to zero velocity before handing over to the support transform.
+      mushroom.body.x = flight.x + (x - flight.x) * ease;
+      mushroom.body.y =
+        flight.y + (y - flight.y) * ease - 4 * ease * (1 - ease) * 90 * u;
+      mushroom.body.angle =
+        flight.angle * (1 - ease) +
+        a * ease -
+        Math.sin(progress * Math.PI) * 0.3;
+      mushroom.body.sync();
+      if (progress >= 1) {
+        mushroom.toss = undefined;
+        mushroom.support = { id: plate.id, dx: 0, dy };
       }
-      h.expression(moss, 'surprised');
-      h.say(moss, lines[h.locale][1], true);
-      moss.until = t + 3600;
-    });
+    }
+    if (!mushroom?.toss)
+      this.cue(102, 7050, () => {
+        h.expression(moss, 'surprised');
+        h.say(moss, lines[h.locale][1], true);
+        moss.until = t + 3600;
+      });
     this.cue(103, 7800, () => {
       h.expression(moss, 'scared');
       moss.until = t + 4000;

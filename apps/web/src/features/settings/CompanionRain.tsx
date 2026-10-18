@@ -38,6 +38,7 @@ export function StatementCompanions({
       raf = 0,
       dpr = 1,
       disposed = false;
+    let gathering = 0;
     const orbit = { next: 0, until: 0 };
     let expressions: Partial<Record<string, CompanionExpression>> = {};
     const resize = () => {
@@ -57,8 +58,11 @@ export function StatementCompanions({
     const update = (time: number) => {
       if (disposed) return;
       if (!document.hidden) {
-        const dt = last ? Math.min((time - last) / 1000, 1 / 30) : 1 / 60;
-        simulation.step(dt);
+        const elapsed = last ? Math.min((time - last) / 1000, 0.25) : 1 / 60;
+        const dt = Math.min(elapsed, 1 / 30);
+        simulation.step(elapsed);
+        const celebrate = simulation.gathering !== gathering;
+        gathering = simulation.gathering;
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, surface.width / dpr, surface.height / dpr);
@@ -71,6 +75,13 @@ export function StatementCompanions({
           sprite.style.visibility = actor.spawned ? 'visible' : 'hidden';
           sprite.style.width = sprite.style.height = `${actor.size}px`;
           sprite.style.transform = `translate(${b.x - actor.size / 2}px,${b.y - actor.size / 2}px) rotate(${b.angle}rad)`;
+          if (celebrate && actor.spawned && !reduced.matches)
+            emitCompanionAccent(
+              particles,
+              actor.kind,
+              { x: b.x, y: b.y, w: actor.size, h: actor.size },
+              simulation.gatheringAction === 'accent' ? 1.1 : 0.6,
+            );
           if (expressions[actor.kind] !== actor.expression) {
             nextExpressions[actor.kind] = actor.expression;
             facesChanged = true;

@@ -1066,6 +1066,13 @@
     padding: 7px 9px;
     gap: 5px;
   }
+  .relay-v2 .relay-new {
+    padding: 8px;
+    gap: 6px;
+  }
+  .relay-compose-sheet {
+    padding-block: 7px;
+  }
   .relay-v2 .relay-library {
     padding: 7px;
     gap: 4px;
