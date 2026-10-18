@@ -48,6 +48,8 @@ export class Game {
   autoSpawn: boolean;
   slow: boolean;
   onChange: () => void;
+  companionRoster: WorkshopCompanionRoster;
+  getActorPositions(): { kind: CompanionKind; x: number; y: number }[];
   setTool(tool: Tool): boolean;
   loadPreset(preset: Preset | 'entry'): void;
   addEntryToy(): void;
@@ -77,3 +79,5 @@ export class Game {
 }
 import type { Locale } from '@snh/contracts';
 import type { WorkshopActorView } from '../WorkshopActors';
+import type { CompanionKind } from '@snh/contracts/companions';
+import type { WorkshopCompanionRoster } from '../workshop-companion-roster';

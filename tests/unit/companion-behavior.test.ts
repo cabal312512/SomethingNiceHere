@@ -5,9 +5,67 @@ import {
   startSproutDash,
 } from '../../apps/web/src/features/companions/sprout-behavior';
 import { CompanionChatter } from '../../apps/web/src/features/companions/companion-dialogue';
+import {
+  CompanionFlourishes,
+  emitCompanionAccent,
+  type CompanionParticle,
+} from '../../apps/web/src/features/companions/companion-effects';
 
 describe('shared companion behaviours', () => {
   const space = { width: 1000, height: 600, floor: 584, gravity: 750 };
+  it('keeps the original accents separate from independently scheduled optional effects', () => {
+    const particles: CompanionParticle[] = [],
+      effects = new CompanionFlourishes(),
+      first = {},
+      second = {},
+      sample = { x: 200, y: 200, w: 60, h: 60 };
+    emitCompanionAccent(particles, 'cloud', sample, 1, false, () => 0.5);
+    expect(particles.every((p) => !p.flourish)).toBe(true);
+    const originalCount = particles.length;
+    effects.update(particles, first, 'cloud', sample, 0, false, () => 0);
+    effects.update(particles, first, 'cloud', sample, 1000, false, () => 0);
+    expect(particles).toHaveLength(originalCount);
+    effects.update(particles, first, 'cloud', sample, 10000, false, () => 0);
+    expect(particles.filter((p) => p.flourish).length).toBeGreaterThan(0);
+    const eventCount = particles.length;
+    for (let frame = 0; frame < 60; frame++)
+      effects.update(
+        particles,
+        first,
+        'cloud',
+        sample,
+        10000 + frame * 16,
+        false,
+        () => 0,
+      );
+    expect(particles).toHaveLength(eventCount);
+    effects.update(particles, second, 'comet', sample, 10000, false, () => 0);
+    effects.update(particles, second, 'comet', sample, 14000, false, () => 0);
+    expect(particles.some((p) => p.flourish?.kind === 'constellation')).toBe(
+      true,
+    );
+  });
+  it('allows a scheduled opportunity to pass without an effect and respects reduced motion', () => {
+    const particles: CompanionParticle[] = [],
+      effects = new CompanionFlourishes(),
+      actor = {},
+      sample = { x: 200, y: 200, w: 60, h: 60 };
+    effects.update(particles, actor, 'lantern', sample, 0, false, () => 0);
+    effects.update(
+      particles,
+      actor,
+      'lantern',
+      sample,
+      10000,
+      false,
+      () => 0.9,
+    );
+    expect(particles).toHaveLength(0);
+    effects.update(particles, actor, 'lantern', sample, 25000, true, () => 0);
+    expect(particles).toHaveLength(0);
+    effects.update(particles, actor, 'lantern', sample, 25000, false, () => 0);
+    expect(particles.some((p) => p.flourish?.kind === 'firefly')).toBe(true);
+  });
   it('occasionally selects a circle, long hover or distant jump and still permits ordinary behaviours', () => {
     const sample = { x: 470, y: 500, w: 75 };
     expect(chooseSproutExcursion(sample, 0, space, () => 0.04)?.kind).toBe(

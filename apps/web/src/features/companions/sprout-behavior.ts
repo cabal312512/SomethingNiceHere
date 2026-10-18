@@ -61,7 +61,7 @@ export function chooseSproutExcursion(
   random: () => number = Math.random,
 ): SproutExcursion | undefined {
   const choice = random();
-  if (choice >= 0.41) return;
+  if (choice >= 0.52) return;
   if (choice >= 0.33)
     return startSproutDash(
       body,

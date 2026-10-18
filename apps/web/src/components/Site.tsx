@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { changeGlassScene } from '../lib/scene-transition';
 import { BackgroundMusicProvider } from '../features/settings/BackgroundMusic';
+import { usePageCompanionsBlocked } from '../features/companions/page-companions/preferences';
 import {
   warmPocket,
   takePocketSnapshot,
@@ -52,6 +53,9 @@ const loadPocket = () => import('../features/pocket/Pocket');
 const Pocket = lazy(loadPocket);
 const loadWorkshop = () => import('../features/game/Workshop');
 const Workshop = lazy(loadWorkshop);
+const PageCompanions = lazy(
+  () => import('../features/companions/page-companions/PageCompanions'),
+);
 const icons = {
   borrow: 'sun',
   found: 'leaf',
@@ -64,6 +68,7 @@ type Place =
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
+  const pageCompanionsBlocked = usePageCompanionsBlocked();
   const reduced = useReducedMotion();
   const [entered, setEntered] = useState(false);
   const [place, setPlace] = useState<Place>('plaza');
@@ -755,6 +760,20 @@ export default function Site({ locale }: { locale: Locale }) {
               </>
             </main>
           </div>
+          {!pageCompanionsBlocked &&
+            !playing &&
+            place !== 'play' &&
+            !changingRoom &&
+            (pocketOpen || (entered && place !== 'plaza')) && (
+              <Suspense fallback={null}>
+                <PageCompanions
+                  key={pocketOpen ? 'pocket' : place}
+                  page={
+                    pocketOpen ? 'pocket' : place === 'plaza' ? 'garden' : place
+                  }
+                />
+              </Suspense>
+            )}
           {dialog && (
             <Dialog
               title={dialog === 'compose' ? t[composeKind] : t.aboutTitle}

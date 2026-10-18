@@ -3,9 +3,16 @@ import {
   isRollingCompanion,
 } from '../../companions/companion-locomotion.js';
 import { Physics } from './physics.js';
+import { CometFlight } from '../../companions/comet-behavior';
+import {
+  cloudMotion,
+  chooseCloudMotion,
+  wakeCloud,
+  steerCloud,
+} from '../../companions/cloud-behavior';
 import { FloatingOpening } from './floating-opening.js';
 import { companionCatalog } from '@snh/contracts/companions';
-import { workshopCast, workshopLines } from '../scene-dialogue';
+import { workshopLines } from '../scene-dialogue';
 import { CompanionChatter } from '../../companions/companion-dialogue';
 import {
   bindSpeechBubble,
@@ -24,6 +31,7 @@ import {
   paintCompanionParticles,
   paintSproutOrbit,
   paintSproutDash,
+  CompanionFlourishes,
 } from '../../companions/companion-effects';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,6 +43,8 @@ export class WorkshopActorWorld {
     this.bubbles = new Map();
     this.actors = [];
     this.particles = [];
+    this.flourishes = new CompanionFlourishes();
+    this.cometFlight = new CometFlight();
     this.cues = new Set();
     this.chatter = new CompanionChatter();
     this.lastView = '';
@@ -48,8 +58,10 @@ export class WorkshopActorWorld {
       (e) => e.villagePart === 'balloon',
     );
     const size = this.actorSize(),
-      kinds = workshopCast[game.preset] || [];
+      kinds = game.companionRoster.insideKinds;
     kinds.forEach((kind, n) => {
+      const instance = game.companionRoster.get(kind);
+      if (instance.placement !== 'inside') return;
       const w = Math.min(
           size * (kind === 'sprout' ? 1.12 : 1),
           game.actorSpawns?.[n]?.maxWidth ?? Infinity,
@@ -65,7 +77,7 @@ export class WorkshopActorWorld {
                 : game.preset === 'castle'
                   ? [0.46, 0.54][n]
                   : game.preset === 'carnival'
-                    ? [0.1, 0.61][n]
+                    ? [0.1, 0.1 + (size * 1.2) / game.W][n]
                     : [0.1, 0.91][n]),
         radius = w * 0.34,
         y =
@@ -88,6 +100,8 @@ export class WorkshopActorWorld {
       body.bounce = 0.24;
       body.friction = 0.4;
       e.actor = {
+        instance,
+        cloud: kind === 'cloud' ? cloudMotion(x, y) : undefined,
         kind,
         w,
         h,
@@ -95,10 +109,10 @@ export class WorkshopActorWorld {
         homeY: y,
         homeFloor: game.actorSpawns?.[n]?.floor,
         maxWidthRatio: game.actorSpawns?.[n]?.maxWidth / game.W,
-        expression: 'idle',
+        expression: instance.expression,
         entryMode: 'bounce',
         entryDirection: x < game.W / 2 ? 1 : -1,
-        tone: 0,
+        tone: instance.tone,
         nextHop: game.time + 1 + n * 0.55,
         nextChoice: game.time + (this.entry ? 1 + Math.random() : 12 + n * 2),
         nextAccent: game.time + 4 + n,
@@ -145,6 +159,7 @@ export class WorkshopActorWorld {
     }
   }
   interact(e, trigger) {
+    if (e.actor.cloud) wakeCloud(e.actor.cloud, this.game.time * 1000);
     if (this.welcome && !this.introDone && e.actorKind === 'sprout') {
       this.interrupted = true;
       this.introDone = true;
@@ -396,10 +411,27 @@ export class WorkshopActorWorld {
       }
       if (a.kind === 'cloud' && !this.welcome) {
         flight = hover = true;
-        const targetY = g.H * (0.26 + Math.sin(time * 0.24) * 0.07);
-        b.vy += (targetY - b.y) * dt * 5 - b.vy * dt * 3;
-        b.vx += Math.sin(time * 0.3) * dt * 9;
-        a.expression = 'content';
+        chooseCloudMotion(a.cloud, time * 1000, g.W, g.H);
+        if (a.cloud.mode === 'sleep') {
+          b.vx *= Math.exp(-dt * 6);
+          b.vy *= Math.exp(-dt * 6);
+          a.expression = 'sleepy';
+        } else {
+          steerCloud(b, a.cloud, time * 1000, dt);
+          a.expression = 'content';
+        }
+      }
+      if (a.kind === 'comet') {
+        flight = true;
+        a.expression = this.cometFlight.update(
+          b,
+          a.w,
+          time * 1000,
+          dt,
+          { width: g.W, height: g.H, floor: g.H - 16 },
+          this.particles,
+          g.settings.reducedMotion,
+        );
       }
       if (flight) {
         b.force(-g.world.gravityX * b.mass, -g.world.gravity * b.mass);
@@ -468,6 +500,7 @@ export class WorkshopActorWorld {
         .filter((e) => this.game.entities.has(e.id))
         .map((e) => ({
           id: e.id,
+          companionId: this.game.companionRoster.get(e.actorKind).id,
           kind: e.actorKind,
           w: e.actor.w,
           h: e.actor.h,
@@ -485,6 +518,19 @@ export class WorkshopActorWorld {
     const g = this.game,
       dt = Math.min(50, Math.max(0, (g.time - this.lastDraw) * 1000));
     this.lastDraw = g.time;
+    for (const e of this.actors) {
+      const b = e.body,
+        a = e.actor;
+      if (a.expression === 'sleepy') continue;
+      this.flourishes.update(
+        this.particles,
+        b,
+        a.kind,
+        { x: b.x, y: b.y, w: a.w, h: a.h },
+        g.time * 1000,
+        g.settings.reducedMotion,
+      );
+    }
     const limit = Math.min(g.limits.particles, g.settings.lowPower ? 70 : 140);
     if (this.particles.length > limit)
       this.particles.splice(0, this.particles.length - limit);
@@ -594,6 +640,13 @@ export class WorkshopActorWorld {
     for (const body of [a, b]) {
       const actor = body.entity?.actor;
       if (actor) actor.expression = 'happy';
+    }
+  }
+  wakeOnImpact(a, b, speed) {
+    if (speed < 35) return;
+    for (const body of [a, b]) {
+      const actor = body.entity?.actor;
+      if (actor?.cloud) wakeCloud(actor.cloud, this.game.time * 1000);
     }
   }
   protectsScenery(target, source) {

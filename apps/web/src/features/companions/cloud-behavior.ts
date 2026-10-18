@@ -15,6 +15,28 @@ export function wakeCloud(state: CloudMotion, time: number) {
   state.until = time + 3500;
 }
 
+export const cloudFlightSpeed = 42;
+/** A shared gentle speed limit; sleep itself is released only by interaction. */
+export function steerCloud(
+  body: { x: number; y: number; vx: number; vy: number },
+  target: { x: number; y: number },
+  time: number,
+  dt: number,
+  scale = 1,
+) {
+  let vx = (target.x - body.x) * 0.8,
+    vy = (target.y + Math.sin(time * 0.0008) * 5 * scale - body.y) * 1.1;
+  const speed = Math.hypot(vx, vy),
+    cap = cloudFlightSpeed * scale;
+  if (speed > cap) {
+    vx *= cap / speed;
+    vy *= cap / speed;
+  }
+  const blend = 1 - Math.exp(-dt * 2);
+  body.vx += (vx - body.vx) * blend;
+  body.vy += (vy - body.vy) * blend;
+}
+
 export function chooseCloudMotion(
   state: CloudMotion,
   time: number,

@@ -9,6 +9,7 @@ import {
   emitSproutTrail,
   paintCompanionParticles,
   paintSproutOrbit,
+  CompanionFlourishes,
   type CompanionParticle,
 } from '../companions/companion-effects';
 import { CompanionRain } from './companion-rain';
@@ -40,6 +41,7 @@ export function StatementCompanions({
       disposed = false;
     let gathering = 0;
     const orbit = { next: 0, until: 0 };
+    const flourishes = new CompanionFlourishes();
     let expressions: Partial<Record<string, CompanionExpression>> = {};
     const resize = () => {
       const r = root.getBoundingClientRect(),
@@ -61,6 +63,7 @@ export function StatementCompanions({
         const elapsed = last ? Math.min((time - last) / 1000, 0.25) : 1 / 60;
         const dt = Math.min(elapsed, 1 / 30);
         simulation.step(elapsed);
+        particles.push(...simulation.particles.splice(0));
         const celebrate = simulation.gathering !== gathering;
         gathering = simulation.gathering;
         if (ctx) {
@@ -75,6 +78,15 @@ export function StatementCompanions({
           sprite.style.visibility = actor.spawned ? 'visible' : 'hidden';
           sprite.style.width = sprite.style.height = `${actor.size}px`;
           sprite.style.transform = `translate(${b.x - actor.size / 2}px,${b.y - actor.size / 2}px) rotate(${b.angle}rad)`;
+          if (actor.spawned && actor.expression !== 'sleepy')
+            flourishes.update(
+              particles,
+              b,
+              actor.kind,
+              { x: b.x, y: b.y, w: actor.size, h: actor.size },
+              simulation.time,
+              reduced.matches,
+            );
           if (celebrate && actor.spawned && !reduced.matches)
             emitCompanionAccent(
               particles,
@@ -114,7 +126,7 @@ export function StatementCompanions({
         }
         particles = paintCompanionParticles(
           ctx,
-          particles.slice(-90),
+          particles.slice(-180),
           dt * 1000,
         );
       }

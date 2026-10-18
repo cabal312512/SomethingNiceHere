@@ -10,6 +10,7 @@ import {
   paintCompanionParticles,
   paintSproutOrbit,
   paintSproutDash,
+  CompanionFlourishes,
   type CompanionParticle as Particle,
   type SproutOrbitState,
 } from './companion-effects';
@@ -24,6 +25,7 @@ import {
   type HabitatObject,
 } from '@snh/contracts/companions';
 import type { CompanionExpression } from './CompanionArt';
+import { CometFlight } from './comet-behavior';
 import {
   chooseSproutExcursion,
   advanceSproutExcursion,
@@ -41,6 +43,7 @@ import {
   cloudMotion,
   chooseCloudMotion,
   wakeCloud,
+  steerCloud,
   type CloudMotion,
 } from './cloud-behavior';
 export type HabitatEntity = {
@@ -86,6 +89,8 @@ export class HabitatWorld {
   private time = 0;
   private last = 0;
   private particles: Particle[] = [];
+  private cometFlight = new CometFlight();
+  private flourishes = new CompanionFlourishes();
   private bubbles = new Map<string, BubbleBinding>();
   private speechObstacles: ActorBox[] = [];
   private chatter = new CompanionChatter();
@@ -840,23 +845,49 @@ export class HabitatWorld {
             }
             if (c.mode !== 'land' && item.thrownUntil < this.time) {
               b.wake();
-              b.vy -= (this.world.gravity * elapsed) / 1000;
               if (c.mode === 'sleep') {
                 b.vx *= Math.exp((-6 * elapsed) / 1000);
                 b.vy *= Math.exp((-6 * elapsed) / 1000);
               } else {
-                b.vx += (((c.x - b.x) * 0.6 - b.vx * 1.7) * elapsed) / 1000;
-                b.vy +=
-                  (((c.y + Math.sin(this.time * 0.001) * 4 - b.y) * 1.7 -
-                    b.vy * 2) *
-                    elapsed) /
-                  1000;
+                steerCloud(
+                  b,
+                  c,
+                  this.time,
+                  elapsed / 1000,
+                  Math.max(0.45, this.scale),
+                );
               }
+              b.vy -= (this.world.gravity * elapsed) / 1000;
             } else if (c.mode === 'land' && item.nextHop < this.time) {
               if (b.y > this.height - item.h - 25) b.vy = -65 * this.scale;
               item.nextHop = this.time + 3000;
             }
             b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
+            continue;
+          }
+          if (kind === 'comet' && item.thrownUntil < this.time) {
+            if (item.nextTrick < this.time && item.emoteUntil < this.time) {
+              this.trick(item);
+              updated = true;
+            }
+            const expression = this.cometFlight.update(
+              b,
+              item.w,
+              this.time,
+              elapsed / 1000,
+              {
+                width: this.width,
+                height: this.height,
+                floor: this.height - 15,
+              },
+              this.particles,
+              this.reduced,
+            );
+            b.vy -= (this.world.gravity * elapsed) / 1000;
+            if (this.time > item.emoteUntil && item.expression !== expression) {
+              item.expression = expression;
+              updated = true;
+            }
             continue;
           }
           if (kind === 'sprout' && (item.nextTint ?? 0) < this.time) {
@@ -1102,6 +1133,22 @@ export class HabitatWorld {
     const ratio = this.canvas.width / this.width;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
+    for (const item of this.items.values()) {
+      if (
+        item.type !== 'companion' ||
+        !item.member ||
+        item.expression === 'sleepy'
+      )
+        continue;
+      this.flourishes.update(
+        this.particles,
+        item.body,
+        item.member.kind,
+        { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+        this.time,
+        this.reduced,
+      );
+    }
     this.particles = paintCompanionParticles(ctx, this.particles, dt);
     if (!this.reduced)
       for (const item of this.items.values()) {

@@ -64,10 +64,6 @@ export function Statements({
               </a>
               <span>{t.lexicon} · MIT · Konsheng</span>
             </div>
-            <div className="statement-source">
-              <strong>puchi-workshop · MIT · cabal312512</strong>
-              <span>{t.sourceNote}</span>
-            </div>
             <a
               className="statement-notices"
               href="/licenses/third-party-notices.html"

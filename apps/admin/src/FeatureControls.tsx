@@ -21,7 +21,7 @@ const groups: {
       },
       {
         id: 'relay',
-        name: '下一句',
+        name: '故事接龙',
         hint: '暂停分配、接下和续写，保留已有故事与草稿。',
         view: 'relay',
       },

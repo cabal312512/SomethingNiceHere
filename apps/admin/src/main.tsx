@@ -113,7 +113,7 @@ function App() {
             title: '功能管理',
             items: [
               ['features', '功能开放'],
-              ['relay', '下一句接力'],
+              ['relay', '故事接龙'],
               ['journal', '心情小记'],
               ['canvas', '一起画'],
             ] as [View, string][],

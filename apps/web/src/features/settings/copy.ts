@@ -1,6 +1,7 @@
 import type { Locale } from '@snh/contracts';
 const zh = {
   settings: '设置',
+  blockCompanions: '阻止伙伴进入页面',
   close: '收起设置',
   back: '返回设置',
   contact: '联系作者',
@@ -37,6 +38,7 @@ export const settingsCopy: Record<Locale, Copy> = {
   zh,
   en: {
     settings: 'Settings',
+    blockCompanions: 'Keep companions out of pages',
     close: 'Collapse settings',
     back: 'Back to settings',
     contact: 'Contact',
@@ -74,6 +76,7 @@ export const settingsCopy: Record<Locale, Copy> = {
   },
   ja: {
     settings: '設定',
+    blockCompanions: 'ページへの仲間の登場を止める',
     close: '設定を閉じる',
     back: '設定に戻る',
     contact: '作者に連絡',
@@ -110,6 +113,7 @@ export const settingsCopy: Record<Locale, Copy> = {
   },
   ko: {
     settings: '설정',
+    blockCompanions: '페이지에 친구가 나타나지 않기',
     close: '설정 접기',
     back: '설정으로',
     contact: '제작자 연락처',

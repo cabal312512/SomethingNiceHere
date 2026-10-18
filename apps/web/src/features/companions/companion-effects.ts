@@ -1,5 +1,11 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { SproutExcursion } from './sprout-behavior';
+import { paintCometLight, advanceCometTrail } from './comet-paint';
+import {
+  paintCompanionFlourish,
+  type CompanionFlourish,
+} from './companion-flourishes';
+export { CompanionFlourishes } from './companion-flourishes';
 
 export type CompanionParticle = {
   x: number;
@@ -20,10 +26,25 @@ export type CompanionParticle = {
   gravity?: number;
   flare?: boolean;
   beam?: boolean;
+  comet?: boolean;
+  cometPath?: { x: number; y: number }[];
+  cometTrail?: {
+    x: number;
+    y: number;
+    angle: number;
+    length: number;
+    w: number;
+    h: number;
+  };
+  beamAngle?: number;
+  portal?:
+    'star-in' | 'star-out' | 'leaf-in' | 'leaf-out' | 'cloud-in' | 'cloud-out';
+  delay?: number;
   dash?: boolean;
   chip?: boolean;
   ringAspect?: number;
   lineWidth?: number;
+  flourish?: CompanionFlourish;
 };
 
 export type EffectSample = {
@@ -231,25 +252,35 @@ export function paintCompanionLink(
   from: { x: number; y: number },
   to: { x: number; y: number },
   time: number,
+  color = '#b9ffe6',
+  points?: readonly { x: number; y: number }[],
 ) {
   const sway = Math.sin(time * 0.004) * 3;
   ctx.save();
-  ctx.strokeStyle = '#b9ffe6';
+  ctx.strokeStyle = color;
   ctx.globalAlpha = 0.75;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(from.x, from.y);
-  ctx.quadraticCurveTo(
-    (from.x + to.x) / 2 + sway,
-    (from.y + to.y) / 2,
-    to.x,
-    to.y,
-  );
+  if (points && points.length > 1) {
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = points[i]!,
+        b = points[i + 1]!;
+      ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+    }
+    ctx.lineTo(to.x, to.y);
+  } else
+    ctx.quadraticCurveTo(
+      (from.x + to.x) / 2 + sway,
+      (from.y + to.y) / 2,
+      to.x,
+      to.y,
+    );
   ctx.stroke();
-  ctx.strokeStyle = '#f3fff0';
+  ctx.strokeStyle = color === '#b9ffe6' ? '#f3fff0' : '#f6f0ff';
   ctx.lineWidth = 0.8;
   ctx.stroke();
-  ctx.fillStyle = '#e1fff1';
+  ctx.fillStyle = color === '#b9ffe6' ? '#e1fff1' : color;
   for (const p of [from, to]) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
@@ -704,13 +735,19 @@ export function paintCompanionParticles(
 ): CompanionParticle[] {
   if (!ctx)
     return particles
-      .map((p) => ({ ...p, life: p.life - dt }))
+      .map((p) => {
+        const next = { ...p, life: p.life - dt };
+        advanceCometTrail(next, dt);
+        return next;
+      })
       .filter((p) => p.life > 0)
       .slice(-300);
   particles = particles.filter((p) => p.life > 0);
   if (particles.length > 300) particles.splice(0, particles.length - 300);
   for (const p of particles) {
     p.life -= dt;
+    if (p.delay && p.life > p.max) continue;
+    advanceCometTrail(p, dt);
     p.x += (p.vx * dt) / 1000;
     p.y += (p.vy * dt) / 1000;
     p.vy += ((p.gravity ?? 50) * dt) / 1000;
@@ -719,7 +756,9 @@ export function paintCompanionParticles(
       Math.max(0, Math.min(1, (p.life / p.max) * 2)) * (p.opacity ?? 1);
     ctx.fillStyle = p.color;
     ctx.translate(p.x, p.y);
-    if (p.flare) {
+    if (p.portal || (p.comet && p.beam)) {
+      paintCometLight(ctx, p);
+    } else if (p.flare) {
       const radius = p.size * (1.15 - (p.life / p.max) * 0.35),
         glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
       glow.addColorStop(0, '#fffff5f2');
@@ -731,11 +770,17 @@ export function paintCompanionParticles(
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.beam) {
-      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.rotate(p.beamAngle ?? Math.atan2(p.vy, p.vx));
       const trail = ctx.createLinearGradient(-p.size * 2, 0, p.size * 0.5, 0);
-      trail.addColorStop(0, p.dash ? '#9df6dc00' : '#ffe1a500');
+      trail.addColorStop(
+        0,
+        p.comet ? '#c6b1ff00' : p.dash ? '#9df6dc00' : '#ffe1a500',
+      );
       trail.addColorStop(0.65, p.color);
-      trail.addColorStop(1, p.dash ? '#dffff0' : '#fffbe5');
+      trail.addColorStop(
+        1,
+        p.comet ? '#fff4d8' : p.dash ? '#dffff0' : '#fffbe5',
+      );
       ctx.fillStyle = trail;
       ctx.beginPath();
       ctx.ellipse(0, 0, p.size * 2, 1.8, 0, 0, Math.PI * 2);
@@ -743,6 +788,8 @@ export function paintCompanionParticles(
     } else if (p.chip) {
       ctx.rotate(Math.atan2(p.vy, p.vx) + (p.max - p.life) * 0.007);
       ctx.fillRect(-p.size * 1.4, -p.size * 0.5, p.size * 2.8, p.size);
+    } else if (p.flourish) {
+      paintCompanionFlourish(ctx, p);
     } else if (p.accent === 'heart') {
       ctx.rotate(Math.sin((p.max - p.life) * 0.003) * 0.2);
       ctx.beginPath();

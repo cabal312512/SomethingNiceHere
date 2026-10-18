@@ -19,6 +19,7 @@ export type CompanionExpression =
   | 'excited'
   | 'yawning'
   | 'determined'
+  | 'straining'
   | 'wink'
   | 'shy'
   | 'twinkle'
@@ -42,6 +43,7 @@ export function CompanionFace({
     excited = expression === 'excited',
     twinkle = expression === 'twinkle',
     disappointed = expression === 'disappointed';
+  const straining = expression === 'straining';
   return (
     <g
       className={`companion-face face-${expression}`}
@@ -81,6 +83,17 @@ export function CompanionFace({
           <>
             <path d="m30 54 12-3m16 0 12 3" strokeWidth="1.9" />
             <path d="M33 61q4 3 8 0m18 0q4 3 8 0" strokeWidth="2.6" />
+          </>
+        ) : straining ? (
+          <>
+            <path d="m30 51 12 4m16 0 12-4" strokeWidth="1.8" />
+            <path d="m32 57 9 3-9 3m36-6-9 3 9 3" strokeWidth="2.5" />
+            <path
+              d="M78 51q-6 8-1 10 6 0 1-10Z"
+              fill="#c7f2f4"
+              stroke="#8cc9d4"
+              strokeWidth="1"
+            />
           </>
         ) : expression === 'determined' ? (
           <>
@@ -132,6 +145,15 @@ export function CompanionFace({
           fill="#a2bfce"
           strokeWidth="1.5"
         />
+      ) : straining ? (
+        <>
+          <path
+            d="M43 72q7-5 14 0v5q-7-3-14 0Z"
+            fill="#fff8e9"
+            strokeWidth="1.7"
+          />
+          <path d="M47 72v3m6-3v3" strokeWidth="1" />
+        </>
       ) : excited || twinkle ? (
         <path
           d="M43 70q7 1 14 0q-1 12-7 11-6 0-7-11Z"
@@ -586,6 +608,19 @@ export function CompanionArt({
         )}
         <CompanionFace expression={expression} kind={kind} />
       </g>
+      {kind === 'cloud' && expression === 'sleepy' && (
+        <g
+          className="companion-sleep-sign"
+          stroke="#f2fcff"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M75 34h6l-6 7h6" />
+          <path d="M86 22h7l-7 8h7" />
+          <path d="M97 8h9l-9 10h9" />
+        </g>
+      )}
     </svg>
   );
 }

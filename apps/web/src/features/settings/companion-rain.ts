@@ -1,4 +1,6 @@
 import { companionKinds, type CompanionKind } from '@snh/contracts/companions';
+import { CometFlight } from '../companions/comet-behavior';
+import type { CompanionParticle } from '../companions/companion-effects';
 import { Physics, type Body, type PhysicsPoint } from '../game/core/physics.js';
 import { pinRigidBody } from '../game/core/rigid-grip.js';
 import {
@@ -10,6 +12,7 @@ import {
   cloudMotion,
   chooseCloudMotion,
   wakeCloud,
+  steerCloud,
   type CloudMotion,
 } from '../companions/cloud-behavior';
 import type { CompanionExpression } from '../companions/CompanionArt';
@@ -45,6 +48,8 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 export class CompanionRain {
   readonly world = new Physics.World(1, 1);
   readonly actors: RainActor[];
+  readonly particles: CompanionParticle[] = [];
+  private cometFlight = new CometFlight();
   readonly grips = new Map<number, Grip>();
   private obstacle?: Body;
   private frame: Frame = { x: 0, y: 200, width: 1, height: 1 };
@@ -77,6 +82,12 @@ export class CompanionRain {
       reactionUntil: 0,
       reaction: 'happy',
     }));
+    this.world.onImpact = (a, b, speed) => {
+      if (speed < 30) return;
+      for (const actor of this.actors)
+        if (actor.cloud && (actor.body === a || actor.body === b))
+          wakeCloud(actor.cloud, this.time);
+    };
   }
   resize(width: number, height: number, frame: Frame) {
     const sx = width / this.width,
@@ -137,7 +148,7 @@ export class CompanionRain {
         'glowing',
       ];
       for (const [index, actor] of this.actors.entries()) {
-        if (!actor.spawned) continue;
+        if (!actor.spawned || actor.cloud?.mode === 'sleep') continue;
         actor.reaction =
           expressions[(index + this.gathering) % expressions.length]!;
         actor.reactionUntil = this.time + 1700;
@@ -178,10 +189,29 @@ export class CompanionRain {
       if ([...this.grips.values()].some((grip) => grip.body === b)) continue;
       actor.flying = false;
       actor.expression = 'idle';
+      if (actor.kind === 'comet' && this.time > 4000 && !this.reduced) {
+        actor.expression = this.cometFlight.update(
+          b,
+          actor.size,
+          this.time,
+          dt,
+          {
+            width: this.width,
+            height: Math.max(140, frame.y),
+            floor: Math.max(100, frame.y - actor.size / 2),
+          },
+          this.particles,
+          false,
+          this.random,
+        );
+        actor.flying = true;
+        if (this.particles.length > 100)
+          this.particles.splice(0, this.particles.length - 100);
+      }
       if (
         !this.reduced &&
         this.time > actor.next &&
-        ['sprout', 'cloud', 'comet'].includes(actor.kind)
+        ['sprout', 'cloud'].includes(actor.kind)
       ) {
         const space = {
           width: this.width,
@@ -220,15 +250,19 @@ export class CompanionRain {
           actor.expression = result.expression;
         } else actor.flight = undefined;
       }
-      if (actor.cloud?.mode === 'sleep') actor.expression = 'sleepy';
+      if (actor.cloud?.mode === 'sleep') {
+        actor.expression = 'sleepy';
+        actor.flying = true;
+        b.vx *= Math.exp(-dt * 6);
+        b.vy *= Math.exp(-dt * 6);
+      }
       if (actor.cloud?.mode === 'float' && this.time > 6000 && !this.reduced) {
         const targetY = Math.min(
           actor.cloud.y || 85,
           frame.y - actor.size * 0.7,
         );
         b.wake();
-        b.vx += clamp((actor.cloud.x - b.x) * 2 - b.vx * 2, -220, 220) * dt;
-        b.vy += clamp((targetY - b.y) * 3 - b.vy * 3, -250, 250) * dt;
+        steerCloud(b, { x: actor.cloud.x, y: targetY }, this.time, dt);
         actor.flying = true;
         actor.expression = 'looking';
       }

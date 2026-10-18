@@ -14,6 +14,16 @@ export const companionKinds = [
   'lantern',
 ] as const;
 export type CompanionKind = (typeof companionKinds)[number];
+export const defaultFlyingCompanions: readonly CompanionKind[] = [
+  'sprout',
+  'cloud',
+  'comet',
+];
+export const companionPartners: Partial<Record<CompanionKind, CompanionKind>> =
+  {
+    ember: 'plum',
+    plum: 'ember',
+  };
 export const companionCatalog = {
   sprout: {
     name: '小叶',
@@ -21,7 +31,7 @@ export const companionCatalog = {
     shade: '#258aa6',
     weight: 2,
     personality: '好奇 · 自由',
-    description: '两片叶子的水滴。会弹跳，也会悄悄飞起来。',
+    description: '两片叶子的水滴。会飞、会悬浮，也会落下来弹跳。',
     hp: 100000,
     rare: true,
   },
@@ -51,7 +61,7 @@ export const companionCatalog = {
     shade: '#819fcf',
     weight: 12,
     personality: '温和 · 爱发呆',
-    description: '慢慢飘的小云。偶尔落地，睡着后要碰一下才醒。',
+    description: '飞得最慢的小云。睡着会冒出 zzz，碰一下或被撞到就醒。',
     hp: 600,
     rare: false,
   },
@@ -101,7 +111,7 @@ export const companionCatalog = {
     shade: '#8379cb',
     weight: 5,
     personality: '机灵 · 爱冒险',
-    description: '口袋里装着星星，喜欢往高处跳。',
+    description: '灵活的小星星。会绕飞、急转、突然加速和粒子传送。',
     hp: 780,
     rare: false,
   },

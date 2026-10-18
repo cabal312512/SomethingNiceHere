@@ -1,5 +1,6 @@
 import { Physics, type Body } from '../../game/core/physics.js';
 import { BurrowDirector } from './burrow-director';
+import { CometFlight } from '../../companions/comet-behavior';
 import { coreScenes } from './scenes';
 import {
   driveCompanionRoll,
@@ -14,6 +15,7 @@ import {
   chooseCloudMotion,
   cloudMotion,
   wakeCloud,
+  steerCloud,
   type CloudMotion,
 } from '../../companions/cloud-behavior';
 import type { CompanionExpression } from '../../companions/CompanionArt';
@@ -62,6 +64,7 @@ import {
   paintSproutControl,
   type CompanionParticle,
   type SproutOrbitState,
+  CompanionFlourishes,
 } from '../../companions/companion-effects';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -268,6 +271,8 @@ export class CoreWorld {
   private bodies = new Map<Body, Item>();
   private particles: CompanionParticle[] = [];
   private companionParticles: CompanionParticle[] = [];
+  private cometFlight = new CometFlight();
+  private flourishes = new CompanionFlourishes();
   private breaks = new Set<Item>();
   private cues = new Set<number>();
   private dirty = false;
@@ -312,12 +317,8 @@ export class CoreWorld {
       const ia = this.bodies.get(a),
         ib = this.bodies.get(b);
       this.burrow?.impact(ia, ib, speed, point);
-      const userImpact = [ia, ib].some(
-        (item) =>
-          item && (item.thrownUntil > this.time || this.grip?.item === item),
-      );
       for (const item of [ia, ib]) {
-        if (userImpact && item?.cloud && speed > 75) this.wake(item);
+        if (item?.cloud && speed > 45) this.wake(item);
       }
       if (speed < 270 || ![ia, ib].some((i) => i && i.thrownUntil > this.time))
         return;
@@ -1481,6 +1482,27 @@ export class CoreWorld {
         continue;
       }
       if (this.burrow?.actor(i)) continue;
+      if (
+        i.actor === 'comet' &&
+        this.activity !== 'playing' &&
+        this.time > i.thrownUntil
+      ) {
+        const expression = this.cometFlight.update(
+          b,
+          i.w,
+          this.time,
+          this.dt,
+          { width: 1000, height: this.height, floor: this.floor },
+          this.particles,
+          this.reduced,
+          this.random,
+        );
+        b.force(0, -this.world.gravity / i.mass);
+        if (this.time > i.hitUntil && this.time > i.until)
+          this.setExpression(i, expression);
+        i.mode = 'fly';
+        continue;
+      }
       const grounded = b.y >= this.floor - i.h * 0.5 - 8;
       if (i.airborne && grounded && b.vy >= 0) {
         i.airborne = false;
@@ -1496,13 +1518,7 @@ export class CoreWorld {
           this.setExpression(i, 'sleepy');
         } else if (c.mode === 'float') {
           b.force(0, -this.world.gravity / i.mass);
-          b.vx += clamp((c.x - b.x) * 0.6 - b.vx * 1.7, -45, 45) * this.dt;
-          b.vy +=
-            clamp(
-              (c.y + Math.sin(this.time * 0.0008) * 10 - b.y) * 1.7 - b.vy * 2,
-              -90,
-              90,
-            ) * this.dt;
+          steerCloud(b, c, this.time, this.dt);
           if (this.time > i.until) this.setExpression(i, 'content');
           if (Math.hypot(b.vx, b.vy) > 12) this.companionEffect(i);
         } else if (b.y > this.floor - i.h * 0.48 && this.time > i.next) {
@@ -1556,7 +1572,7 @@ export class CoreWorld {
           i.homeY = this.height * (0.27 + this.random() * 0.34);
           i.mode =
             i.actor === 'sprout'
-              ? this.random() < 0.46
+              ? this.random() < 0.2
                 ? 'hop'
                 : this.random() < 0.5
                   ? 'fly'
@@ -2249,6 +2265,24 @@ export class CoreWorld {
       ctx.globalAlpha = 1;
       ctx.save();
       ctx.scale(1 / this.scale, 1 / this.scale);
+      for (const item of this.items.values()) {
+        if (!item.actor || item.arrival || item.expression === 'sleepy')
+          continue;
+        const s = this.scale;
+        this.flourishes.update(
+          this.companionParticles,
+          item.body,
+          item.actor,
+          {
+            x: item.body.x * s,
+            y: item.body.y * s,
+            w: item.w * s,
+            h: item.h * s,
+          },
+          this.time,
+          this.reduced,
+        );
+      }
       this.companionParticles = paintCompanionParticles(
         ctx,
         this.companionParticles,

@@ -46,7 +46,7 @@ test('license reading is UTF-8 and credits the creator’s MIT game', async ({
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '代码与依赖', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('puchi-workshop · MIT · cabal312512');
+  await expect(dialog).not.toContainText('puchi-workshop · MIT · cabal312512');
   await expect(dialog).not.toContainText('许可信息未');
   const popup = page.waitForEvent('popup');
   await dialog.getByRole('link', { name: '查看完整许可文本' }).click();

@@ -1,59 +1,32 @@
 export type PhysicsPoint = { x: number; y: number };
+export type BodyOptions = {
+  bounce?: number;
+  friction?: number;
+  density?: number;
+  static?: boolean;
+  group?: number;
+};
 export class Body {
   constructor(
     x: number,
     y: number,
     vertices: PhysicsPoint[],
-    options?: {
-      radius?: number;
-      bounce?: number;
-      friction?: number;
-      density?: number;
-      static?: boolean;
-    },
+    options?: BodyOptions & { radius?: number },
   );
   static rectangle(
     x: number,
     y: number,
     w: number,
     h: number,
-    options?: {
-      bounce?: number;
-      friction?: number;
-      density?: number;
-      static?: boolean;
-    },
+    options?: BodyOptions,
   ): Body;
-  static circle(
-    x: number,
-    y: number,
-    r: number,
-    options?: {
-      bounce?: number;
-      friction?: number;
-      density?: number;
-      static?: boolean;
-    },
-  ): Body;
-  static fromPolygon(
-    points: PhysicsPoint[],
-    options?: {
-      bounce?: number;
-      friction?: number;
-      density?: number;
-      static?: boolean;
-    },
-  ): Body;
+  static circle(x: number, y: number, r: number, options?: BodyOptions): Body;
+  static fromPolygon(points: PhysicsPoint[], options?: BodyOptions): Body;
   static compound(
     x: number,
     y: number,
     parts: PhysicsPoint[][],
-    options?: {
-      bounce?: number;
-      friction?: number;
-      density?: number;
-      static?: boolean;
-    },
+    options?: BodyOptions,
   ): Body;
   x: number;
   y: number;

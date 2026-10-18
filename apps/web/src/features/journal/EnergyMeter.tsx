@@ -127,6 +127,28 @@ export function EnergyMeter({
         </span>
       </div>
       <i className="j-charge-cap" aria-hidden="true" />
+      {value >= 100 && (
+        <span className="j-charge-radiance" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, i) => {
+            const angle = (i / 14) * Math.PI * 2;
+            return (
+              <i
+                key={i}
+                style={
+                  {
+                    '--mote-x': `${50 + Math.cos(angle) * 45}%`,
+                    '--mote-y': `${50 + Math.sin(angle) * 38}%`,
+                    '--mote-dx': `${Math.cos(angle) * (16 + (i % 3) * 7)}px`,
+                    '--mote-dy': `${Math.sin(angle) * (22 + (i % 4) * 6)}px`,
+                    '--mote-delay': `${-i * 0.29}s`,
+                    '--mote-duration': `${2.1 + (i % 4) * 0.25}s`,
+                  } as CSSProperties
+                }
+              />
+            );
+          })}
+        </span>
+      )}
     </div>
   );
 }

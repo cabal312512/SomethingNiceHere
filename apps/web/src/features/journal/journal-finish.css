@@ -138,13 +138,61 @@
   border-radius: 1px;
   background: #d8ffff;
 }
+.j-charge-radiance {
+  position: absolute;
+  inset: 1px 6px 2px 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.j-charge-radiance > i {
+  position: absolute;
+  left: var(--mote-x);
+  top: var(--mote-y);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #edffff;
+  box-shadow:
+    0 0 3px #fff,
+    0 0 7px #5df6ff;
+  opacity: 0;
+}
+.j-charge-radiance > i:nth-child(4n) {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  rotate: 45deg;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .j-charge-radiance > i {
+    animation: j-charge-radiate var(--mote-duration) ease-out var(--mote-delay)
+      infinite;
+  }
   .j-charge.is-high .j-charge-sparkles > i {
     animation: j-charge-stream var(--spark-duration) ease-out var(--spark-delay)
       infinite;
   }
   .j-charge.is-high .j-charge-aura {
     animation: j-charge-sweep 4s ease-in-out infinite;
+  }
+}
+@keyframes j-charge-radiate {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+    scale: 0.4;
+  }
+  18% {
+    opacity: 0.95;
+    scale: 1;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    translate: var(--mote-dx) var(--mote-dy);
+    scale: 0.2;
   }
 }
 @keyframes j-charge-stream {

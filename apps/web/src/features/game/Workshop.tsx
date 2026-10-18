@@ -18,6 +18,12 @@ import { gameCopy } from './copy';
 import { WorkshopIcon } from './WorkshopIcon';
 import { SceneArt, MaterialArt, SpecialArt } from './WorkshopArt';
 import { WorkshopActors, type WorkshopActorView } from './WorkshopActors';
+import PageCompanions, {
+  type WorkshopPageConfig,
+} from '../companions/page-companions/PageCompanions';
+import type { PageCompanionWorld } from '../companions/page-companions/world';
+import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
+import type { CompanionKind } from '@snh/contracts/companions';
 import { useGravity } from './use-gravity';
 import './workshop.css';
 
@@ -78,6 +84,13 @@ export default function Workshop({
     [size, setSize] = useState(64),
     [count, setCount] = useState(3),
     [actors, setActors] = useState<WorkshopActorView[]>([]);
+  const companionsBlocked = usePageCompanionsBlocked();
+  const outside = useRef<PageCompanionWorld | null>(null);
+  const [companionConfig, setCompanionConfig] = useState<WorkshopPageConfig>();
+  const [arriving, setArriving] = useState<ReadonlySet<CompanionKind>>(
+    new Set(),
+  );
+  const arrivalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gravity = useGravity(engine, suspended || paused),
     tilt = gravity.status === 'active' || gravity.status === 'waiting',
     strength = Math.hypot(gravity.vector.x, gravity.vector.y) * 2,
@@ -101,6 +114,7 @@ export default function Workshop({
       onActors: setActors,
     });
     engine.current = game;
+    setCompanionConfig({ preset: 'welcome', roster: game.companionRoster });
     game.onChange = () => {
       setTool(game.tool);
       setAutomatic(game.autoSpawn);
@@ -108,6 +122,7 @@ export default function Workshop({
     };
     game.renderOnce();
     return () => {
+      if (arrivalTimer.current) clearTimeout(arrivalTimer.current);
       engine.current = null;
       game.dispose();
     };
@@ -140,9 +155,52 @@ export default function Workshop({
   }, [onClose, suspended]);
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
   const chooseScene = (next: Preset) => {
+    const game = engine.current;
+    if (!game) return;
+    const origins = new Map(game.getActorPositions().map((p) => [p.kind, p]));
+    for (const actor of outside.current?.actors ?? [])
+      if (actor.visible) {
+        origins.set(actor.kind, {
+          kind: actor.kind,
+          x: actor.body.x,
+          y: actor.body.y,
+        });
+        game.companionRoster.remember(
+          actor.kind,
+          actor.expression,
+          actor.instance?.tone,
+        );
+      }
     setPreset(next);
     gravity.change({ x: 0, y: next === 'space' || next === 'orbit' ? 0 : 0.5 });
-    engine.current?.loadPreset(next);
+    game.loadPreset(next);
+    const destinations = new Map(
+      game.getActorPositions().map((p) => [p.kind, p]),
+    );
+    const handoffs = game.companionRoster.handoffs;
+    setArriving(
+      new Set(handoffs.filter((h) => h.to === 'inside').map((h) => h.kind)),
+    );
+    if (arrivalTimer.current) clearTimeout(arrivalTimer.current);
+    arrivalTimer.current = setTimeout(() => setArriving(new Set()), 500);
+    setCompanionConfig({
+      preset: next,
+      roster: game.companionRoster,
+      locateInside: (kind) =>
+        game.getActorPositions().find((p) => p.kind === kind),
+      transfers: handoffs.flatMap((h) => {
+        const from = origins.get(h.kind);
+        return from
+          ? [
+              {
+                kind: h.kind,
+                from,
+                to: h.to === 'inside' ? destinations.get(h.kind) : undefined,
+              },
+            ]
+          : [];
+      }),
+    });
     focusCanvas();
   };
   const stick = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -163,7 +221,7 @@ export default function Workshop({
             aria-label={t.surface}
             aria-description={t.keyboard}
           />
-          <WorkshopActors actors={actors} engine={engine} />
+          <WorkshopActors actors={actors} engine={engine} arriving={arriving} />
           {paused && (
             <button
               className="workshop-resume"
@@ -181,6 +239,13 @@ export default function Workshop({
           <i />
         </div>
       </div>
+      {!companionsBlocked && companionConfig && (
+        <PageCompanions
+          page="play"
+          workshop={companionConfig}
+          worldRef={outside}
+        />
+      )}
       <aside className="workshop-sidebar">
         <section className="workshop-card workshop-scenes" aria-label={t.scene}>
           <header className="workshop-titlebar">
@@ -221,7 +286,7 @@ export default function Workshop({
               className="workshop-action"
               title={t.reset}
               aria-label={t.reset}
-              onClick={() => engine.current?.loadPreset(preset)}
+              onClick={() => chooseScene(preset)}
             >
               <Icon name="refresh" size={16} />
             </button>

@@ -1,0 +1,35 @@
+.page-companions {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: clip;
+  contain: layout style;
+}
+.page-companions > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.page-companion {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  will-change: transform;
+  pointer-events: auto;
+}
+.page-companion:active {
+  cursor: grabbing;
+}

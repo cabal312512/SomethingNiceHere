@@ -536,7 +536,7 @@ test('owner can change relay settings and approve a submitted opening', async ({
     .getByLabel('密码', { exact: true })
     .fill(process.env.TEST_ADMIN_PASSWORD!);
   await page.getByRole('button', { name: '进入管理台' }).click();
-  await page.getByRole('button', { name: '下一句接力', exact: true }).click();
+  await page.getByRole('button', { name: '故事接龙', exact: true }).click();
   await page.getByLabel('每一棒人工审核', { exact: true }).check();
   await page.getByLabel('每人同时接力数', { exact: true }).fill('2');
   const saved = page.waitForResponse(

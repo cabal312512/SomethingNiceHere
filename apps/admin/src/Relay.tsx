@@ -170,7 +170,7 @@ export default function RelayAdmin({ onFeatures }: { onFeatures: () => void }) {
         <form className="relay-admin-settings" onSubmit={saveSettings}>
           <div className="relay-admin-setting-top">
             <div>
-              <h2>下一句 · 接力规则</h2>
+              <h2>故事接龙 · 接力规则</h2>
               <small>
                 故事持续续写，不设总段数、总字数或累计参与次数上限。
               </small>

@@ -6,6 +6,10 @@ import { Icon } from '../../components/Icon';
 import { languages } from '../../components/LanguageMenu';
 import { changeGlassScene } from '../../lib/scene-transition';
 import { CanvasEntry } from '../plaza/CanvasEntry';
+import {
+  usePageCompanionsBlocked,
+  setPageCompanionsBlocked,
+} from '../companions/page-companions/preferences';
 import { useBackgroundMusic } from './BackgroundMusic';
 import { ContactIcon, SettingsGear } from './SettingsArt';
 import { Statements, type Statement } from './Statements';
@@ -28,6 +32,7 @@ export function SettingsArea({
     reduced = useReducedMotion();
   const [view, setView] = useState<'closed' | 'settings' | 'contact'>('closed');
   const [statement, setStatement] = useState<Statement | null>(null);
+  const companionsBlocked = usePageCompanionsBlocked();
   const busy = useRef(false),
     panel = useRef<HTMLElement>(null),
     entrance = useRef<HTMLButtonElement>(null);
@@ -189,6 +194,16 @@ export function SettingsArea({
                   </a>
                 ))}
               </div>
+              <button
+                type="button"
+                className="preferences-companions"
+                role="switch"
+                aria-checked={companionsBlocked}
+                onClick={() => setPageCompanionsBlocked(!companionsBlocked)}
+              >
+                <span>{t.blockCompanions}</span>
+                <i aria-hidden="true" />
+              </button>
               <nav className="preferences-links" aria-label={t.settings}>
                 <button type="button" onClick={() => void change('contact')}>
                   <Icon name="heart" size={14} />

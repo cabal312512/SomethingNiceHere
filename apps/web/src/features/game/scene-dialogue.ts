@@ -81,12 +81,12 @@ export const workshopLines: Record<string, Line[]> = {
     ),
   ],
   carnival: [
-    line('它还在转。', "It's still turning.", 'まだ回ってる。', '아직 돌아가.'),
     line(
-      '车厢可以拉下来吗？',
-      'Can you pull a cabin down?',
-      'ゴンドラ、引っぱれるかな？',
-      '칸을 아래로 당길 수 있을까?',
+      '我们一起坐摩天轮吧',
+      "Let's ride the Ferris wheel together.",
+      '一緒に観覧車に乗ろう',
+      '우리 같이 관람차 타자',
     ),
+    line('好啊', 'Sure!', 'いいよ', '좋아'),
   ],
 };

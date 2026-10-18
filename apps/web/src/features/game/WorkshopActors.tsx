@@ -13,6 +13,7 @@ import './workshop-actors.css';
 
 export type WorkshopActorView = {
   id: number;
+  companionId: string;
   kind: CompanionKind;
   expression: CompanionExpression;
   w: number;
@@ -23,9 +24,11 @@ export type WorkshopActorView = {
 export function WorkshopActors({
   actors,
   engine,
+  arriving,
 }: {
   actors: WorkshopActorView[];
   engine: RefObject<Game | null>;
+  arriving?: ReadonlySet<CompanionKind>;
 }) {
   return (
     <>
@@ -36,7 +39,12 @@ export function WorkshopActors({
             className="workshop-actor"
             data-actor-id={actor.id}
             data-actor-kind={actor.kind}
-            style={{ width: actor.w, height: actor.h }}
+            data-companion-id={actor.companionId}
+            style={{
+              width: actor.w,
+              height: actor.h,
+              visibility: arriving?.has(actor.kind) ? 'hidden' : undefined,
+            }}
             ref={(node) => engine.current?.bindActor(actor.id, node)}
             tabIndex={0}
             role="img"

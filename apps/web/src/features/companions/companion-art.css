@@ -56,6 +56,38 @@
 .companion-art .companion-body {
   transform-origin: 50px 89px;
 }
+.companion-sleep-sign {
+  filter: drop-shadow(0 1px 1px #5c92bb99);
+  pointer-events: none;
+}
+.companion-sleep-sign > path {
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .companion-sleep-sign > path {
+    animation: companion-sleep-drift 4s ease-in-out infinite;
+  }
+  .companion-sleep-sign > path:nth-child(2) {
+    animation-delay: -1.3s;
+  }
+  .companion-sleep-sign > path:nth-child(3) {
+    animation-delay: -2.6s;
+  }
+  .companion-cloud[data-expression='sleepy'] .companion-body {
+    animation: companion-cloud-breath 4s ease-in-out infinite;
+  }
+}
+@keyframes companion-sleep-drift {
+  0%,
+  100% {
+    opacity: 0.25;
+    translate: 0 2px;
+  }
+  50% {
+    opacity: 0.95;
+    translate: 1px -4px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .companion-art[data-expression='idle'] .companion-eyes {
     animation: companion-blink 5.7s ease-in-out -1.4s infinite;

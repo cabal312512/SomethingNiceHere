@@ -16,6 +16,7 @@ import { Effects } from './effects.js';
 import { Renderer } from './render.js';
 
 import { WorkshopActorWorld } from './workshop-actors.js';
+import { WorkshopCompanionRoster } from '../workshop-companion-roster';
 import { gameProfiles } from './profiles.js';
 import { buildEntryScene, addEntryToy, tickEntryScene } from './entry-scene.js';
 import { pinRigidBody } from './rigid-grip.js';
@@ -39,6 +40,7 @@ class Game {
     this.audio = new Sound();
     this.fx = new Effects(this.limits.particles);
     this.entities = new Map();
+    this.companionRoster = new WorkshopCompanionRoster();
     this.budget = new EntityBudget(this);
     this.grips = new Map();
     this.pointers = new Map();
@@ -473,6 +475,13 @@ class Game {
     this.onChange();
   }
   loadPreset(id) {
+    for (const e of this.actorWorld?.actors || [])
+      this.companionRoster.remember(
+        e.actorKind,
+        e.actor.expression,
+        e.actor.tone,
+      );
+    this.companionRoster.setScene(id);
     this.clear();
     this.waitingForInput = false;
     this.preset = id;
@@ -618,6 +627,7 @@ class Game {
     return this.reserveParts(soft ? 21 : toyPartCounts[material] || 1, soft);
   }
   onImpact(a, b, speed, p) {
+    this.actorWorld?.wakeOnImpact(a, b, speed);
     if (!this.profile.collisionDamage) {
       this.actorWorld?.bump(a, b, speed);
       return;
@@ -1164,6 +1174,16 @@ class Game {
   }
   bindActor(id, node) {
     this.actorWorld?.bind(id, node);
+  }
+  getActorPositions() {
+    const rect = this.canvas.getBoundingClientRect();
+    return (this.actorWorld?.actors || [])
+      .filter((e) => this.entities.has(e.id))
+      .map((e) => ({
+        kind: e.actorKind,
+        x: rect.x + (e.body.x / this.W) * rect.width,
+        y: rect.y + (e.body.y / this.H) * rect.height,
+      }));
   }
   bindActorBubble(id, node) {
     this.actorWorld?.bindBubble(id, node);
