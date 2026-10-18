@@ -1,5 +1,9 @@
+import { hoverCalculator } from '../../companions/calculator-behavior';
 import { Physics, type Body } from '../../game/core/physics.js';
 import { BurrowDirector } from './burrow-director';
+import { SkyDirector } from './sky-director';
+import { PondDirector, type PondSnapshot } from './pond-director';
+import { pondDockLayout } from './pond-layout';
 import { CometFlight } from '../../companions/comet-behavior';
 import { coreScenes } from './scenes';
 import {
@@ -8,6 +12,7 @@ import {
 } from '../../companions/companion-locomotion.js';
 import {
   companionCatalog,
+  companionSize,
   sproutTints,
   type CompanionKind,
 } from '@snh/contracts/companions';
@@ -53,6 +58,7 @@ import {
   emitCompanionAccent,
   emitCompanionBurst,
   emitObjectImpact,
+  emitBalloonPop,
   emitSunExplosion,
   emitSproutSplash,
   emitSproutTrail,
@@ -163,8 +169,11 @@ export type CoreEntity = {
   };
   bubble?: string;
   detached?: boolean;
+  flying?: boolean;
 };
 type Item = CoreEntity & {
+  away?: boolean;
+  scripted?: boolean;
   joint?: {
     kind: 'hatch' | 'pendant';
     x: number;
@@ -212,6 +221,7 @@ type Item = CoreEntity & {
 export type CoreItem = Item;
 export type CoreSnapshot = {
   scene: CoreScene;
+  pond?: PondSnapshot;
   height: number;
   time: number;
   activity: 'playing' | 'done' | 'interrupted';
@@ -288,6 +298,8 @@ export class CoreWorld {
   private ripple = 0;
   private dt = 1 / 120;
   private burrow?: BurrowDirector;
+  private sky?: SkyDirector;
+  private pond?: PondDirector;
   constructor(
     private host: HTMLElement,
     private canvas: HTMLCanvasElement,
@@ -309,10 +321,17 @@ export class CoreWorld {
     this.context = canvas.getContext('2d');
     this.world.gravity = 750;
     this.resize(false);
-    if (this.scene === 'burrow') this.burrow = this.createBurrow();
+    if (this.scene === 'burrow')
+      this.burrow = new BurrowDirector(this.createSceneHost());
+    if (this.scene === 'sky')
+      this.sky = new SkyDirector(this.createSceneHost());
+    if (this.scene === 'pond')
+      this.pond = new PondDirector(this.createSceneHost());
     if (snapshot) this.restore(snapshot);
     else this.populate();
     if (snapshot) this.burrow?.rebuildTerrain();
+    if (snapshot) this.sky?.restore();
+    if (snapshot) this.pond?.restore(snapshot.pond);
     this.world.onImpact = (a, b, speed, point) => {
       const ia = this.bodies.get(a),
         ib = this.bodies.get(b);
@@ -333,11 +352,10 @@ export class CoreWorld {
   private get size() {
     return clamp(this.height / 580, 0.78, 1.12) * 0.65;
   }
-  private createBurrow() {
-    // Accessor `this` belongs to the adapter; retain the live world state here.
+  private createSceneHost() {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const owner = this;
-    return new BurrowDirector({
+    return {
       get height() {
         return owner.height;
       },
@@ -353,8 +371,23 @@ export class CoreWorld {
       get activity() {
         return owner.activity;
       },
+      get particles() {
+        return owner.particles;
+      },
+      get reduced() {
+        return owner.reduced;
+      },
       world: this.world,
-      showImpact: (item, point, speed) => {
+      items: this.items,
+      cues: this.cues,
+      random: this.random,
+      add: (...args: Parameters<CoreWorld['add']>) => this.add(...args),
+      guide: (id: string, x: number, y?: number) => this.guide(id, x, y),
+      showImpact: (
+        item: Item,
+        point: { x: number; y: number },
+        speed: number,
+      ) => {
         item.hitUntil = this.time + 260;
         emitObjectImpact(
           this.particles,
@@ -364,19 +397,29 @@ export class CoreWorld {
           this.random,
         );
       },
-      random: this.random,
-      items: this.items,
-      cues: this.cues,
-      add: (...args) => this.add(...args),
-      guide: (...args) => this.guide(...args),
-      unlock: (item) => this.unlock(item),
-      expression: (item, expression) => this.setExpression(item, expression),
-      say: (...args) => this.speakText(...args),
-      finish: (final) => this.finishActivity(final),
+      unlock: (item: Item) => this.unlock(item),
+      expression: (item: Item, face: CompanionExpression) =>
+        this.setExpression(item, face),
+      say: (...args: Parameters<CoreWorld['speakText']>) =>
+        this.speakText(...args),
+      finish: (final?: Partial<Record<CompanionKind, CompanionExpression>>) =>
+        this.finishActivity(final),
+      held: (item: Item) => this.grip?.item === item,
+      destroy: (item: Item) => this.fracture(item),
+      remove: (item: Item) => {
+        this.items.delete(item.id);
+        this.bodies.delete(item.body);
+        this.world.remove(item.body);
+        this.dirty = true;
+      },
+      cancel: () => {
+        this.activity = 'interrupted';
+        this.speechAt = this.time + 24000;
+      },
       changed: () => {
         this.dirty = true;
       },
-    });
+    };
   }
   private get floor() {
     return this.height - groundDepth;
@@ -413,6 +456,7 @@ export class CoreWorld {
       this.publish();
     }
     this.burrow?.rebuildTerrain();
+    this.pond?.rebuildTerrain();
   }
   private add(
     entity: CoreEntity,
@@ -439,6 +483,33 @@ export class CoreWorld {
     };
     const shape = (anchored: boolean) => {
       const settings = { ...options, static: anchored };
+      if (entity.prop === 'pond-dock') {
+        const w = entity.w,
+          h = entity.h,
+          { posts } = pondDockLayout(this.height);
+        const rect = (cx: number, cy: number, bw: number, bh: number) => [
+          { x: cx - bw / 2, y: cy - bh / 2 },
+          { x: cx + bw / 2, y: cy - bh / 2 },
+          { x: cx + bw / 2, y: cy + bh / 2 },
+          { x: cx - bw / 2, y: cy + bh / 2 },
+        ];
+        return Physics.Body.compound(
+          x,
+          y,
+          [
+            rect(0, (36 / 140 - 0.5) * h, w * 0.94, (22 / 140) * h),
+            ...posts.map(({ x, bottom }) =>
+              rect(
+                (x / 240 - 0.5) * w,
+                ((40 + bottom) / 280 - 0.5) * h,
+                (14 / 240) * w,
+                ((bottom - 40) / 140) * h,
+              ),
+            ),
+          ],
+          settings,
+        );
+      }
       if (entity.prop === 'shelf') {
         const rect = (cx: number, cy: number, w: number, h: number) => [
           { x: cx - w / 2, y: cy - h / 2 },
@@ -462,6 +533,36 @@ export class CoreWorld {
             ),
           ],
           settings,
+        );
+      }
+      if (entity.prop === 'tree') {
+        const w = entity.w,
+          h = entity.h;
+        // The trunk and branches are solid; soft foliage is not an invisible wall.
+        return Physics.Body.compound(
+          x,
+          y,
+          [
+            [
+              { x: -w * 0.075, y: 0 },
+              { x: w * 0.075, y: 0 },
+              { x: w * 0.11, y: h * 0.48 },
+              { x: -w * 0.11, y: h * 0.48 },
+            ],
+            [
+              { x: -w * 0.05, y: h * 0.23 },
+              { x: -w * 0.28, y: h * 0.04 },
+              { x: -w * 0.23, y: 0 },
+              { x: w * 0.03, y: h * 0.16 },
+            ],
+            [
+              { x: w * 0.03, y: h * 0.27 },
+              { x: w * 0.28, y: h * 0.06 },
+              { x: w * 0.23, y: h * 0.02 },
+              { x: -w * 0.03, y: h * 0.2 },
+            ],
+          ],
+          { ...settings, density: settings.density * 3 },
         );
       }
       if (entity.prop === 'pendant')
@@ -515,6 +616,7 @@ export class CoreWorld {
       }
       return entity.actor ||
         entity.prop === 'ball' ||
+        entity.prop === 'sky-balloon' ||
         entity.prop === 'sun' ||
         entity.prop === 'cloud'
         ? Physics.Body.circle(
@@ -559,6 +661,14 @@ export class CoreWorld {
     return item;
   }
   private populate() {
+    if (this.pond) {
+      this.pond.populate();
+      return;
+    }
+    if (this.sky) {
+      this.sky.populate();
+      return;
+    }
     if (this.burrow) {
       this.burrow.populate();
       return;
@@ -591,7 +701,8 @@ export class CoreWorld {
     }
     for (const actor of sceneActors[this.scene]) {
       const { kind } = actor,
-        h = (actor.h ?? (kind === 'sprout' ? 113 : 108)) * s;
+        // Authored dimensions are final scene units; only defaults use species scaling.
+        h = (actor.h ?? companionSize(kind, kind === 'sprout' ? 113 : 108)) * s;
       const item = this.add(
         {
           id: `actor-${kind}`,
@@ -704,7 +815,8 @@ export class CoreWorld {
         omega: saved.omega,
       });
       item.body.sync();
-      if (item.arrival) this.world.remove(item.body);
+      if (item.arrival || item.scripted || item.away)
+        this.world.remove(item.body);
       this.serial++;
     }
     this.speechAt = this.time + 16000 + this.random() * 18000;
@@ -723,6 +835,7 @@ export class CoreWorld {
   capture(): CoreSnapshot {
     return {
       scene: this.scene,
+      pond: this.pond?.capture(),
       height: this.height,
       time: this.time,
       activity: this.activity,
@@ -750,6 +863,62 @@ export class CoreWorld {
   }
   setLocale(locale: Locale) {
     this.locale = locale;
+  }
+  get sproutOutside() {
+    return !!this.items.get('actor-sprout')?.away;
+  }
+  get sproutTone() {
+    return this.items.get('actor-sprout')?.tone ?? 0;
+  }
+  get canTravelSprout() {
+    const item = this.items.get('actor-sprout');
+    return (
+      !!item &&
+      !this.paused &&
+      this.activity !== 'playing' &&
+      !item.away &&
+      !item.arrival &&
+      this.grip?.item !== item
+    );
+  }
+  private viewportPoint(item: Item) {
+    const rect = this.host.getBoundingClientRect();
+    return {
+      x: rect.left + item.body.x * this.scale,
+      y: rect.top + item.body.y * this.scale,
+    };
+  }
+  leaveSprout() {
+    if (!this.canTravelSprout) return;
+    const item = this.items.get('actor-sprout')!;
+    const from = this.viewportPoint(item);
+    item.away = true;
+    item.excursion = undefined;
+    item.bubble = undefined;
+    item.bubbleUntil = 0;
+    this.world.remove(item.body);
+    this.paint(item);
+    this.dirty = true;
+    return from;
+  }
+  recallSprout(animate = true) {
+    const item = this.items.get('actor-sprout');
+    if (!item?.away) return;
+    item.away = false;
+    item.body.x = item.homeX = 160 + this.random() * 680;
+    item.body.y = item.homeY = this.height * (0.22 + this.random() * 0.42);
+    item.body.vx = item.body.vy = item.body.angle = item.body.omega = 0;
+    item.body.sync();
+    item.mode = 'hover';
+    item.until = this.time + 1800;
+    item.next = this.time + 2000;
+    item.arrival = animate
+      ? { from: this.time + 200, until: this.time + 850 }
+      : undefined;
+    if (!animate) this.world.add(item.body);
+    this.paint(item);
+    this.dirty = true;
+    return this.viewportPoint(item);
   }
   bind(id: string, node: HTMLElement | null, shadow = false) {
     const item = this.items.get(id);
@@ -790,6 +959,7 @@ export class CoreWorld {
   }
   private publish() {
     this.dirty = false;
+    this.host.setAttribute?.('data-activity', this.activity);
     this.emit(
       [...this.items.values()].map((i) => ({ ...i })),
       this.height,
@@ -997,7 +1167,9 @@ export class CoreWorld {
   }
   private director() {
     if (this.activity !== 'playing') return;
-    if (this.burrow) this.burrow.direct();
+    if (this.pond) this.pond.direct();
+    else if (this.sky) this.sky.direct();
+    else if (this.burrow) this.burrow.direct();
     else if (this.scene === 'meadow') this.picnicActivity();
     else this.castleActivity();
   }
@@ -1348,6 +1520,10 @@ export class CoreWorld {
   }
   private interrupt(silent = false) {
     if (this.activity !== 'playing') return;
+    if (this.sky) {
+      this.sky.interrupt();
+      return;
+    }
     this.activity = 'interrupted';
     for (const item of this.items.values()) {
       if (item.levitation || item.toss) {
@@ -1423,6 +1599,7 @@ export class CoreWorld {
   }
   private actors() {
     for (const i of this.items.values()) {
+      if (i.away) continue;
       const b = i.body;
       if (i.bubble && i.bubbleUntil < this.time) {
         i.bubble = undefined;
@@ -1481,7 +1658,17 @@ export class CoreWorld {
         }
         continue;
       }
-      if (this.burrow?.actor(i)) continue;
+      if (
+        this.pond?.controls(i) ||
+        this.burrow?.actor(i) ||
+        this.sky?.directs(i)
+      )
+        continue;
+      if (i.actor === 'calculator') {
+        hoverCalculator(b, this.dt, this.world.gravity);
+        this.setExpression(i, 'unimpressed');
+        continue;
+      }
       if (
         i.actor === 'comet' &&
         this.activity !== 'playing' &&
@@ -1636,7 +1823,13 @@ export class CoreWorld {
     ) {
       this.speechAt = this.time + 24000 + this.random() * 32000;
       const actors = [...this.items.values()].filter(
-        (i) => i.actor && i.cloud?.mode !== 'sleep' && this.grip?.item !== i,
+        (i) =>
+          i.actor &&
+          i.actor !== 'calculator' &&
+          i.expression !== 'sleepy' &&
+          !i.away &&
+          i.cloud?.mode !== 'sleep' &&
+          this.grip?.item !== i,
       );
       let actor: Item | undefined =
         actors[Math.floor(this.random() * actors.length)];
@@ -1645,6 +1838,7 @@ export class CoreWorld {
         .filter(
           ({ line, index }) =>
             index !== this.lastIdle &&
+            !this.items.get(`actor-${line.actor}`)?.away &&
             this.items.has(`actor-${line.actor}`) &&
             this.dialogueCondition(line.needs),
         );
@@ -1687,6 +1881,8 @@ export class CoreWorld {
         this.actors();
         this.mill();
         this.burrow?.hinges();
+        this.sky?.physics();
+        this.pond?.physics();
         this.world.step(this.dt);
         for (const item of this.breaks) this.fracture(item);
         this.breaks.clear();
@@ -1713,7 +1909,7 @@ export class CoreWorld {
     const pivot = this.pivot(mill),
       r = mill.w * 0.83;
     for (const item of this.items.values()) {
-      if (item === mill || item.fixed || item.floats) continue;
+      if (item === mill || item.away || item.fixed || item.floats) continue;
       const dx = item.body.x - pivot.x,
         dy = item.body.y - pivot.y,
         d = Math.hypot(dx, dy);
@@ -1752,12 +1948,16 @@ export class CoreWorld {
               1,
             )
           : 1,
-        visibility = i.arrival ? clamp((progress - 0.38) / 0.5, 0, 1) : 1;
+        visibility = i.away
+          ? 0
+          : i.arrival
+            ? clamp((progress - 0.38) / 0.5, 0, 1)
+            : 1;
       i.node.style.transform = `translate3d(${(b.x - i.w / 2).toFixed(2)}px,${(b.y - i.h / 2).toFixed(2)}px,0) rotate(${b.angle.toFixed(4)}rad) scale(${0.72 + visibility * 0.28})`;
       i.node.style.opacity = String(visibility);
       i.node.style.visibility = visibility < 0.01 ? 'hidden' : 'visible';
-      i.node.style.pointerEvents = i.arrival ? 'none' : '';
-      i.node.tabIndex = i.arrival || i.fragment ? -1 : 0;
+      i.node.style.pointerEvents = i.arrival || i.away ? 'none' : '';
+      i.node.tabIndex = i.arrival || i.away || i.fragment ? -1 : 0;
       i.node.dataset.arrival = i.arrival ? 'arriving' : 'present';
       i.node.dataset.detached = String(!!i.detached);
       i.node.classList.toggle('is-hit', this.time < i.hitUntil);
@@ -1777,13 +1977,17 @@ export class CoreWorld {
   down(id: string, x: number, y: number, rotor = false) {
     this.up(true);
     const item = this.items.get(id);
-    if (!item || item.arrival) return;
+    if (!item || item.arrival || item.away) return;
     if (this.burrow?.down(item, x, y)) return;
+    this.pond?.interact(item);
     this.sceneInteraction(item, rotor);
-    const said = this.commonSpeech(item, 'grab', this.activity === 'playing');
+    const said =
+      this.sky?.interact(item) ||
+      this.commonSpeech(item, 'grab', this.activity === 'playing');
     item.placedAt = item.restingAt = undefined;
     item.excursion = undefined;
     if (
+      !this.pond &&
       !item.cloud &&
       (item.actor ||
         sceneProps[this.scene].some((p) => p.id === id && p.activity) ||
@@ -1814,7 +2018,10 @@ export class CoreWorld {
       angularOffset: Math.atan2(y - pivot.y, x - pivot.x) - this.rotor,
       radius: Math.hypot(y - pivot.y, x - pivot.x),
     };
-    if (item.actor || item.prop === 'sun') {
+    if (
+      (item.actor || item.prop === 'sun') &&
+      !(item.actor === 'comet' && this.sky && said)
+    ) {
       this.setExpression(item, 'surprised');
       item.until = this.time + 1200;
     }
@@ -1965,7 +2172,15 @@ export class CoreWorld {
           this.setExpression(i, this.random() < 0.5 ? 'happy' : 'wink');
           i.until = this.time + 1800;
         }
-        if (i.actor) {
+        if (
+          i.actor &&
+          !(
+            this.sky &&
+            i.actor === 'comet' &&
+            this.cues.has(129) &&
+            i.bubbleUntil > this.time
+          )
+        ) {
           b.vy = -110 * this.size;
           this.gesture(i);
         }
@@ -2029,11 +2244,14 @@ export class CoreWorld {
       i.body.impulse(key === 'ArrowLeft' ? -110 : 110, 0);
   }
   private damage(i: Item, speed: number) {
+    this.sky?.damaged(i);
+    this.pond?.interact(i);
     if (i.fragment || this.time - i.lastHit < 330 || !this.items.has(i.id))
       return;
     const said = this.commonSpeech(i, 'hurt', this.activity === 'playing');
     i.excursion = undefined;
     if (
+      !this.pond &&
       this.activity === 'playing' &&
       ((i.actor && !i.cloud) ||
         sceneProps[this.scene].some((p) => p.id === i.id && p.activity) ||
@@ -2077,11 +2295,20 @@ export class CoreWorld {
   }
   private fracture(i: Item) {
     if (!this.items.has(i.id)) return;
+    this.sky?.broken(i);
     if (this.grip?.item === i) this.up(true);
     this.items.delete(i.id);
     this.bodies.delete(i.body);
     this.world.remove(i.body);
-    if (i.prop === 'sun') {
+    if (i.prop === 'sky-balloon') {
+      emitBalloonPop(
+        this.particles,
+        { ...i.body, w: i.w, h: i.h },
+        i.color,
+        this.reduced,
+        this.random,
+      );
+    } else if (i.prop === 'sun') {
       this.ripple = this.reduced ? 0 : 1300;
       emitSunExplosion(
         this.companionParticles,
@@ -2095,6 +2322,7 @@ export class CoreWorld {
         this.random,
       );
       for (const other of this.items.values()) {
+        if (other.away) continue;
         const dx = other.body.x - i.body.x,
           dy = other.body.y - i.body.y,
           d = Math.hypot(dx, dy) || 1;
@@ -2232,9 +2460,12 @@ export class CoreWorld {
     const ctx = this.context;
     ctx?.clearRect(0, 0, 1000, this.height);
     if (ctx) this.burrow?.paintFixtures(ctx);
+    if (ctx) this.sky?.paint(ctx);
+    if (ctx) this.pond?.paint(ctx);
     const sprout = this.items.get('actor-sprout');
     if (
       sprout &&
+      !sprout.away &&
       !sprout.arrival &&
       !this.reduced &&
       this.grip?.item !== sprout &&
@@ -2251,6 +2482,7 @@ export class CoreWorld {
           vx: sprout.body.vx * s,
           vy: sprout.body.vy * s,
           dashing: sprout.excursion?.kind === 'dash',
+          expression: sprout.expression,
         },
         this.time,
         dt * 1000,
@@ -2266,7 +2498,12 @@ export class CoreWorld {
       ctx.save();
       ctx.scale(1 / this.scale, 1 / this.scale);
       for (const item of this.items.values()) {
-        if (!item.actor || item.arrival || item.expression === 'sleepy')
+        if (
+          !item.actor ||
+          item.away ||
+          item.arrival ||
+          item.expression === 'sleepy'
+        )
           continue;
         const s = this.scale;
         this.flourishes.update(
@@ -2352,7 +2589,7 @@ export class CoreWorld {
             (sprout.arrival.until - sprout.arrival.from),
           this.reduced,
         );
-      if (sprout && !sprout.arrival && !this.reduced) {
+      if (sprout && !sprout.away && !sprout.arrival && !this.reduced) {
         const controlled =
           [...this.items.values()].some((item) => item.levitation) ||
           !!this.burrow?.controls.length ||
@@ -2370,7 +2607,13 @@ export class CoreWorld {
           ctx.scale(this.scale, this.scale);
           paintSproutDash(
             ctx,
-            { x: sprout.body.x, y: sprout.body.y, w: sprout.w, h: sprout.h },
+            {
+              x: sprout.body.x,
+              y: sprout.body.y,
+              w: sprout.w,
+              h: sprout.h,
+              expression: sprout.expression,
+            },
             sprout.excursion,
             this.time,
             this.reduced,
@@ -2385,6 +2628,7 @@ export class CoreWorld {
             y: sprout.body.y * this.scale,
             w: sprout.w * this.scale,
             h: sprout.h * this.scale,
+            expression: sprout.expression,
           },
           this.time,
           sprout.orbit,
@@ -2416,6 +2660,8 @@ export class CoreWorld {
     }
   }
   dispose() {
+    this.sky?.dispose();
+    this.pond?.dispose();
     this.up(true);
     this.disposed = true;
     cancelAnimationFrame(this.frame);

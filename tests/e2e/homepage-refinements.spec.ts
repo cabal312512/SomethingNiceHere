@@ -6,7 +6,7 @@ test('the first three visits use the picnic, reload does not count, and manual s
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
-    Math.random = () => 0.45;
+    Math.random = () => 0.2;
   });
   await page.goto('/?place=plaza');
   await expect(page).toHaveTitle('Something Nice Here');

@@ -5,6 +5,13 @@ export function fragmentColors(
   variant = 0,
 ): readonly string[] {
   switch (kind) {
+    case 'pond-dock':
+      return ['#e6c18f', '#f4ddb1', '#c5a078', '#e3c093'];
+    case 'pond-bucket': return ['#edc99a','#cfa87e','#a9c7ce','#8bcfd8'];
+    case 'tree':
+      return [color, color, variant === 1 ? '#f1e6bf' : '#d9b48d', color];
+    case 'sky-screen':
+      return ['#d3f2ff', '#c9e7f6', '#e7faff', '#b7d8eb'];
     case 'house':
       return ['#f6c395', '#ff9e89', '#f6c395', '#75c4e6', '#ffdab0', '#ff9e89'];
     case 'mill':

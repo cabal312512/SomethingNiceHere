@@ -4,6 +4,15 @@ import { PropDetails } from './PropDetails';
 import { BurrowBackdrop, BurrowFloor, BurrowPropArt } from './BurrowArt';
 import { isBurrowProp } from './burrow-layout';
 import {
+  SkyBackdrop,
+  SkyBalloonArt,
+  SkyCharmArt,
+  SkyScreenArt,
+} from './SkyArt';
+import { PondBackdrop, PondForeground } from './PondArt';
+import { TreeArt } from './TreeArt';
+import { PondDockArt, PondBucketArt } from './PondDockArt';
+import {
   CompanionFace,
   type CompanionExpression,
 } from '../../companions/CompanionArt';
@@ -19,13 +28,22 @@ export function PropArt({
   color,
   variant = 0,
   expression = 'idle',
+  sceneHeight = 600,
 }: {
   kind: PropKind;
   color: string;
   variant?: number;
   expression?: CompanionExpression;
+  sceneHeight?: number;
 }) {
   const id = useId().replace(/:/g, '');
+  if (kind === 'tree') return <TreeArt />;
+  if (kind === 'pond-dock') return <PondDockArt height={sceneHeight} />;
+  if (kind === 'pond-bucket') return <PondBucketArt />;
+  if (kind === 'sky-screen') return <SkyScreenArt />;
+  if (kind === 'sky-balloon') return <SkyBalloonArt color={color} />;
+  if (kind === 'sky-charm')
+    return <SkyCharmArt color={color} variant={variant} />;
   if (isBurrowProp(kind))
     return <BurrowPropArt kind={kind} color={color} variant={variant} />;
   return (
@@ -945,6 +963,8 @@ export function WorldBackdrop({
 }) {
   const id = useId().replace(/:/g, '');
   if (scene === 'burrow') return <BurrowBackdrop height={h} />;
+  if (scene === 'sky') return <SkyBackdrop height={h} />;
+  if (scene === 'pond') return <PondBackdrop height={h} />;
   const floor = h - groundDepth;
   return (
     <svg className="core-backdrop" viewBox={`0 0 1000 ${h}`} aria-hidden="true">
@@ -1030,6 +1050,8 @@ export function WorldForeground({
   const id = useId().replace(/:/g, ''),
     floor = h - groundDepth;
   if (scene === 'burrow') return <BurrowFloor height={h} />;
+  if (scene === 'sky') return null;
+  if (scene === 'pond') return <PondForeground height={h} />;
   return (
     <svg
       className="core-foreground"

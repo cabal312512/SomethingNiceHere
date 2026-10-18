@@ -16,7 +16,7 @@ for (const width of [1440, 390]) {
         (roll) => {
           Math.random = () => roll;
         },
-        event === 'endless-chase' ? 0.3 : 0.5,
+        event === 'endless-chase' ? 0.24 : 0.4,
       );
       const clockStart = new Date('2026-10-18T00:00:00Z');
       await page.clock.install({ time: clockStart });

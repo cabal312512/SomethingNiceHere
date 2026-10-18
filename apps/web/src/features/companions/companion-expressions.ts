@@ -1,0 +1,26 @@
+/** Shared face vocabulary. Scene directors choose expressions, artwork renders them. */
+export const companionExpressions = [
+  'idle',
+  'happy',
+  'surprised',
+  'scared',
+  'sleepy',
+  'hurt',
+  'dizzy',
+  'flying',
+  'looking',
+  'content',
+  'excited',
+  'yawning',
+  'determined',
+  'straining',
+  'wink',
+  'shy',
+  'twinkle',
+  'glowing',
+  'disappointed',
+  'crying',
+  'serious',
+  'unimpressed',
+] as const;
+export type CompanionExpression = (typeof companionExpressions)[number];

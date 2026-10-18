@@ -9,6 +9,7 @@ import {
 import {
   PageCompanionWorld,
   workshopPageCast,
+  homePageCast,
   type PageSurface,
 } from './world';
 import type { Preset } from '../../game/core/game';
@@ -17,6 +18,10 @@ import type { WorkshopCompanionRoster } from '../../game/workshop-companion-rost
 import type { CompanionKind } from '@snh/contracts/companions';
 import './page-companions.css';
 import { choosePageEvent, pageEventCasts } from './event-selection';
+import {
+  HomeSproutTravel,
+  type HomeSproutPort,
+} from '../../plaza/world/home-sprout-travel';
 
 export type CompanionPage =
   'journal' | 'play' | 'canvas' | 'garden' | 'relay' | 'pocket';
@@ -31,6 +36,8 @@ const surfacesSelector = [
   '.relay-library',
   '.workspace-card',
   '.corner',
+  '.plaza-card',
+  '.game-entry-stage',
 ].join(',');
 
 /** A pointer-transparent foreground, entirely outside each feature's cards. */
@@ -42,25 +49,40 @@ export type WorkshopPageConfig = {
 };
 type PageCompanionProps =
   | {
+      page: 'plaza';
+      home: RefObject<HomeSproutPort | null>;
+      workshop?: never;
+      worldRef?: never;
+    }
+  | {
       page: 'play';
+      home?: never;
       workshop: WorkshopPageConfig;
       worldRef: RefObject<PageCompanionWorld | null>;
     }
   | {
       page: Exclude<CompanionPage, 'play'>;
       workshop?: never;
+      home?: never;
       worldRef?: never;
     };
 export default function PageCompanions({
   page,
   workshop,
   worldRef,
+  home,
 }: PageCompanionProps) {
-  const [event] = useState(() => (page === 'play' ? null : choosePageEvent()));
-  const cast = workshop
-    ? workshopPageCast
-    : pageEventCasts[event ?? 'bring-a-friend'];
-  const chosen = page === 'play' || event !== null;
+  const [event] = useState(() =>
+    page === 'play' || page === 'plaza' ? null : choosePageEvent(),
+  );
+  const cast = home
+    ? homePageCast
+    : workshop
+      ? workshopPageCast
+      : pageEventCasts[event ?? 'bring-a-friend'];
+  const chosen = page === 'play' || page === 'plaza' || event !== null;
+  const homeRef = useRef(home);
+  homeRef.current = home;
   const simulation = useRef<PageCompanionWorld | null>(null);
   const workshopRef = useRef(workshop);
   const configured = useRef<WorkshopPageConfig | undefined>(undefined);
@@ -79,11 +101,12 @@ export default function PageCompanions({
     const world = new PageCompanionWorld(
       reduced,
       Math.random,
-      page === 'play' ? 'workshop' : 'shared',
+      page === 'plaza' ? 'home' : page === 'play' ? 'workshop' : 'shared',
       event ?? 'bring-a-friend',
     );
     simulation.current = world;
     if (worldRef) worldRef.current = world;
+    const travel = homeRef.current ? new HomeSproutTravel() : undefined;
     const nodes = [
       ...root.querySelectorAll<HTMLButtonElement>('.page-companion'),
     ];
@@ -108,7 +131,9 @@ export default function PageCompanions({
             y: r.y,
             width: r.width,
             height: r.height,
-            blocked: e.matches('.workshop-stage-card,.j-memory'),
+            blocked:
+              e.matches('.workshop-stage-card,.j-memory') ||
+              (page === 'plaza' && e.matches('.plaza-core,.game-entry-stage')),
             scene: e.matches('.j-memory')
               ? ('gacha' as const)
               : e.matches('.workshop-stage-card')
@@ -141,9 +166,17 @@ export default function PageCompanions({
           ? Math.max(0, Math.min(0.25, (time - last) / 1000))
           : 1 / 60;
         const dt = Math.min(elapsed, 0.04);
+        travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
+        if (homeRef.current)
+          root.dataset.presence = world.isHolding
+            ? 'held'
+            : world.actors.some((a) => a.visible)
+              ? 'outside'
+              : 'inside';
         root.dataset.phase = world.phase;
         root.dataset.eventStage = world.eventStage ?? '';
+        root.dataset.activeSkills = world.activeSkills.join(' ');
         let changed = false;
         const next = [...expressions];
         for (const [i, actor] of world.actors.entries()) {
@@ -184,12 +217,7 @@ export default function PageCompanions({
           ctx.clearRect(0, 0, surface.width / dpr, surface.height / dpr);
           for (const tether of world.tethers) tether.paint(ctx, world.time);
           world.paintEvent(ctx);
-          const living = paintCompanionParticles(
-            ctx,
-            world.particles,
-            dt * 1000,
-          );
-          world.particles.splice(0, world.particles.length, ...living);
+          paintCompanionParticles(ctx, world.particles, dt * 1000);
           const leaf = world.actors.find((a) => a.kind === 'sprout');
           if (
             !reduced &&
@@ -199,7 +227,12 @@ export default function PageCompanions({
           )
             paintSproutOrbit(
               ctx,
-              { ...leaf.body, w: leaf.size, h: leaf.size },
+              {
+                ...leaf.body,
+                w: leaf.size,
+                h: leaf.size,
+                expression: leaf.expression,
+              },
               world.time,
               orbit,
             );
@@ -259,6 +292,7 @@ export default function PageCompanions({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      travel?.dispose(world);
       world.dispose();
       simulation.current = null;
       if (worldRef) worldRef.current = null;
@@ -288,7 +322,7 @@ export default function PageCompanions({
       className="page-companions"
       data-page={page}
       data-event={event ?? undefined}
-      data-mode={workshop ? 'roam' : undefined}
+      data-mode={workshop || home ? 'roam' : undefined}
       data-preset={workshop?.preset}
       ref={host}
     >
@@ -306,7 +340,7 @@ export default function PageCompanions({
           <CompanionArt
             kind={kind}
             expression={faces[index]}
-            tone={workshop?.roster.get(kind).tone}
+            tone={home?.current?.sproutTone ?? workshop?.roster.get(kind).tone}
           />
         </button>
       ))}

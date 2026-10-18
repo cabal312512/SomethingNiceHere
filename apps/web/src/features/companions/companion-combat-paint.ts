@@ -2,8 +2,8 @@ import {
   combatRayLength,
   laserTiming,
   novaTiming,
+  combatImpactDuration,
   type CompanionCombat,
-  type CombatPoint,
   type CombatMissile,
   type CombatRay,
   type CombatBlast,
@@ -11,72 +11,29 @@ import {
   type StarstormAura,
   type CombatWave,
 } from './companion-combat';
+import { paintCometDashes, paintDashImpact } from './combat/dash-paint';
+import { paintVerdantShields } from './combat/defense-paint';
+import { paintFlameBreath } from './combat/flame-paint';
 
-const tau = Math.PI * 2;
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-function tint(
-  from: readonly number[],
-  to: readonly number[],
-  progress: number,
-) {
-  return `rgb(${from.map((channel, i) => Math.round(channel + (to[i]! - channel) * progress)).join(' ')})`;
-}
-function dot(
+import {
+  tau,
+  clamp,
+  tint,
+  dot,
+  star,
+  drop,
+  ribbon,
+} from './combat/paint-primitives';
+export function paintCompanionLaser(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r: number,
-  color: string,
-) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, Math.max(0.1, r), 0, tau);
-  ctx.fill();
-}
-function star(ctx: CanvasRenderingContext2D, radius: number, rotation = 0) {
-  ctx.beginPath();
-  for (let n = 0; n < 10; n++) {
-    const a = rotation - Math.PI / 2 + (n * Math.PI) / 5,
-      r = radius * (n % 2 ? 0.44 : 1);
-    if (!n) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.closePath();
-}
-function drop(ctx: CanvasRenderingContext2D, radius: number) {
-  ctx.beginPath();
-  ctx.moveTo(-radius * 2.1, 0);
-  ctx.bezierCurveTo(-radius * 0.4, -radius, radius, -radius, radius, 0);
-  ctx.bezierCurveTo(radius, radius, -radius * 0.4, radius, -radius * 2.1, 0);
-  ctx.closePath();
-}
-function ribbon(
-  ctx: CanvasRenderingContext2D,
-  points: readonly CombatPoint[],
-  color: string,
-  width: number,
-  alpha: number,
-) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = 'round';
-  for (let n = 1; n < points.length; n++) {
-    ctx.globalAlpha = (alpha * n) / points.length;
-    ctx.beginPath();
-    ctx.moveTo(points[n - 1]!.x, points[n - 1]!.y);
-    ctx.lineTo(points[n]!.x, points[n]!.y);
-    ctx.stroke();
-  }
-}
-function laser(
-  ctx: CanvasRenderingContext2D,
-  shot: CombatRay,
+  shot: Pick<CombatRay, 'x' | 'y' | 'angle' | 'size' | 'start' | 'duration'>,
   now: number,
   width: number,
   height: number,
   reduced: boolean,
 ) {
   const age = now - shot.start;
+  if (age < 0 || age >= shot.duration) return;
   const activeEnd = laserTiming.charge + laserTiming.sustain;
   const charge = clamp(age / laserTiming.charge),
     firing = age >= laserTiming.charge && age < activeEnd;
@@ -175,8 +132,22 @@ function water(
   now: number,
 ) {
   const fade = clamp((shot.end - now) / 130);
-  ribbon(ctx, shot.trail.slice(-7), '#7ee8e4', 2.4, fade * 0.4);
-  ribbon(ctx, shot.trail.slice(-5), '#ddfff3', 0.8, fade * 0.8);
+  ribbon(
+    ctx,
+    shot.trail,
+    '#7ee8e4',
+    2.4,
+    fade * 0.4,
+    Math.max(0, shot.trail.length - 7),
+  );
+  ribbon(
+    ctx,
+    shot.trail,
+    '#ddfff3',
+    0.8,
+    fade * 0.8,
+    Math.max(0, shot.trail.length - 5),
+  );
   ctx.save();
   ctx.translate(shot.x, shot.y);
   ctx.rotate(shot.angle);
@@ -214,7 +185,7 @@ function seeker(
   if (!shot.storm) ribbon(ctx, shot.trail, '#91f6d3', 8, 0.13);
   ribbon(ctx, shot.trail, '#9ef9e3', shot.storm ? 1.4 : 2.4, 0.75);
   ribbon(ctx, shot.trail, '#fff8cf', shot.storm ? 0.65 : 0.85, 0.92);
-  const r = shot.size * (shot.storm ? 0.105 : 0.17);
+  const r = shot.size * (shot.storm ? 0.105 : 0.27);
   ctx.save();
   ctx.translate(shot.x, shot.y);
   const glow = ctx.createRadialGradient(
@@ -265,95 +236,6 @@ function seeker(
       ctx.fill();
       ctx.restore();
     }
-  ctx.restore();
-}
-function flame(
-  ctx: CanvasRenderingContext2D,
-  shot: CombatRay,
-  now: number,
-  reduced: boolean,
-) {
-  const age = now - shot.start,
-    fade = Math.min(clamp(age / 120), clamp((shot.duration - age) / 220));
-  ctx.save();
-  ctx.translate(shot.x, shot.y);
-  ctx.rotate(shot.angle);
-  const count = reduced ? 18 : 38;
-  for (let n = 0; n < count; n++) {
-    const p = (age * 0.0028 + n * 0.618) % 1;
-    const spread = Math.sin(n * 13.7) * 0.57;
-    const x = shot.size * 0.3 + p * shot.range,
-      y = Math.tan(spread) * p * shot.range;
-    const size = shot.size * (0.035 + p * 0.16);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(spread);
-    ctx.globalAlpha = fade * Math.sin(Math.PI * p) * (n % 3 ? 0.65 : 0.9);
-    if (n % 3 === 0) {
-      ctx.strokeStyle = '#ffedbb';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(-size * 2.5, 0);
-      ctx.lineTo(size * 0.5, 0);
-      ctx.stroke();
-      dot(ctx, size * 0.5, 0, 0.8 + p, '#fff3c3');
-      ctx.restore();
-      continue;
-    }
-    const fill = ctx.createLinearGradient(-size * 2.5, 0, size, 0);
-    fill.addColorStop(0, '#fff4c600');
-    fill.addColorStop(0.5, n % 2 ? '#ffc989' : '#ffa795');
-    fill.addColorStop(1, '#fff3bd');
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.moveTo(-size * 2.6, 0);
-    ctx.bezierCurveTo(
-      -size * 0.3,
-      -size,
-      -size * 0.4,
-      -size * 0.3,
-      size * 1.4,
-      -size * 0.25,
-    );
-    ctx.quadraticCurveTo(size * 0.3, size * 0.95, -size * 2.6, 0);
-    ctx.fill();
-    ctx.restore();
-  }
-  // Narrow curling tongues give the breath a hot core, without a solid cone.
-  for (let n = 0; n < (reduced ? 3 : 5); n++) {
-    const side = n - 2,
-      length = shot.range * (0.62 + Math.sin(age * 0.019 + n * 2.2) * 0.11),
-      tip = side * shot.range * 0.12,
-      thick = shot.size * (0.14 + (n % 2) * 0.05);
-    const fill = ctx.createLinearGradient(shot.size * 0.35, 0, length, tip);
-    fill.addColorStop(0, '#fff7d5');
-    fill.addColorStop(0.38, '#ffd18c');
-    fill.addColorStop(0.76, '#ffad8799');
-    fill.addColorStop(1, '#ffad8700');
-    ctx.fillStyle = fill;
-    ctx.globalAlpha = fade * 0.7;
-    ctx.beginPath();
-    ctx.moveTo(shot.size * 0.4, -thick * 0.3);
-    ctx.bezierCurveTo(
-      length * 0.3,
-      tip * 0.1 - thick,
-      length * 0.7,
-      tip + thick,
-      length,
-      tip - thick * 0.8,
-    );
-    ctx.bezierCurveTo(
-      length * 0.76,
-      tip + thick * 1.5,
-      length * 0.45,
-      tip - thick * 0.6,
-      shot.size * 0.4,
-      thick * 0.3,
-    );
-    ctx.fill();
-  }
-  ctx.globalAlpha = fade * 0.85;
-  dot(ctx, shot.size * 0.48, 0, shot.size * 0.055, '#fff8d8');
   ctx.restore();
 }
 function smallImpact(
@@ -451,7 +333,7 @@ function smallImpact(
   }
   ctx.restore();
 }
-function magicCircle(
+export function paintSproutMagicCircle(
   ctx: CanvasRenderingContext2D,
   aura: StarstormAura,
   now: number,
@@ -706,24 +588,29 @@ export function paintCompanionCombat(
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  paintCometDashes(ctx, combat.dashes, now, reduced);
   for (const aura of combat.auras) {
-    if (aura.kind === 'starstorm') magicCircle(ctx, aura, now, reduced);
+    if (aura.kind === 'starstorm')
+      paintSproutMagicCircle(ctx, aura, now, reduced);
     else nova(ctx, aura, now, width, height, reduced);
   }
   for (const wave of combat.waves)
     shockwave(ctx, wave, now, width, height, reduced);
   for (const shot of combat.attacks) {
     if (now < shot.start) continue;
-    if (shot.kind === 'laser') laser(ctx, shot, now, width, height, reduced);
-    else if (shot.kind === 'flame') flame(ctx, shot, now, reduced);
+    if (shot.kind === 'laser')
+      paintCompanionLaser(ctx, shot, now, width, height, reduced);
+    else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now, reduced);
     else if (shot.kind === 'seeker') seeker(ctx, shot, now, reduced);
     else water(ctx, shot, now);
   }
   for (const blast of combat.blasts) {
-    const p = clamp(
-      (now - blast.start) / (blast.kind === 'seeker' ? 850 : 450),
-    );
+    const p = clamp((now - blast.start) / combatImpactDuration(blast.kind));
     if (p >= 1) continue;
+    if (blast.kind === 'dash') {
+      paintDashImpact(ctx, blast, p, reduced);
+      continue;
+    }
     if (blast.kind !== 'seeker') {
       smallImpact(ctx, blast, p, reduced);
       continue;
@@ -736,7 +623,7 @@ export function paintCompanionCombat(
     glow.addColorStop(0, '#fffbd2aa');
     glow.addColorStop(0.25, '#caffdf66');
     glow.addColorStop(1, '#91ffe000');
-    ctx.globalAlpha = (1 - p) * 0.8;
+    ctx.globalAlpha = (1 - p) * 0.95;
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, tau);
@@ -751,7 +638,7 @@ export function paintCompanionCombat(
     for (let ring = 0; ring < 3; ring++) {
       ctx.globalAlpha = (1 - p) * (ring ? 0.4 : 0.85);
       ctx.strokeStyle = ring % 2 ? '#fff2bb' : color;
-      ctx.lineWidth = 2.4 * (1 - p) + 0.3;
+      ctx.lineWidth = 3.4 * (1 - p) + 0.4;
       ctx.beginPath();
       ctx.ellipse(
         0,
@@ -769,7 +656,7 @@ export function paintCompanionCombat(
         radius = r * (0.75 + (n % 3) * 0.17);
       ctx.globalAlpha = (1 - p) * 0.9;
       ctx.strokeStyle = n % 3 ? color : '#fff1b9';
-      ctx.lineWidth = n % 3 ? 1 : 1.8;
+      ctx.lineWidth = n % 3 ? 1.3 : 2.5;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * radius * 0.7, Math.sin(a) * radius * 0.7);
       ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
@@ -785,5 +672,6 @@ export function paintCompanionCombat(
     }
     ctx.restore();
   }
+  paintVerdantShields(ctx, combat.shields, now, reduced);
   ctx.restore();
 }

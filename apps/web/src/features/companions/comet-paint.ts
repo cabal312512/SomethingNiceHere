@@ -1,5 +1,43 @@
 import type { CompanionParticle } from './companion-effects';
 
+type Point = { x: number; y: number };
+const strands = [
+  { offset: 0, length: 1, width: 7, alpha: 0.12, color: '#d6c8ff' },
+  { offset: 0, length: 1, width: 1.9, alpha: 0.95, color: '#fff4e0' },
+  { offset: -4, length: 0.88, width: 1.05, alpha: 0.62, color: '#d2bcff' },
+  { offset: 4, length: 0.76, width: 1.1, alpha: 0.65, color: '#d7edff' },
+  { offset: -8, length: 0.57, width: 0.7, alpha: 0.4, color: '#e6d7ff' },
+  { offset: 8, length: 0.43, width: 0.7, alpha: 0.45, color: '#fff0cc' },
+] as const;
+const makePoints = () => Array.from({ length: 30 }, () => ({ x: 0, y: 0 }));
+type TrailGeometry = {
+  points: Point[];
+  rail: Point[];
+  midpoints: Point[];
+  count: number;
+};
+// Particle ownership bounds this scratch memory; it disappears with the ribbon.
+const trailGeometry = new WeakMap<CompanionParticle, TrailGeometry>();
+const fadeColor = (color: string, t: number) =>
+  color +
+  Math.round(Math.pow(Math.max(0, 1 - t), 0.75) * 255)
+    .toString(16)
+    .padStart(2, '0');
+const strandStops = [29, 30].map((count) =>
+  strands.map((strand) => {
+    const end = Math.max(3, Math.floor((count - 1) * strand.length));
+    return Array.from({ length: Math.floor(end / 5) + 1 }, (_, segment) => {
+      const start = segment * 5,
+        stop = Math.min(end, start + 4);
+      return {
+        from: fadeColor(strand.color, start / (end + 1)),
+        to: fadeColor(strand.color, (stop + 1) / (end + 1)),
+        flat: fadeColor(strand.color, (start + stop + 1) / (2 * (end + 1))),
+      };
+    });
+  }),
+);
+
 /** Follow the shortest angular arc, and ease length independently of speed noise. */
 export function advanceCometTrail(p: CompanionParticle, dt: number) {
   const target = p.cometTrail;
@@ -24,43 +62,54 @@ export function advanceCometTrail(p: CompanionParticle, dt: number) {
 
 /** Sample the actual flight path, so a long tail bends behind a turn instead of pivoting as a rigid beam. */
 function trailPoints(p: CompanionParticle) {
+  let geometry = trailGeometry.get(p);
+  if (!geometry) {
+    geometry = {
+      points: makePoints(),
+      rail: makePoints(),
+      midpoints: makePoints(),
+      count: 0,
+    };
+    trailGeometry.set(p, geometry);
+  }
+  const points = geometry.points,
+    history = p.cometPath;
   const length = p.size * 2,
     skip = (p.cometTrail?.w ?? 48) * 0.48;
-  const history = [
-    { x: p.x, y: p.y },
-    ...(p.cometPath ?? []).slice().reverse(),
-  ];
-  const points: { x: number; y: number }[] = [];
+  let count = 0;
   let walked = 0,
-    previous = history[0]!,
+    previous: Point = p,
     nextDistance = skip;
   const spacing = length / 28;
   let direction = p.beamAngle ?? 0;
-  for (let i = 1; i < history.length && walked < length + skip; i++) {
-    const next = history[i]!,
+  for (
+    let i = (history?.length ?? 0) - 1;
+    i >= 0 && walked < length + skip;
+    i--
+  ) {
+    const next = history![i]!,
       distance = Math.hypot(next.x - previous.x, next.y - previous.y);
     if (distance < 0.01) continue;
     direction = Math.atan2(previous.y - next.y, previous.x - next.x);
-    while (nextDistance <= walked + distance && points.length < 30) {
+    while (nextDistance <= walked + distance && count < 30) {
       const t = (nextDistance - walked) / distance;
-      points.push({
-        x: previous.x + (next.x - previous.x) * t - p.x,
-        y: previous.y + (next.y - previous.y) * t - p.y,
-      });
+      const point = points[count++]!;
+      point.x = previous.x + (next.x - previous.x) * t - p.x;
+      point.y = previous.y + (next.y - previous.y) * t - p.y;
       nextDistance += spacing;
     }
     walked += distance;
     previous = next;
   }
-  while (points.length < 29) {
+  while (count < 29) {
     const distance = Math.max(0, nextDistance - walked);
-    points.push({
-      x: previous.x - Math.cos(direction) * distance - p.x,
-      y: previous.y - Math.sin(direction) * distance - p.y,
-    });
+    const point = points[count++]!;
+    point.x = previous.x - Math.cos(direction) * distance - p.x;
+    point.y = previous.y - Math.sin(direction) * distance - p.y;
     nextDistance += spacing;
   }
-  return points;
+  geometry.count = count;
+  return geometry;
 }
 
 function starPath(ctx: CanvasRenderingContext2D, radius: number, turn = 0) {
@@ -118,59 +167,50 @@ export function paintCometLight(
     }
     return;
   }
-  const points = trailPoints(p);
+  const { points, rail, midpoints, count } = trailPoints(p);
   const alpha = ctx.globalAlpha;
   // One bright spine, two quiet rails and two shorter hairlines share one path.
-  const strands = [
-    { offset: 0, length: 1, width: 7, alpha: 0.12, color: '#d6c8ff' },
-    { offset: 0, length: 1, width: 1.9, alpha: 0.95, color: '#fff4e0' },
-    { offset: -4, length: 0.88, width: 1.05, alpha: 0.62, color: '#d2bcff' },
-    { offset: 4, length: 0.76, width: 1.1, alpha: 0.65, color: '#d7edff' },
-    { offset: -8, length: 0.57, width: 0.7, alpha: 0.4, color: '#e6d7ff' },
-    { offset: 8, length: 0.43, width: 0.7, alpha: 0.45, color: '#fff0cc' },
-  ];
-  for (const strand of strands) {
-    const end = Math.max(3, Math.floor((points.length - 1) * strand.length));
+  for (let strandIndex = 0; strandIndex < strands.length; strandIndex++) {
+    const strand = strands[strandIndex]!;
+    const end = Math.max(3, Math.floor((count - 1) * strand.length));
     ctx.lineWidth = strand.width;
     ctx.globalAlpha = alpha * strand.alpha;
-    const rail: { x: number; y: number }[] = [];
     for (let i = 0; i <= end; i++) {
       const point = points[i]!,
-        next = points[Math.min(i + 1, points.length - 1)]!;
+        next = points[Math.min(i + 1, count - 1)]!;
       const a = Math.atan2(next.y - point.y, next.x - point.x),
         spread = Math.sin((i / end) * Math.PI) * strand.offset;
       const x = point.x - Math.sin(a) * spread,
         y = point.y + Math.cos(a) * spread;
-      rail.push({ x, y });
+      const vertex = rail[i]!;
+      vertex.x = x;
+      vertex.y = y;
     }
-    const midpoint = (
-      a: { x: number; y: number },
-      b: { x: number; y: number },
-    ) => ({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
+    for (let i = 0; i < end; i++) {
+      const a = rail[i]!,
+        b = rail[i + 1]!,
+        point = midpoints[i]!;
+      point.x = (a.x + b.x) * 0.5;
+      point.y = (a.y + b.y) * 0.5;
+    }
     // Fade by distance along the path, not by its bounding chord: a looping
     // trail must not blink out when its two ends happen to meet.
     for (let start = 0; start <= end; start += 5) {
       const stop = Math.min(end, start + 4);
-      const from =
-        start === 0 ? rail[0]! : midpoint(rail[start - 1]!, rail[start]!);
-      const to =
-        stop === end ? rail[end]! : midpoint(rail[stop]!, rail[stop + 1]!);
-      const colorAt = (t: number) =>
-        strand.color +
-        Math.round(Math.pow(Math.max(0, 1 - t), 0.75) * 255)
-          .toString(16)
-          .padStart(2, '0');
+      const from = start === 0 ? rail[0]! : midpoints[start - 1]!;
+      const to = stop === end ? rail[end]! : midpoints[stop]!;
+      const stops = strandStops[count - 29]![strandIndex]![start / 5]!;
       if (Math.hypot(to.x - from.x, to.y - from.y) > 1) {
         const fade = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
-        fade.addColorStop(0, colorAt(start / (end + 1)));
-        fade.addColorStop(1, colorAt((stop + 1) / (end + 1)));
+        fade.addColorStop(0, stops.from);
+        fade.addColorStop(1, stops.to);
         ctx.strokeStyle = fade;
-      } else ctx.strokeStyle = colorAt((start + stop + 1) / (2 * (end + 1)));
+      } else ctx.strokeStyle = stops.flat;
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       for (let i = start; i <= stop; i++) {
         const control = rail[i]!,
-          next = i === end ? control : midpoint(control, rail[i + 1]!);
+          next = i === end ? control : midpoints[i]!;
         ctx.quadraticCurveTo(control.x, control.y, next.x, next.y);
       }
       ctx.stroke();

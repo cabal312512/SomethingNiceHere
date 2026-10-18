@@ -1,0 +1,216 @@
+import type { CompanionCombat } from '../companion-combat';
+import {
+  clamp,
+  combatKnockback,
+  type Combatant,
+  type CombatKind,
+  type CombatPoint,
+} from './model';
+
+export type BattleSpace = {
+  width: number;
+  height: number;
+  reduced: boolean;
+  project(point: CombatPoint, size: number): CombatPoint;
+};
+const profiles = {
+  sprout: { speed: 690, response: 5.5, think: 300 },
+  comet: { speed: 1250, response: 11, think: 270 },
+  ember: { speed: 340, response: 2.4, think: 360 },
+} as const;
+
+/** One brain per fighter: shared abilities, independent decisions and movement memory. */
+export class CombatFighter {
+  private get profile() {
+    return this.kind === 'sprout'
+      ? profiles.sprout
+      : this.kind === 'comet'
+        ? profiles.comet
+        : this.kind === 'ember'
+          ? profiles.ember
+          : undefined;
+  }
+  mode: 'pursue' | 'evade' | 'casting' | 'striking' = 'pursue';
+  private nextThink = 0;
+  private nextMajor: number;
+  private nextDodge = 0;
+  private lastEvade = 0;
+  private dodge: CombatPoint = { x: 0, y: 0 };
+  private side = 1;
+  private nextCometUltimate: 'nova' | 'crossfire';
+  private impulse: CombatPoint = { x: 0, y: 0 };
+  constructor(
+    readonly kind: CombatKind,
+    now: number,
+    private random: () => number = Math.random,
+  ) {
+    this.nextMajor = now + 6500 + random() * 3500;
+    this.nextCometUltimate = random() < 0.55 ? 'nova' : 'crossfire';
+  }
+  private enemy(self: Combatant, actors: readonly Combatant[]) {
+    return actors
+      .filter((a) => a.team !== self.team)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - self.x, a.y - self.y) -
+          Math.hypot(b.x - self.x, b.y - self.y),
+      )[0];
+  }
+  move(
+    self: Combatant,
+    actors: readonly Combatant[],
+    combat: CompanionCombat,
+    now: number,
+    dt: number,
+    space: BattleSpace,
+  ) {
+    const target = this.enemy(self, actors);
+    if (!target) return;
+    const received = combat.takeImpulse(this.kind);
+    if (received) {
+      this.impulse.x += received.x;
+      this.impulse.y += received.y;
+    }
+    if (combat.isProtected(this.kind, now)) this.impulse.x = this.impulse.y = 0;
+    if (combat.dashes.has(this.kind)) {
+      this.mode = 'striking';
+      return;
+    }
+    this.mode = combat.isCasting(this.kind, now) ? 'casting' : 'pursue';
+    let aim: CombatPoint;
+    if (this.kind === 'comet') {
+      const threat = combat.attacks.find(
+        (s) =>
+          s.team !== self.team &&
+          now >= s.start &&
+          'vx' in s &&
+          Math.hypot(s.x - self.x, s.y - self.y) < self.size * 4.5,
+      );
+      if (now >= this.nextDodge || (threat && now - this.lastEvade > 320)) {
+        this.lastEvade = now;
+        this.side *= -1;
+        this.nextDodge = now + 360 + this.random() * 380;
+        this.dodge = threat
+          ? {
+              x: self.x - Math.sin(threat.angle) * self.size * 3.5 * this.side,
+              y: self.y + Math.cos(threat.angle) * self.size * 3.5 * this.side,
+            }
+          : {
+              x: space.width * (0.25 + this.random() * 0.55),
+              y: space.height * (0.17 + this.random() * 0.65),
+            };
+      }
+      aim = this.dodge;
+      if (this.mode !== 'casting') this.mode = 'evade';
+    } else if (this.kind === 'sprout') {
+      aim = {
+        x: target.x - Math.min(space.width * 0.24, self.size * 7),
+        y: target.y + Math.sin(now * 0.0021) * space.height * 0.18,
+      };
+    } else
+      aim = { x: target.x - self.size * 1.7, y: target.y + self.size * 0.3 };
+    const profile = this.profile;
+    if (!profile) return;
+    const scale = space.width < 700 ? 0.6 : 1;
+    const cast = combat.shields.casting(this.kind, now);
+    const speed =
+      profile.speed *
+      scale *
+      (space.reduced ? 0.16 : 1) *
+      (cast ? 0.2 : this.mode === 'casting' ? 0.65 : 1);
+    const point = space.project(aim, self.size),
+      dx = point.x - self.x,
+      dy = point.y - self.y,
+      distance = Math.hypot(dx, dy) || 1;
+    const blend = 1 - Math.exp(-dt * profile.response),
+      velocity = Math.min(speed, distance * 5);
+    self.vx += ((dx / distance) * velocity - self.vx) * blend;
+    self.vy += ((dy / distance) * velocity - self.vy) * blend;
+    if (cast) self.vy -= self.size * dt * 9;
+    const next = space.project(
+      {
+        x: self.x + (self.vx + this.impulse.x) * dt,
+        y: self.y + (self.vy + this.impulse.y) * dt,
+      },
+      self.size,
+    );
+    self.x = next.x;
+    self.y = next.y;
+    this.impulse.x *= Math.exp(-dt * combatKnockback.decay);
+    this.impulse.y *= Math.exp(-dt * combatKnockback.decay);
+  }
+  decide(
+    self: Combatant,
+    actors: readonly Combatant[],
+    combat: CompanionCombat,
+    now: number,
+    reduced: boolean,
+  ) {
+    if (now < this.nextThink) return;
+    const profile = this.profile;
+    if (!profile) return;
+    this.nextThink = now + profile.think + this.random() * 190;
+    const target = this.enemy(self, actors);
+    if (!target || combat.isCasting(this.kind, now)) return;
+    if (now >= this.nextMajor && this.kind !== 'ember') {
+      const action =
+        this.kind === 'sprout' ? 'starstorm' : this.nextCometUltimate;
+      if (combat.request(action, self, target, now, this.random, reduced)) {
+        this.nextMajor = now + 11500 + this.random() * 6500;
+        if (this.kind === 'comet')
+          this.nextCometUltimate = action === 'nova' ? 'crossfire' : 'nova';
+        return;
+      }
+    }
+    if (this.kind === 'sprout') {
+      const allies = actors.filter(
+        (a) => a.team === self.team && !combat.isProtected(a.kind, now),
+      );
+      const threatened = allies.filter(
+        (a) =>
+          combat.feedback(a.kind, now) === 'hurt' ||
+          combat.isCasting(target.kind, now) ||
+          combat.attacks.some(
+            (shot) => shot.team !== a.team && shot.target === a.kind,
+          ),
+      );
+      if (
+        threatened.length &&
+        this.random() < 0.58 &&
+        combat.request(
+          'shield',
+          self,
+          threatened[
+            Math.min(
+              threatened.length - 1,
+              Math.floor(this.random() * threatened.length),
+            )
+          ]!,
+          now,
+        )
+      )
+        return;
+      if (
+        this.random() < 0.32 &&
+        combat.request('seeker', self, target, now, this.random, reduced)
+      )
+        return;
+      combat.request('water', self, target, now, this.random, reduced);
+    } else if (this.kind === 'comet') {
+      if (this.random() < 0.25 && combat.request('dash', self, target, now))
+        return;
+      combat.request('laser', self, target, now, this.random, reduced);
+    } else if (
+      Math.hypot(target.x - self.x, target.y - self.y) <
+      self.size * 5.5
+    )
+      combat.request('flame', self, target, now, this.random, reduced);
+  }
+  angle(self: Combatant, combat: CompanionCombat, now: number) {
+    const cast = combat.shields.casting(this.kind, now);
+    return cast
+      ? -Math.sin(((now - cast.start) / (cast.end - cast.start)) * Math.PI) *
+          0.22
+      : clamp(self.vx * 0.00025, -0.35, 0.35);
+  }
+}

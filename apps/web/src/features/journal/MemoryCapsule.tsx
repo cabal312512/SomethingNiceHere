@@ -3,7 +3,7 @@ import type { Locale } from '@snh/contracts';
 import { ApiError, api } from '@snh/api-client';
 import {
   companionCatalog,
-  companionKinds,
+  collectibleCompanionKinds,
   emptyHabitat,
   normalizeHabitatState,
   habitatRecordSchema,
@@ -86,6 +86,7 @@ const copy = {
   },
 };
 const translations = {
+  calculator: ['Dian', '静かな計算機', '조용한 계산기'],
   pudding: ['Pudding', 'のんびり、甘えん坊', '느긋하고 다정해요'],
   ember: ['Ember', '元気いっぱい', '활발하고 가만있지 못해요'],
   cloud: ['Mallow', 'やさしい空想家', '온화하고 멍때리기를 좋아해요'],
@@ -98,6 +99,7 @@ const translations = {
   sprout: ['Sprout', '好奇心いっぱい、自由', '호기심 많고 자유로워요'],
 } as const;
 const personalities = {
+  calculator: 'Serious · hovering',
   sprout: 'Curious · free',
   pudding: 'Slow · affectionate',
   ember: 'Energetic · restless',
@@ -113,7 +115,7 @@ function guestDraw(state: HabitatState, count = 1): HabitatState {
   const next = normalizeHabitatState(state);
   for (let i = 0; i < count; i++) {
     if (next.draws >= 5) break;
-    const pool = companionKinds.filter(
+    const pool = collectibleCompanionKinds.filter(
       (k) => !next.members.some((m) => m.kind === k),
     );
     let n =

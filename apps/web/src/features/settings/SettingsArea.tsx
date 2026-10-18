@@ -51,6 +51,7 @@ export function SettingsArea({
     }
   }
   function openStatement(next: Statement | null) {
+    if (next) music.playInterlude();
     setStatement(next);
     onOverlayChange(next !== null);
   }
@@ -78,16 +79,43 @@ export function SettingsArea({
         >
           <div className="preferences-topline">
             <span>{view === 'contact' ? t.contact : t.settings}</span>
-            <button
-              type="button"
-              className="preferences-close"
-              aria-label={view === 'contact' ? t.back : t.close}
-              onClick={() =>
-                void change(view === 'contact' ? 'settings' : 'closed')
-              }
-            >
-              <Icon name={view === 'contact' ? 'back' : 'close'} size={14} />
-            </button>
+            <div className="preferences-heading-actions">
+              {view === 'settings' && (
+                <div className="preferences-language" aria-label={t.language}>
+                  <Icon name="globe" size={13} />
+                  {languages.map((language) => (
+                    <a
+                      href={localePath(language.value) + '?place=plaza'}
+                      key={language.value}
+                      lang={language.lang}
+                      hrefLang={language.lang}
+                      aria-label={language.label}
+                      aria-current={
+                        locale === language.value ? 'true' : undefined
+                      }
+                    >
+                      {language.value === 'zh'
+                        ? '中'
+                        : language.value === 'ja'
+                          ? '日'
+                          : language.value === 'ko'
+                            ? '한'
+                            : 'EN'}
+                    </a>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                className="preferences-close"
+                aria-label={view === 'contact' ? t.back : t.close}
+                onClick={() =>
+                  void change(view === 'contact' ? 'settings' : 'closed')
+                }
+              >
+                <Icon name={view === 'contact' ? 'back' : 'close'} size={14} />
+              </button>
+            </div>
           </div>
           {view === 'contact' ? (
             <div className="contact-card-content">
@@ -138,6 +166,9 @@ export function SettingsArea({
                   role="switch"
                   aria-checked={music.enabled}
                   aria-label={t.music}
+                  title={
+                    music.status === 'unavailable' ? undefined : t[music.status]
+                  }
                   onClick={() =>
                     music.setPreferences({ enabled: !music.enabled })
                   }
@@ -167,32 +198,11 @@ export function SettingsArea({
                     }
                   />
                   {music.status !== 'unavailable' && (
-                    <small role="status">{t[music.status]}</small>
+                    <small className="sr-only" role="status">
+                      {t[music.status]}
+                    </small>
                   )}
                 </div>
-              </div>
-              <div className="preferences-language" aria-label={t.language}>
-                <Icon name="globe" size={15} />
-                {languages.map((language) => (
-                  <a
-                    href={localePath(language.value) + '?place=plaza'}
-                    key={language.value}
-                    lang={language.lang}
-                    hrefLang={language.lang}
-                    aria-label={language.label}
-                    aria-current={
-                      locale === language.value ? 'true' : undefined
-                    }
-                  >
-                    {language.value === 'zh'
-                      ? '中'
-                      : language.value === 'ja'
-                        ? '日'
-                        : language.value === 'ko'
-                          ? '한'
-                          : 'EN'}
-                  </a>
-                ))}
               </div>
               <button
                 type="button"

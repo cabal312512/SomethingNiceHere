@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { journalDaySchema } from './journal';
 
-export const companionKinds = [
+export const collectibleCompanionKinds = [
   'sprout',
   'pudding',
   'ember',
@@ -13,11 +13,20 @@ export const companionKinds = [
   'comet',
   'lantern',
 ] as const;
+export const companionKinds = [
+  ...collectibleCompanionKinds,
+  'calculator',
+] as const;
 export type CompanionKind = (typeof companionKinds)[number];
+/** Relative physical size; UI portraits keep their own fixed frames. */
+export function companionSize(kind: CompanionKind, base: number) {
+  return base * (kind === 'cloud' ? 1.4 : 1);
+}
 export const defaultFlyingCompanions: readonly CompanionKind[] = [
   'sprout',
   'cloud',
   'comet',
+  'calculator',
 ];
 export const companionPartners: Partial<Record<CompanionKind, CompanionKind>> =
   {
@@ -125,6 +134,16 @@ export const companionCatalog = {
     hp: 860,
     rare: false,
   },
+  calculator: {
+    name: '小电',
+    color: '#bfd5f2',
+    shade: '#7b95bd',
+    weight: 0,
+    personality: '严肃 · 悬停',
+    description: '屏幕里藏着眼神的小计算器，靠蓝色推进光悬浮，不会自行游走。',
+    hp: 1100,
+    rare: false,
+  },
 } as const;
 
 export const legacyCompanionHP: Record<CompanionKind, number> = {
@@ -138,6 +157,7 @@ export const legacyCompanionHP: Record<CompanionKind, number> = {
   plum: 12000,
   comet: 14000,
   lantern: 16000,
+  calculator: 18000,
 };
 export const sproutTints = [
   { main: '#53ddc4', shade: '#258aa6' },

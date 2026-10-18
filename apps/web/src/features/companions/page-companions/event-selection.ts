@@ -6,6 +6,7 @@ export const pageEventChoices = [
   { id: 'endless-chase', weight: 1 },
   { id: 'brothers-tug', weight: 1 },
   { id: 'companion-battle', weight: 1 },
+  { id: 'cloud-patrol', weight: 1 },
 ] as const;
 export type PageEventId = (typeof pageEventChoices)[number]['id'];
 export const pageEventCasts = {
@@ -13,6 +14,7 @@ export const pageEventCasts = {
   'endless-chase': ['comet', 'sprout', 'cloud'],
   'brothers-tug': ['pebble', 'tide', 'comet', 'sprout'],
   'companion-battle': ['sprout', 'ember', 'comet'],
+  'cloud-patrol': ['sprout', 'cloud'],
 } as const satisfies Record<PageEventId, readonly CompanionKind[]>;
 
 export function choosePageEvent(random: () => number = Math.random) {

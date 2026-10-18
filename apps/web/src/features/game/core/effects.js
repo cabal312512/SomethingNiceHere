@@ -1,5 +1,6 @@
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math, config } from './config.js';
+import { compactLivingParticles } from '../../../lib/particle-buffer';
 
 const { rand, pick, clamp } = math;
 class Effects {
@@ -66,12 +67,13 @@ class Effects {
     if (!this.reduced) this.shake = Math.min(3, Math.max(n * 0.4, this.shake));
   }
   update(dt, h) {
+    const drag = Math.exp(-1.4 * dt);
     for (const p of this.particles) {
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += 380 * dt;
-      p.vx *= Math.exp(-1.4 * dt);
+      p.vx *= drag;
       p.angle += p.spin * dt;
       if (p.y > h - 17 && p.vy > 0) {
         p.y = h - 17;
@@ -79,21 +81,21 @@ class Effects {
         p.vx *= 0.6;
       }
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    compactLivingParticles(this.particles);
     for (const r of this.rings) {
       r.t += dt;
       r.life -= dt;
     }
-    this.rings = this.rings.filter((r) => r.life > 0);
+    compactLivingParticles(this.rings);
     for (const t of this.texts) {
       t.life -= dt;
       t.y -= 33 * dt;
     }
-    this.texts = this.texts.filter((t) => t.life > 0);
+    compactLivingParticles(this.texts);
     for (const l of this.lines) l.life -= dt;
-    this.lines = this.lines.filter((l) => l.life > 0);
+    compactLivingParticles(this.lines);
     for (const s of this.smears) s.life -= dt;
-    this.smears = this.smears.filter((s) => s.life > 0).slice(-25);
+    compactLivingParticles(this.smears, 25);
     this.shake *= Math.exp(-14 * dt);
   }
   clear() {

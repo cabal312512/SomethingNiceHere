@@ -21,6 +21,7 @@ describe('homepage physical scenes', () => {
     clientHeight: 480,
     style: { setProperty() {} },
     classList: { toggle() {} },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 480 }),
   } as unknown as HTMLElement;
   const make = (scene: CoreScene, snapshot?: CoreSnapshot) =>
     new CoreWorld(
@@ -82,6 +83,110 @@ describe('homepage physical scenes', () => {
     world?.dispose();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+  it('preserves the meadow cloud authored size without stacking the global species scale', () => {
+    world = make('meadow');
+    const cloud = item('actor-cloud'),
+      leaf = item('actor-sprout');
+    expect(cloud.h / leaf.h).toBeCloseTo(156 / 113);
+    expect(cloud.w / cloud.h).toBeCloseTo(210 / 156);
+  });
+  it('sky: five balloons keep the glass suspended until the one-round laser destroys it', () => {
+    world = make('sky');
+    const initial = item('sky-screen');
+    advance(15000);
+    expect(world.activity).toBe('playing');
+    expect(Math.abs(item('sky-screen').y - initial.y)).toBeLessThan(35);
+    expect(Math.abs(item('sky-screen').angle)).toBeLessThan(0.2);
+    expect(
+      world.capture().cues.filter((n) => n >= 100 && n < 108).length,
+    ).toBeGreaterThan(3);
+    advance(20000);
+    expect(world.activity).toBe('done');
+    expect(world.items.has('sky-screen')).toBe(false);
+    expect(world.items.has('actor-comet')).toBe(false);
+    expect(
+      world.capture().items.some((i) => i.fragment?.source === 'sky-screen'),
+    ).toBe(true);
+    expect(world.capture().cues).toContain(128);
+  });
+  it('sky: disturbing the screen cancels the introduction and prevents the star entrance', () => {
+    world = make('sky');
+    advance(5000);
+    const panel = item('sky-screen');
+    world.down(panel.id, panel.x, panel.y);
+    world.up(true);
+    expect(world.activity).toBe('interrupted');
+    expect(item('actor-sprout').bubble).toBe('啊');
+    advance(31000);
+    expect(world.items.has('actor-comet')).toBe(false);
+    expect(world.items.has('sky-screen')).toBe(true);
+  });
+  it('sky: a detached balloon takes away lift and makes the suspended glass fall', () => {
+    world = make('sky');
+    advance(1000);
+    const before = item('sky-screen').y;
+    const balloon = world.items.get('sky-balloon-0')!;
+    balloon.detached = true;
+    let tilt = 0;
+    for (let i = 0; i < 24; i++) {
+      advance(250);
+      tilt = Math.max(tilt, Math.abs(item('sky-screen').angle));
+    }
+    expect(item('sky-screen').y - before).toBeGreaterThan(80);
+    expect(tilt).toBeGreaterThan(0.03);
+    expect(world.activity).toBe('interrupted');
+  });
+  it('sky: popped balloons leave only particles and never persistent fragments', () => {
+    world = make('sky');
+    advance(700);
+    for (let i = 0; i < 5 && world.items.has('sky-balloon-0'); i++) {
+      const balloon = item('sky-balloon-0');
+      world.down(balloon.id, balloon.x, balloon.y);
+      clock += 16;
+      world.move(-180, balloon.y);
+      world.up();
+      advance(500);
+    }
+    expect(world.items.has('sky-balloon-0')).toBe(false);
+    expect(
+      world.capture().items.some((i) => i.fragment?.source === 'sky-balloon-0'),
+    ).toBe(false);
+    expect(world.activity).toBe('interrupted');
+  });
+  it('keeps one sprout owner while transferring between homepage physics adapters', () => {
+    world = make('sky');
+    advance(34000);
+    const leaf = world.items.get('actor-sprout')!;
+    expect(world.canTravelSprout).toBe(true);
+    expect(world.leaveSprout()).toBeDefined();
+    expect(world.sproutOutside).toBe(true);
+    expect(world.world.bodies).not.toContain(leaf.body);
+    expect(world.items.get('actor-sprout')).toBe(leaf);
+    expect(world.leaveSprout()).toBeUndefined();
+    const hp = leaf.hp;
+    advance(1500);
+    expect(world.recallSprout()).toBeDefined();
+    expect(world.sproutOutside).toBe(false);
+    expect(world.world.bodies).not.toContain(leaf.body);
+    advance(1000);
+    expect(world.world.bodies).toContain(leaf.body);
+    expect(leaf.hp).toBe(hp);
+    expect(world.items.get('actor-sprout')).toBe(leaf);
+  });
+  it('sky: grabbing the departing star keeps it with its own disappointed reaction', () => {
+    world = make('sky');
+    advance(30500);
+    const star = item('actor-comet');
+    expect(star).toBeDefined();
+    world.down(star.id, star.x, star.y);
+    expect(item(star.id).bubble).toBe('被逮到了..');
+    expect(item(star.id).expression).toBe('disappointed');
+    world.move(220, 160);
+    world.up();
+    advance(6000);
+    expect(world.items.has('actor-comet')).toBe(true);
+    expect(world.activity).toBe('done');
   });
   it('burrow: the welcome, mushroom landing, closing hatch and rolling guest complete in order', () => {
     world = make('burrow');

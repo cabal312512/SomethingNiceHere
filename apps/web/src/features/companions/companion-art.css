@@ -9,6 +9,71 @@
   animation: companion-lantern-breathe 4.8s ease-in-out infinite;
   transform-origin: 50px 66px;
 }
+.calculator-flight {
+  transform-origin: 50px 86px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calculator-ring-orbit {
+    animation: calculator-orbit 2.8s linear infinite;
+  }
+  .calculator-hover-ring {
+    animation: calculator-ring-float 3.3s ease-in-out infinite;
+  }
+}
+@keyframes calculator-orbit {
+  to {
+    stroke-dashoffset: -74;
+  }
+}
+@keyframes calculator-ring-float {
+  50% {
+    translate: 0 2px;
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calculator-jet {
+    animation: calculator-thrust 1.3s ease-in-out infinite;
+    transform-origin: 50px 86px;
+  }
+  .calculator-spark {
+    animation: calculator-spark 1.7s ease-out infinite;
+  }
+  .calculator-thrust-rings {
+    animation: calculator-rings 1.6s ease-in-out infinite;
+    transform-origin: 50px 86px;
+  }
+  .calculator-hot-core {
+    animation: calculator-thrust 0.8s ease-in-out -0.3s infinite;
+    transform-origin: 50px 86px;
+  }
+  .calculator-spark:nth-last-child(1) {
+    animation-delay: -0.8s;
+  }
+}
+@keyframes calculator-thrust {
+  50% {
+    opacity: 0.65;
+    scale: 0.94 1.12;
+  }
+}
+@keyframes calculator-spark {
+  0% {
+    opacity: 0.8;
+    translate: 0 -3px;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+@keyframes calculator-rings {
+  50% {
+    opacity: 0.4;
+    translate: 0 2px;
+    scale: 0.94 1.06;
+  }
+}
 .companion-lantern .companion-lamp-light {
   animation: companion-lantern-light 5s ease-in-out infinite;
 }

@@ -233,6 +233,21 @@ describe('explicit companion combat abilities', () => {
     expect(wave.hit.has('sprout')).toBe(true);
     expect(wave.hit.has('ember')).toBe(true);
     expect(wave.hit.has('comet')).toBe(false);
+    const leftImpulse = combat.takeImpulse(left.kind)!;
+    const rightImpulse = combat.takeImpulse(right.kind)!;
+    expect(leftImpulse.x).toBeLessThan(0);
+    expect(leftImpulse.y).toBeLessThan(0);
+    expect(rightImpulse.x).toBeGreaterThan(0);
+    expect(rightImpulse.y).toBeGreaterThan(0);
+    expect(Math.hypot(leftImpulse.x, leftImpulse.y)).toBeGreaterThan(
+      left.size * 20,
+    );
+    expect(Math.hypot(rightImpulse.x, rightImpulse.y)).toBeGreaterThan(
+      right.size * 20,
+    );
+    combat.step(0.016, 4950, actors, particles, () => 0.5, false, viewport);
+    expect(combat.takeImpulse(left.kind)).toBeUndefined();
+    expect(combat.takeImpulse(right.kind)).toBeUndefined();
     combat.stop();
     combat.step(0.016, 5000, actors, particles, () => 0.5, false, viewport);
     expect(combat.waves).toHaveLength(0);

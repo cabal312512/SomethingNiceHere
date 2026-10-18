@@ -18,6 +18,8 @@ export type IdleDialogue = {
   reply?: { actor: CompanionKind; line: WorldLine };
 };
 export const sceneIdleDialogue: Record<CoreScene, IdleDialogue[]> = {
+  pond: [],
+  sky: [],
   burrow: [
     {
       actor: 'lantern',

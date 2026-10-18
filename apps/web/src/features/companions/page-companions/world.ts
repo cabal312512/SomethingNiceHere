@@ -1,13 +1,16 @@
+import { hoverCalculator } from '../calculator-behavior';
 import { Physics, type Body } from '../../game/core/physics.js';
 import { pinRigidBody } from '../../game/core/rigid-grip.js';
 import type { CompanionKind } from '@snh/contracts/companions';
 import {
   defaultFlyingCompanions,
   companionCatalog,
+  companionSize,
 } from '@snh/contracts/companions';
 import { CompanionRope } from '../companion-rope';
 import { pageEventCasts, type PageEventId } from './event-selection';
 import { CompanionBattle } from './battle-event';
+import { CloudPatrol } from './cloud-patrol.ts';
 import {
   BrothersTug,
   EndlessChase,
@@ -45,6 +48,7 @@ export type PageSurface = {
   scene?: 'gacha' | 'workshop';
 };
 export const workshopPageCast = ['sprout', 'cloud', 'comet'] as const;
+export const homePageCast = ['sprout'] as const;
 type Plan = {
   mode: 'tour' | 'loop' | 'hover' | 'perimeter';
   until: number;
@@ -115,6 +119,9 @@ export class PageCompanionWorld {
   get eventStage() {
     return this.script?.stage;
   }
+  get activeSkills() {
+    return this.script?.activeSkills ?? [];
+  }
   get controllingSprout() {
     return this.script?.controllingSprout ?? false;
   }
@@ -133,27 +140,33 @@ export class PageCompanionWorld {
   constructor(
     readonly reduced = false,
     private random: () => number = Math.random,
-    mode: 'shared' | 'workshop' = 'shared',
+    mode: 'shared' | 'workshop' | 'home' = 'shared',
     readonly event: PageEventId = 'bring-a-friend',
   ) {
-    this.cast = mode === 'workshop' ? workshopPageCast : pageEventCasts[event];
+    this.cast =
+      mode === 'home'
+        ? homePageCast
+        : mode === 'workshop'
+          ? workshopPageCast
+          : pageEventCasts[event];
     if (mode === 'shared') {
       if (event === 'endless-chase') this.script = new EndlessChase();
       if (event === 'brothers-tug') this.script = new BrothersTug();
       if (event === 'companion-battle') this.script = new CompanionBattle();
+      if (event === 'cloud-patrol') this.script = new CloudPatrol();
     }
-    if (mode === 'workshop') this.phase = 'roam';
+    if (mode !== 'shared') this.phase = 'roam';
     this.physics.gravity = 680;
     this.physics.ceiling = 4;
     this.physics.floorInset = 6;
     this.actors = this.cast.map((kind) => ({
       kind,
       body: this.physics.add(
-        Physics.Body.circle(-90, 50, 20, {
+        Physics.Body.circle(-90, 50, companionSize(kind, 20), {
           bounce: 0.65,
           friction: 0.15,
           group:
-            defaultFlyingCompanions.includes(kind) ||
+            (mode !== 'home' && defaultFlyingCompanions.includes(kind)) ||
             (mode === 'shared' &&
               ((event === 'brothers-tug' && kind === 'pebble') ||
                 (event === 'companion-battle' && kind === 'ember')))
@@ -161,12 +174,13 @@ export class PageCompanionWorld {
               : 0,
         }),
       ),
-      size: 48,
-      visible: kind !== 'plum',
+      size: companionSize(kind, 48),
+      visible: mode !== 'home' && kind !== 'plum',
       expression: 'looking',
       reactionUntil: 0,
       cloud: kind === 'cloud' ? cloudMotion(-90, 50) : undefined,
     }));
+    if (mode === 'home') this.physics.remove(this.actors[0]!.body);
     this.physics.onImpact = (a, b, speed) => {
       for (const cloud of this.actors.filter(
         (i) => i.cloud && (i.body === a || i.body === b),
@@ -227,8 +241,9 @@ export class PageCompanionWorld {
           }),
         ),
       );
-    const size = width < 700 ? 31 : clamp(width * 0.035, 43, 58);
+    const baseSize = width < 700 ? 31 : clamp(width * 0.035, 43, 58);
     for (const actor of this.actors) {
+      const size = companionSize(actor.kind, baseSize);
       actor.body.scale(size / actor.size);
       actor.size = size;
       if (changed && this.phase !== 'intro') {
@@ -239,6 +254,53 @@ export class PageCompanionWorld {
       }
     }
     this.constrain();
+  }
+  get isHolding() {
+    return !!this.grip;
+  }
+  resetHome() {
+    this.release(true);
+    for (const actor of this.actors) {
+      actor.visible = false;
+      this.physics.remove(actor.body);
+    }
+    this.particles.length = 0;
+  }
+  enterHome(from: PagePoint) {
+    const actor = this.actors[0]!;
+    const to = this.randomPosition(actor.size);
+    actor.visible = true;
+    actor.plan = undefined;
+    actor.body.x = to.x;
+    actor.body.y = to.y;
+    actor.body.vx = actor.body.vy = 0;
+    actor.body.sync();
+    this.physics.add(actor.body);
+    actor.appearAt = this.time + 500;
+    actor.expression = 'happy';
+    actor.reactionUntil = this.time + 1000;
+    emitCompanionTransfer(
+      this.particles,
+      from,
+      to,
+      actor.size,
+      'leaf',
+      this.reduced,
+    );
+  }
+  returnHome(to: PagePoint) {
+    const actor = this.actors[0]!;
+    this.release(true);
+    actor.visible = false;
+    this.physics.remove(actor.body);
+    emitCompanionTransfer(
+      this.particles,
+      actor.body,
+      to,
+      actor.size,
+      'leaf',
+      this.reduced,
+    );
   }
   private safe(point: PagePoint, size: number, kind?: CompanionKind) {
     // The gacha retains its own physics world. Only this authored foreground
@@ -592,6 +654,11 @@ export class PageCompanionWorld {
           b.vy -= this.physics.gravity * dt;
         continue;
       }
+      if (actor.kind === 'calculator') {
+        hoverCalculator(b, dt, this.physics.gravity);
+        actor.expression = 'unimpressed';
+        continue;
+      }
       if (actor.kind === 'comet') {
         actor.expression = this.comet.update(
           b,
@@ -865,7 +932,13 @@ export class PageCompanionWorld {
       if (!actor.visible) continue;
       if (actor.cloud?.mode === 'sleep') continue;
       const b = actor.body,
-        sample = { x: b.x, y: b.y, w: actor.size, h: actor.size };
+        sample = {
+          x: b.x,
+          y: b.y,
+          w: actor.size,
+          h: actor.size,
+          expression: actor.expression,
+        };
       this.flourishes.update(
         this.particles,
         b,

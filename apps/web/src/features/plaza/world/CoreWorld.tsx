@@ -39,15 +39,23 @@ const switchLabels: Record<Locale, string> = {
   ja: '場面をランダムに切り替える',
   ko: '장면 무작위 전환',
 };
+const resetLabels: Record<Locale, string> = {
+  zh: '重置当前场景',
+  en: 'Reset current scene',
+  ja: '現在の場面をリセット',
+  ko: '현재 장면 초기화',
+};
 
 export function CoreWorld({
   locale,
   memory,
   suspended = false,
+  engineRef,
 }: {
   locale: Locale;
   memory: RefObject<CoreMemory>;
   suspended?: boolean;
+  engineRef?: RefObject<World | null>;
 }) {
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
@@ -78,14 +86,17 @@ export function CoreWorld({
     );
     engine.paused = paused.current;
     world.current = engine;
+    if (engineRef) engineRef.current = engine;
     return () => {
       engine.up(true);
+      engine.recallSprout(false);
       if (memory.current.generation === generation)
         memory.current.snapshot = engine.capture();
       engine.dispose();
       world.current = null;
+      if (engineRef) engineRef.current = null;
     };
-  }, [memory, reduced, round]);
+  }, [memory, reduced, round, engineRef]);
   useEffect(() => {
     world.current?.setLocale(locale);
   }, [locale]);
@@ -107,6 +118,14 @@ export function CoreWorld({
     world.current?.up(cancel);
     if (host.current?.hasPointerCapture(id))
       host.current.releasePointerCapture(id);
+  };
+  const restart = (scene: CoreScene) => {
+    release(true);
+    memory.current = {
+      generation: memory.current.generation + 1,
+      selectedScene: scene,
+    };
+    setRound((value) => value + 1);
   };
   return (
     <div
@@ -146,16 +165,11 @@ export function CoreWorld({
     >
       <button
         type="button"
-        className="core-scene-switch"
+        className="core-scene-control core-scene-switch"
         aria-label={switchLabels[locale]}
-        onClick={() => {
-          release(true);
-          memory.current = {
-            generation: memory.current.generation + 1,
-            selectedScene: anotherScene(world.current?.scene ?? view.scene),
-          };
-          setRound((value) => value + 1);
-        }}
+        onClick={() =>
+          restart(anotherScene(world.current?.scene ?? view.scene))
+        }
       >
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
@@ -169,12 +183,28 @@ export function CoreWorld({
           <circle cx="3" cy="17" r="1" fill="currentColor" />
         </svg>
       </button>
+      <button
+        type="button"
+        className="core-scene-control core-scene-reset"
+        aria-label={resetLabels[locale]}
+        onClick={() => restart(world.current?.scene ?? view.scene)}
+      >
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M4.1 9a8 8 0 1 1-.1 6M3 4v5h5"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
       <div className="core-world-surface" style={{ height: view.height }}>
         <WorldBackdrop scene={view.scene} height={view.height} />
         <canvas className="core-particles" ref={canvas} aria-hidden="true" />
         <div className="core-shadows" aria-hidden="true">
           {view.items
-            .filter((item) => !item.actor)
+            .filter((item) => !item.actor && view.scene !== 'sky')
             .map((item) => (
               <span
                 key={item.id}
@@ -225,6 +255,7 @@ export function CoreWorld({
                     kind={item.actor}
                     expression={item.expression}
                     tone={item.tone}
+                    flying={item.flying}
                   />
                 ) : item.fragment ? (
                   <HabitatArt
@@ -250,6 +281,7 @@ export function CoreWorld({
                     color={item.color}
                     variant={item.variant}
                     expression={item.expression}
+                    sceneHeight={view.height}
                   />
                 ) : null}
               </div>

@@ -51,6 +51,7 @@ export interface AuthoredPageEvent {
   readonly finished: boolean;
   readonly controllingSprout?: boolean;
   readonly ownsCometTrail?: boolean;
+  readonly activeSkills?: readonly string[];
   interact?(time: number): void;
   step(frame: Frame): void;
   paint(ctx: CanvasRenderingContext2D, time: number, reduced: boolean): void;

@@ -1,7 +1,7 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { BurrowProp } from './burrow-layout';
 
-export const coreScenes = ['meadow', 'beach', 'burrow'] as const;
+export const coreScenes = ['meadow', 'beach', 'burrow', 'sky', 'pond'] as const;
 export type CoreScene = (typeof coreScenes)[number];
 
 export function anotherScene(
@@ -14,7 +14,13 @@ export function anotherScene(
 export const groundDepth = 16;
 export type PropKind =
   | BurrowProp
+  | 'sky-screen'
+  | 'sky-balloon'
+  | 'sky-charm'
   | 'house'
+  | 'tree'
+  | 'pond-dock'
+  | 'pond-bucket'
   | 'mill'
   | 'flower'
   | 'cart'
@@ -58,12 +64,15 @@ export type SceneProp = {
 type SceneActor = {
   kind: CompanionKind;
   x: number;
+  /** Final authored scene dimensions, overriding the species defaults. */
   w?: number;
   h?: number;
   sky?: number;
   asleep?: boolean;
 };
 export const sceneActors: Record<CoreScene, SceneActor[]> = {
+  pond: [],
+  sky: [],
   burrow: [],
   meadow: [
     { kind: 'sprout', x: 0.53 },
@@ -78,6 +87,8 @@ export const sceneActors: Record<CoreScene, SceneActor[]> = {
   ],
 };
 export const sceneProps: Record<CoreScene, SceneProp[]> = {
+  pond: [],
+  sky: [],
   burrow: [],
   meadow: [
     {

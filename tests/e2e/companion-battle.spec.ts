@@ -1,7 +1,20 @@
 import { test, expect } from './fixtures';
+import type { Page, Locator } from '@playwright/test';
+async function waitForStage(
+  page: Page,
+  cast: Locator,
+  stage: string,
+  limit = 16000,
+) {
+  for (let elapsed = 0; elapsed < limit; elapsed += 250) {
+    if ((await cast.getAttribute('data-event-stage')) === stage) return;
+    await page.clock.runFor(250);
+  }
+  await expect(cast).toHaveAttribute('data-event-stage', stage);
+}
 
 for (const width of [1440, 390]) {
-  test(`the star nova rotates, accelerates, releases a screen wave and finishes at ${width}`, async ({
+  test(`independent nova and starstorm overlap and release a screen wave at ${width}`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -9,7 +22,13 @@ for (const width of [1440, 390]) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     await page.addInitScript(() => {
-      Math.random = () => 0.7;
+      let value = 0.56;
+      Object.defineProperty(window, 'battleRandom', {
+        set: (next: number) => {
+          value = next;
+        },
+      });
+      Math.random = () => value;
     });
     await page.clock.install();
     await page.goto('/?place=canvas');
@@ -17,25 +36,28 @@ for (const width of [1440, 390]) {
     await expect(cast).toHaveAttribute('data-event', 'companion-battle');
     await expect(cast).toHaveAttribute('data-phase', 'intro');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.clock.runFor(19000);
-    await expect(cast).toHaveAttribute('data-event-stage', 'nova');
+    await page.evaluate(() => {
+      (window as unknown as { battleRandom: number }).battleRandom = 0.3;
+    });
+    await waitForStage(page, cast, 'clashing');
+    await expect(cast).toHaveAttribute('data-active-skills', /nova/);
+    await expect(cast).toHaveAttribute('data-active-skills', /starstorm/);
+    await page.clock.runFor(650);
     await page.screenshot({
       path: `.cache/previews/companion-battle-nova-ring-${width}.png`,
     });
-    await page.clock.runFor(1700);
-    await expect(cast).toHaveAttribute('data-event-stage', 'nova');
+    await page.clock.runFor(2200);
     await page.screenshot({
       path: `.cache/previews/companion-battle-nova-fast-${width}.png`,
     });
-    await page.clock.runFor(950);
+    await page.clock.runFor(1100);
     await page.screenshot({
       path: `.cache/previews/companion-battle-nova-wave-${width}.png`,
     });
-    await page.clock.runFor(1900);
-    await expect(cast).toHaveAttribute('data-event-stage', 'battling');
+    await waitForStage(page, cast, 'battling', 7000);
     expect(errors).toEqual([]);
   });
-  test(`battle attacks, feedback and interaction ceasefire work at ${width}`, async ({
+  test(`rapid crossfire overlaps the leaf ultimate and interaction ends every skill at ${width}`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -43,7 +65,7 @@ for (const width of [1440, 390]) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     await page.addInitScript(() => {
-      Math.random = () => 0.7;
+      Math.random = () => 0.56;
     });
     await page.clock.install();
     await page.goto('/?place=canvas');
@@ -65,8 +87,10 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: `.cache/previews/companion-battle-burst-${width}.png`,
     });
-    await page.clock.runFor(3000);
-    await expect(cast).toHaveAttribute('data-event-stage', 'barrage');
+    await waitForStage(page, cast, 'clashing');
+    await expect(cast).toHaveAttribute('data-active-skills', /crossfire/);
+    await expect(cast).toHaveAttribute('data-active-skills', /starstorm/);
+    await page.clock.runFor(650);
     await page.screenshot({
       path: `.cache/previews/companion-battle-starstorm-${width}.png`,
     });
@@ -79,6 +103,7 @@ for (const width of [1440, 390]) {
     await page.mouse.down();
     await page.clock.runFor(64);
     await expect(cast).toHaveAttribute('data-event-stage', 'surprised');
+    await expect(cast).toHaveAttribute('data-active-skills', '');
     for (const kind of ['sprout', 'ember', 'comet'])
       await expect(cast.locator(`[data-kind="${kind}"] svg`)).toHaveAttribute(
         'data-expression',
@@ -107,7 +132,7 @@ test('the star can cross the gacha card during the tug without being projected t
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(() => {
-    Math.random = () => 0.5;
+    Math.random = () => 0.4;
   });
   await page.clock.install();
   await page.goto('/?place=journal');

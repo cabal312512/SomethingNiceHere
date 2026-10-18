@@ -1,30 +1,13 @@
 import { useId, type CSSProperties } from 'react';
 import './companion-art.css';
+import { CalculatorArt } from './CalculatorArt';
+import type { CompanionExpression } from './companion-expressions';
+export type { CompanionExpression } from './companion-expressions';
 import {
   companionCatalog,
   sproutTints,
   type CompanionKind,
 } from '@snh/contracts/companions';
-export type CompanionExpression =
-  | 'idle'
-  | 'happy'
-  | 'surprised'
-  | 'scared'
-  | 'sleepy'
-  | 'hurt'
-  | 'dizzy'
-  | 'flying'
-  | 'looking'
-  | 'content'
-  | 'excited'
-  | 'yawning'
-  | 'determined'
-  | 'straining'
-  | 'wink'
-  | 'shy'
-  | 'twinkle'
-  | 'glowing'
-  | 'disappointed';
 
 export function CompanionFace({
   expression,
@@ -60,7 +43,14 @@ export function CompanionFace({
             <path d="M77 52q-5 8 0 8t0-8Z" fill="#d4f1ec" stroke="none" />
           </>
         )}
-        {twinkle ? (
+        {expression === 'crying' ? (
+          <>
+            <path d="m30 52 12-3m16 0 12 3M32 59q5-6 10 0m16 0q5-6 10 0" />
+            <path d="M34 63v9m32-9v9" stroke="#a5e6f4" strokeWidth="3.3" />
+          </>
+        ) : expression === 'unimpressed' || expression === 'serious' ? (
+          <path d="M32 59h10m16 0h10" />
+        ) : twinkle ? (
           <path
             d="m37 52 2 5 5 2-5 2-2 5-2-5-5-2 5-2Zm26 0 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"
             fill="#fff4b6"
@@ -162,6 +152,8 @@ export function CompanionFace({
         />
       ) : expression === 'wink' ? (
         <path d="M44 71q6 9 14-1" strokeWidth="1.8" />
+      ) : expression === 'crying' ? (
+        <path d="M43 77q7-12 14 0Z" fill="#c88595" strokeWidth="1.6" />
       ) : disappointed ? (
         <path d="M44 75q6-6 12 0" strokeWidth="1.8" />
       ) : shy ? (
@@ -206,15 +198,17 @@ export function CompanionArt({
   expression = 'idle',
   className = '',
   tone,
+  flying = true,
 }: {
   kind: CompanionKind;
   expression?: CompanionExpression;
   className?: string;
   tone?: number;
+  flying?: boolean;
 }) {
   const id = useId().replaceAll(':', ''),
     c = companionCatalog[kind];
-  const shape: Record<CompanionKind, string> = {
+  const shape: Record<Exclude<CompanionKind, 'calculator'>, string> = {
     sprout:
       'M52 21C47 35 28 43 23 59C16 79 28 94 50 95C73 96 86 81 79 61C75 48 61 35 58 24Q56 17 52 21Z',
     pudding:
@@ -233,6 +227,14 @@ export function CompanionArt({
     lantern:
       'M24 36Q27 26 38 26H64Q76 26 78 39L85 74Q89 93 68 96H33Q12 93 16 76Z',
   };
+  if (kind === 'calculator')
+    return (
+      <CalculatorArt
+        expression={expression}
+        className={className}
+        flying={flying}
+      />
+    );
   return (
     <svg
       className={`companion-art companion-${kind} ${className}`}
@@ -608,7 +610,7 @@ export function CompanionArt({
         )}
         <CompanionFace expression={expression} kind={kind} />
       </g>
-      {kind === 'cloud' && expression === 'sleepy' && (
+      {expression === 'sleepy' && (
         <g
           className="companion-sleep-sign"
           stroke="#f2fcff"

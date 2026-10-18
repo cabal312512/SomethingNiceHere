@@ -1,4 +1,8 @@
-import { companionKinds, type CompanionKind } from '@snh/contracts/companions';
+import {
+  collectibleCompanionKinds,
+  companionSize,
+  type CompanionKind,
+} from '@snh/contracts/companions';
 import { CometFlight } from '../companions/comet-behavior';
 import type { CompanionParticle } from '../companions/companion-effects';
 import { Physics, type Body, type PhysicsPoint } from '../game/core/physics.js';
@@ -66,14 +70,14 @@ export class CompanionRain {
     this.world.gravity = 640;
     this.world.ceiling = -300;
     this.world.floorInset = -250;
-    this.actors = companionKinds.map((kind, index) => ({
+    this.actors = collectibleCompanionKinds.map((kind, index) => ({
       kind,
-      body: Physics.Body.circle(0, -100, 25, {
+      body: Physics.Body.circle(0, -100, companionSize(kind, 25), {
         bounce: 0.58,
         friction: 0.38,
         density: kind === 'pebble' ? 1.5 : 1,
       }),
-      size: 68,
+      size: companionSize(kind, 68),
       spawned: false,
       next: 6000 + index * 600,
       cloud: kind === 'cloud' ? cloudMotion(0, 0) : undefined,
@@ -106,8 +110,9 @@ export class CompanionRain {
         { static: true, bounce: 0.5 },
       ),
     );
-    const size = clamp(width * 0.052, 44, 76);
+    const baseSize = clamp(width * 0.052, 44, 76);
     for (const actor of this.actors) {
+      const size = companionSize(actor.kind, baseSize);
       actor.body.scale(size / actor.size);
       actor.size = size;
       if (actor.spawned) {
@@ -205,8 +210,6 @@ export class CompanionRain {
           this.random,
         );
         actor.flying = true;
-        if (this.particles.length > 100)
-          this.particles.splice(0, this.particles.length - 100);
       }
       if (
         !this.reduced &&

@@ -4,7 +4,7 @@ import type { Locale } from '@snh/contracts';
 import { Dialog } from '../../components/Dialog';
 import { StatementCompanions } from './CompanionRain';
 import { settingsCopy } from './copy';
-import { backgroundMusic } from './music-track';
+import { musicCredits } from './music-track';
 import credits from './credits.generated';
 
 export type Statement = 'credits' | 'musicCredits' | 'copyright';
@@ -19,7 +19,6 @@ export function Statements({
 }) {
   const t = settingsCopy[locale],
     frame = useRef<HTMLDivElement>(null);
-  const track = backgroundMusic;
   return createPortal(
     <Dialog
       title={t[section]}
@@ -80,8 +79,8 @@ export function Statements({
               <i />
               <span>♪</span>
             </div>
-            {track ? (
-              <div className="music-attribution">
+            {musicCredits.map((track) => (
+              <div className="music-attribution" key={track.src}>
                 <h3>{track.title}</h3>
                 <p>{track.artist}</p>
                 <a
@@ -99,11 +98,9 @@ export function Statements({
                   {track.license}
                 </a>
                 {track.attribution && <p>{track.attribution}</p>}
-                <p>{t.musicNote}</p>
               </div>
-            ) : (
-              <p className="statement-empty">{t.musicNote}</p>
-            )}
+            ))}
+            <p className="statement-footnote">{t.musicNote}</p>
           </>
         ) : (
           <>

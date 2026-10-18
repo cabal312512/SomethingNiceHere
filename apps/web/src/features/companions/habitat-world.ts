@@ -1,3 +1,4 @@
+import { hoverCalculator } from './calculator-behavior';
 import {
   driveCompanionRoll,
   isRollingCompanion,
@@ -17,6 +18,7 @@ import {
 import { Physics, type Body } from '../game/core/physics.js';
 import {
   companionCatalog,
+  companionSize,
   normalizeHabitatState,
   sproutTints,
   piecesFor,
@@ -370,8 +372,8 @@ export class HabitatWorld {
   private addMember(member: Companion, at?: { x: number; y: number }) {
     const s = this.scale,
       core = member.kind === 'sprout',
-      w = (member.kind === 'cloud' ? 46 : 38) * s,
-      h = (core ? 47 : 43) * s;
+      w = companionSize(member.kind, 38) * s,
+      h = companionSize(member.kind, core ? 47 : 43) * s;
     const body = new Physics.Body(
       at?.x ?? (member.x / 1000) * this.width,
       at?.y ??
@@ -826,6 +828,14 @@ export class HabitatWorld {
         }
         if (item.type === 'companion' && this.held?.item !== item) {
           const kind = item.member!.kind;
+          if (kind === 'calculator') {
+            hoverCalculator(b, elapsed / 1000, this.world.gravity);
+            if (item.expression !== 'unimpressed') {
+              item.expression = 'unimpressed';
+              updated = true;
+            }
+            continue;
+          }
           if (kind === 'cloud' && item.cloud) {
             const c = item.cloud;
             chooseCloudMotion(c, this.time, this.width, this.height);
@@ -944,6 +954,7 @@ export class HabitatWorld {
                       w: item.w,
                       h: item.h,
                       dashing: item.excursion?.kind === 'dash',
+                      expression: item.expression,
                     },
                     this.time,
                     elapsed,
@@ -1082,7 +1093,15 @@ export class HabitatWorld {
             if (kind === 'sprout' && !this.reduced)
               emitSproutTrail(
                 this.particles,
-                { x: b.x, y: b.y, vx: b.vx, vy: b.vy, w: item.w, h: item.h },
+                {
+                  x: b.x,
+                  y: b.y,
+                  vx: b.vx,
+                  vy: b.vy,
+                  w: item.w,
+                  h: item.h,
+                  expression: item.expression,
+                },
                 this.time,
                 elapsed,
                 hovering,
@@ -1158,14 +1177,26 @@ export class HabitatWorld {
         if (item.excursion)
           paintSproutDash(
             ctx,
-            { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+            {
+              x: item.body.x,
+              y: item.body.y,
+              w: item.w,
+              h: item.h,
+              expression: item.expression,
+            },
             item.excursion,
             this.time,
             this.reduced,
           );
         paintSproutOrbit(
           ctx,
-          { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+          {
+            x: item.body.x,
+            y: item.body.y,
+            w: item.w,
+            h: item.h,
+            expression: item.expression,
+          },
           this.time,
           item.orbit,
         );

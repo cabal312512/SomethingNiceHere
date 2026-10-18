@@ -1,6 +1,6 @@
 import {
   companionCatalog,
-  companionKinds,
+  collectibleCompanionKinds,
   emptyHabitat,
   normalizeHabitatState,
   piecesFor,
@@ -15,7 +15,7 @@ export function chooseCompanion(
   random: () => number = Math.random,
   excluded: ReadonlySet<CompanionKind> = new Set(),
 ) {
-  const pool = companionKinds.filter((k) => !excluded.has(k));
+  const pool = collectibleCompanionKinds.filter((k) => !excluded.has(k));
   if (!pool.length) throw new DomainError('COMPANION_LIMIT', 409);
   let target =
     random() * pool.reduce((n, k) => n + companionCatalog[k].weight, 0);

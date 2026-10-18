@@ -7,14 +7,17 @@ import {
   type ReactNode,
 } from 'react';
 import { MusicController, musicStorageKey } from './music-controller';
-import { backgroundMusic } from './music-track';
+import { backgroundMusic, statementMusic } from './music-track';
 
 const MusicContext = createContext<MusicController | null>(null);
 export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
   const [controller] = useState(
     () =>
-      new MusicController(backgroundMusic, undefined, (value) =>
-        localStorage.setItem(musicStorageKey, value),
+      new MusicController(
+        backgroundMusic,
+        undefined,
+        (value) => localStorage.setItem(musicStorageKey, value),
+        { interlude: statementMusic, startDelayMs: 15000, initialFadeMs: 4500 },
       ),
   );
   useEffect(() => {
@@ -58,5 +61,6 @@ export function useBackgroundMusic() {
   return {
     ...snapshot,
     setPreferences: controller.setPreferences.bind(controller),
+    playInterlude: controller.playInterlude,
   };
 }

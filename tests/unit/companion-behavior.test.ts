@@ -8,11 +8,34 @@ import { CompanionChatter } from '../../apps/web/src/features/companions/compani
 import {
   CompanionFlourishes,
   emitCompanionAccent,
+  emitSproutTrail,
   type CompanionParticle,
 } from '../../apps/web/src/features/companions/companion-effects';
 
 describe('shared companion behaviours', () => {
   const space = { width: 1000, height: 600, floor: 584, gravity: 750 };
+  it('suppresses the shared movement trail during sleep and resumes after waking', () => {
+    const particles: CompanionParticle[] = [],
+      sample = { x: 200, y: 200, w: 60, h: 60, vx: 100, vy: 0 };
+    emitSproutTrail(
+      particles,
+      { ...sample, expression: 'sleepy', dashing: true },
+      1600,
+      16,
+      false,
+      () => 0,
+    );
+    expect(particles).toHaveLength(0);
+    emitSproutTrail(
+      particles,
+      { ...sample, expression: 'happy' },
+      1616,
+      16,
+      false,
+      () => 0,
+    );
+    expect(particles.length).toBeGreaterThan(0);
+  });
   it('keeps the original accents separate from independently scheduled optional effects', () => {
     const particles: CompanionParticle[] = [],
       effects = new CompanionFlourishes(),

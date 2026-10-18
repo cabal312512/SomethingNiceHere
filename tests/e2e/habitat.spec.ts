@@ -219,6 +219,7 @@ for (const batch of [
         plum: 'shy',
         comet: 'twinkle',
         lantern: 'glowing',
+        calculator: 'unimpressed',
       }[kind];
       await page
         .locator('.habitat-roster')

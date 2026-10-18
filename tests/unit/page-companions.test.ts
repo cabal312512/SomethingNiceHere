@@ -41,14 +41,15 @@ describe('page-level companion event', () => {
     expect(choices.filter(Boolean)).toHaveLength(80);
     expect(choices.filter((c) => c === null)).toHaveLength(20);
     expect(choosePageEvent(() => 0.8)).toBeNull();
-    const pool = Array.from({ length: 400 }, (_, i) =>
-      choosePageEvent(() => (i + 0.5) / 400),
+    const pool = Array.from({ length: 500 }, (_, i) =>
+      choosePageEvent(() => (i + 0.5) / 500),
     );
     for (const id of [
       'bring-a-friend',
       'endless-chase',
       'brothers-tug',
       'companion-battle',
+      'cloud-patrol',
     ])
       expect(pool.filter((choice) => choice === id)).toHaveLength(80);
   });
@@ -239,7 +240,13 @@ describe('author-designed shared events', () => {
       const leaf = world.actors.find((a) => a.kind === 'sprout')!;
       expect(fire.body.group).toBe(leaf.body.group);
       advance(world, 2600);
-      expect(world.eventStage).toBe('battling');
+      expect([
+        'battling',
+        'nova',
+        'barrage',
+        'crossfire',
+        'clashing',
+      ]).toContain(world.eventStage);
       const held = world.actors.find((a) => a.kind === kind)!;
       world.grab(kind, held.body);
       world.move({ x: 90, y: 130 }, 0.016);
@@ -273,7 +280,13 @@ describe('author-designed shared events', () => {
           ).toBe(true);
         }
       }
-      expect(world.eventStage).toBe('battling');
+      expect([
+        'battling',
+        'nova',
+        'barrage',
+        'crossfire',
+        'clashing',
+      ]).toContain(world.eventStage);
       expect(world.phase).toBe('intro');
       expect(world.actors.every((a) => a.visible)).toBe(true);
       expect(hurt.has('comet')).toBe(true);
@@ -450,7 +463,12 @@ describe('author-designed shared events', () => {
   });
 });
 it('shares the default flyers, partner relation and a single particle teleport per star flight', () => {
-  expect(defaultFlyingCompanions).toEqual(['sprout', 'cloud', 'comet']);
+  expect(defaultFlyingCompanions).toEqual([
+    'sprout',
+    'cloud',
+    'comet',
+    'calculator',
+  ]);
   expect(companionPartners.ember).toBe('plum');
   expect(companionPartners.plum).toBe('ember');
   const flight = new CometFlight(),

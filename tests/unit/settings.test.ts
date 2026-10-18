@@ -4,6 +4,7 @@ import {
   type MusicTrack,
 } from '../../apps/web/src/features/settings/music-controller';
 import { CompanionRain } from '../../apps/web/src/features/settings/companion-rain';
+import { paintCompanionParticles } from '../../apps/web/src/features/companions/companion-effects';
 import { fragmentHidesCracks } from '../../apps/web/src/features/game/core/detail-visibility.js';
 
 const track: MusicTrack = {
@@ -110,6 +111,30 @@ describe('background music lifecycle', () => {
 });
 
 describe('statement companion physics', () => {
+  it('keeps one shared star ribbon with continuous history across rendered frames', () => {
+    const rain = new CompanionRain(false, () => 0.3);
+    rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
+    const particles = rain.particles;
+    let history: object | undefined;
+    let reusedFrames = 0,
+      longestPath = 0;
+    for (let i = 0; i < 600; i++) {
+      rain.step(1 / 60);
+      const living = paintCompanionParticles(null, particles, 1000 / 60);
+      expect(living).toBe(particles);
+      const ribbons = particles.filter((p) => p.cometTrail);
+      expect(ribbons.length).toBeLessThanOrEqual(1);
+      if (ribbons.length) {
+        if (ribbons[0]!.cometPath === history) reusedFrames++;
+        history = ribbons[0]!.cometPath;
+        longestPath = Math.max(longestPath, ribbons[0]!.cometPath!.length);
+      }
+    }
+    expect(rain.particles).toBe(particles);
+    expect(reusedFrames).toBeGreaterThan(100);
+    expect(longestPath).toBeGreaterThan(20);
+    expect(particles.filter((p) => p.portal)).toHaveLength(0);
+  });
   function create() {
     const rain = new CompanionRain(true, () => 0.5);
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });

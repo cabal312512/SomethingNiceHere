@@ -1,6 +1,10 @@
 import type { CompanionKind } from '@snh/contracts/companions';
+import type { CompanionExpression } from './companion-expressions';
 import type { SproutExcursion } from './sprout-behavior';
+import { compactLivingParticles } from '../../lib/particle-buffer';
 import { paintCometLight, advanceCometTrail } from './comet-paint';
+import { emitCalculatorTouch } from './calculator-effects';
+import { paintElectricSpark } from './combat/electric-paint';
 import {
   paintCompanionFlourish,
   type CompanionFlourish,
@@ -42,6 +46,7 @@ export type CompanionParticle = {
   delay?: number;
   dash?: boolean;
   chip?: boolean;
+  electric?: boolean;
   ringAspect?: number;
   lineWidth?: number;
   flourish?: CompanionFlourish;
@@ -53,6 +58,7 @@ export type EffectSample = {
   w: number;
   h: number;
   angle?: number;
+  expression?: CompanionExpression;
 };
 /** Water gathers before launch, then leaves a tapered wake behind the character. */
 export function paintSproutDash(
@@ -62,6 +68,7 @@ export function paintSproutDash(
   time: number,
   reduced = false,
 ) {
+  if (sample.expression === 'sleepy') return;
   if (state.kind !== 'dash' || time < state.start || time >= state.end) return;
   const progress = (time - state.start) / (state.end - state.start),
     angle = Math.atan2(
@@ -407,6 +414,54 @@ export function emitSunExplosion(
   }
 }
 /** A short flash, expanding ring and a few chips; cosmetic, with no damage. */
+/** A soft inflated object pops into light and dots, never splinters. */
+export function emitBalloonPop(
+  particles: CompanionParticle[],
+  sample: EffectSample,
+  color: string,
+  reduced = false,
+  random: () => number = Math.random,
+) {
+  const still = {
+    x: sample.x,
+    y: sample.y,
+    vx: 0,
+    vy: 0,
+    star: false,
+    gravity: 0,
+  };
+  particles.push(
+    {
+      ...still,
+      color: '#fff7e7',
+      life: 160,
+      max: 160,
+      size: sample.w * 1.1,
+      flare: true,
+      opacity: 0.9,
+    },
+    {
+      ...still,
+      color,
+      life: 480,
+      max: 480,
+      size: 3,
+      ring: true,
+      ringGrowth: sample.w * 1.15,
+      lineWidth: 1.8,
+      opacity: 0.85,
+    },
+  );
+  emitCompanionBurst(
+    particles,
+    sample.x,
+    sample.y,
+    color,
+    reduced ? 8 : 24,
+    1.2,
+    random,
+  );
+}
 export function emitObjectImpact(
   particles: CompanionParticle[],
   sample: EffectSample,
@@ -504,6 +559,10 @@ export function paintSproutOrbit(
   state: SproutOrbitState,
   random: () => number = Math.random,
 ) {
+  if (sample.expression === 'sleepy') {
+    state.until = 0;
+    return;
+  }
   if (!state.next) state.next = time + 4500 + random() * 9000;
   if (time > state.next) {
     state.next = time + 16000 + random() * 16000;
@@ -557,6 +616,10 @@ export function emitCompanionAccent(
   reduced = false,
   random: () => number = Math.random,
 ) {
+  if (kind === 'calculator') {
+    emitCalculatorTouch(particles, sample, reduced, random);
+    return;
+  }
   if (reduced) return;
   const b = sample,
     palettes = {
@@ -570,6 +633,7 @@ export function emitCompanionAccent(
       comet: ['#e5d7ff', '#fff2b5'],
       lantern: ['#ffe9a5', '#ffcb80'],
       sprout: ['#a8ecd8', '#e8fff0'],
+      calculator: ['#8dd8ff', '#c3deff'],
     },
     count = kind === 'ember' || kind === 'lantern' ? 6 : 4;
   for (let i = 0; i < count; i++) {
@@ -644,12 +708,18 @@ export function emitSproutSplash(
 }
 export function emitSproutTrail(
   particles: CompanionParticle[],
-  sample: EffectSample & { vx: number; vy: number; dashing?: boolean },
+  sample: EffectSample & {
+    vx: number;
+    vy: number;
+    dashing?: boolean;
+    expression: CompanionExpression;
+  },
   time: number,
   elapsed: number,
   hovering: boolean,
   random: () => number = Math.random,
 ) {
+  if (sample.expression === 'sleepy') return;
   if (sample.dashing) {
     if (!hovering) emitCompanionDash(particles, sample, time, elapsed, random);
     return;
@@ -733,17 +803,15 @@ export function paintCompanionParticles(
   particles: CompanionParticle[],
   dt: number,
 ): CompanionParticle[] {
-  if (!ctx)
-    return particles
-      .map((p) => {
-        const next = { ...p, life: p.life - dt };
-        advanceCometTrail(next, dt);
-        return next;
-      })
-      .filter((p) => p.life > 0)
-      .slice(-300);
-  particles = particles.filter((p) => p.life > 0);
-  if (particles.length > 300) particles.splice(0, particles.length - 300);
+  if (!ctx) {
+    for (const particle of particles) {
+      particle.life -= dt;
+      advanceCometTrail(particle, dt);
+    }
+    return compactLivingParticles(particles, 300);
+  }
+  compactLivingParticles(particles, 300);
+  if (!particles.length) return particles;
   for (const p of particles) {
     p.life -= dt;
     if (p.delay && p.life > p.max) continue;
@@ -751,9 +819,11 @@ export function paintCompanionParticles(
     p.x += (p.vx * dt) / 1000;
     p.y += (p.vy * dt) / 1000;
     p.vy += ((p.gravity ?? 50) * dt) / 1000;
-    ctx.save();
-    ctx.globalAlpha =
+    if (p.life <= 0) continue;
+    const alpha =
       Math.max(0, Math.min(1, (p.life / p.max) * 2)) * (p.opacity ?? 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = p.color;
     ctx.translate(p.x, p.y);
     if (p.portal || (p.comet && p.beam)) {
@@ -785,6 +855,9 @@ export function paintCompanionParticles(
       ctx.beginPath();
       ctx.ellipse(0, 0, p.size * 2, 1.8, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.electric) {
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      paintElectricSpark(ctx, p.size);
     } else if (p.chip) {
       ctx.rotate(Math.atan2(p.vy, p.vx) + (p.max - p.life) * 0.007);
       ctx.fillRect(-p.size * 1.4, -p.size * 0.5, p.size * 2.8, p.size);

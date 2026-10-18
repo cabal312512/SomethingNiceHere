@@ -42,6 +42,7 @@ describe('introductory homepage visits', () => {
   });
   it('switches to a different available scene', () => {
     expect(anotherScene('meadow', () => 0.1)).toBe('beach');
-    expect(anotherScene('beach', () => 0.9)).toBe('burrow');
+    expect(anotherScene('beach', () => 0.5)).toBe('sky');
+    expect(anotherScene('beach', () => 0.9)).toBe('pond');
   });
 });

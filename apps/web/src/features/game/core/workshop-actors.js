@@ -1,3 +1,4 @@
+import { hoverCalculator } from '../../companions/calculator-behavior';
 import {
   driveCompanionRoll,
   isRollingCompanion,
@@ -11,7 +12,7 @@ import {
   steerCloud,
 } from '../../companions/cloud-behavior';
 import { FloatingOpening } from './floating-opening.js';
-import { companionCatalog } from '@snh/contracts/companions';
+import { companionCatalog, companionSize } from '@snh/contracts/companions';
 import { workshopLines } from '../scene-dialogue';
 import { CompanionChatter } from '../../companions/companion-dialogue';
 import {
@@ -63,7 +64,7 @@ export class WorkshopActorWorld {
       const instance = game.companionRoster.get(kind);
       if (instance.placement !== 'inside') return;
       const w = Math.min(
-          size * (kind === 'sprout' ? 1.12 : 1),
+          companionSize(kind, size),
           game.actorSpawns?.[n]?.maxWidth ?? Infinity,
         ),
         h = w * 1.1,
@@ -285,6 +286,11 @@ export class WorkshopActorWorld {
         a.expression = Math.abs(b.omega) > 5 ? 'dizzy' : 'surprised';
         continue;
       }
+      if (a.kind === 'calculator') {
+        hoverCalculator(b, dt, g.world.gravity);
+        a.expression = 'unimpressed';
+        continue;
+      }
       if (a.speechUntil <= time) a.bubble = undefined;
       if (a.scriptPose) {
         const pose = a.scriptPose;
@@ -446,6 +452,7 @@ export class WorkshopActorWorld {
               w: a.w,
               h: a.h,
               dashing: a.excursion?.kind === 'dash',
+              expression: a.expression,
             },
             time * 1000,
             dt * 1000,
@@ -478,7 +485,7 @@ export class WorkshopActorWorld {
         emitCompanionAccent(
           this.particles,
           a.kind,
-          { x: b.x, y: b.y, w: a.w, h: a.h },
+          { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           a.w / 65,
           g.settings.reducedMotion,
         );
@@ -550,7 +557,7 @@ export class WorkshopActorWorld {
       if (a.excursion)
         paintSproutDash(
           ctx,
-          { x: b.x, y: b.y, w: a.w, h: a.h },
+          { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           a.excursion,
           g.time * 1000,
           g.settings.reducedMotion,
@@ -563,7 +570,7 @@ export class WorkshopActorWorld {
         a.orbit ??= { next: g.time * 1000 + 18000, until: 0 };
         paintSproutOrbit(
           ctx,
-          { x: b.x, y: b.y, w: a.w, h: a.h },
+          { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           g.time * 1000,
           a.orbit,
         );
@@ -694,7 +701,7 @@ export class WorkshopActorWorld {
     for (const e of this.actors) {
       const a = e.actor,
         w = Math.min(
-          this.actorSize() * (a.kind === 'sprout' ? 1.12 : 1),
+          companionSize(a.kind, this.actorSize()),
           Number.isFinite(a.maxWidthRatio) ? a.maxWidthRatio * g.W : Infinity,
         );
       e.body.scale(w / a.w);

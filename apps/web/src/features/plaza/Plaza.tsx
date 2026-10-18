@@ -13,7 +13,9 @@ import './relay-entry.css';
 import './small-entry.css';
 import { JournalEntry } from '../journal/JournalEntry';
 import { CoreWorld } from './world/CoreWorld';
-import type { CoreMemory } from './world/core-world';
+import type { CoreMemory, CoreWorld as World } from './world/core-world';
+import PageCompanions from '../companions/page-companions/PageCompanions';
+import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
 import { GameEntry } from '../game/GameEntry.tsx';
 
 export default function Plaza({
@@ -40,6 +42,8 @@ export default function Plaza({
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [settingsOverlay, setSettingsOverlay] = useState(false);
+  const coreEngine = useRef<World | null>(null);
+  const companionsBlocked = usePageCompanionsBlocked();
   const serverOffset = useRef(0);
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
@@ -149,6 +153,7 @@ export default function Plaza({
           <CoreWorld
             locale={locale}
             memory={coreMemory}
+            engineRef={coreEngine}
             suspended={suspended || settingsOverlay}
           />
         </section>
@@ -274,6 +279,7 @@ export default function Plaza({
           </div>
         </section>
       </div>
+      {!companionsBlocked && <PageCompanions page="plaza" home={coreEngine} />}
     </section>
   );
 }

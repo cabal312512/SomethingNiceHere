@@ -215,6 +215,7 @@ it('eases tail turns across the angle wrap and does not snap its length on a spe
   const ribbon = particles.find((p) => p.cometTrail)!;
   const angle = ribbon.beamAngle!,
     size = ribbon.size;
+  const target = ribbon.cometTrail;
   emitCometTrail(
     particles,
     { x: 390, y: 300, w: 48, h: 48, vx: -200, vy: -20 },
@@ -224,6 +225,7 @@ it('eases tail turns across the angle wrap and does not snap its length on a spe
   );
   expect(ribbon.beamAngle).toBe(angle);
   expect(ribbon.size).toBe(size);
+  expect(ribbon.cometTrail).toBe(target);
   advanceCometTrail(ribbon, 16);
   expect(Math.abs(ribbon.beamAngle! - angle)).toBeLessThan(0.05);
   expect(ribbon.size).toBeGreaterThan(ribbon.cometTrail!.length * 0.5);
@@ -231,6 +233,31 @@ it('eases tail turns across the angle wrap and does not snap its length on a spe
   emitCometBlink(particles, { x: 390, y: 300 }, { x: 100, y: 100 }, 48);
   expect(ribbon.cometTrail).toBeUndefined();
   expect(ribbon.life).toBeLessThanOrEqual(140);
+});
+it('keeps the latest live particles in order without replacing the world buffer', () => {
+  const particles: CompanionParticle[] = Array.from(
+    { length: 305 },
+    (_, x) => ({
+      x,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      size: 2,
+      color: '#9ae8dc',
+    star: false,
+      life: x === 304 ? 8 : 1000,
+      max: 1000,
+    }),
+  );
+  const firstRetained = particles[4],
+    lastRetained = particles[303];
+  expect(paintCompanionParticles(null, particles, 16)).toBe(particles);
+  expect(particles).toHaveLength(300);
+  expect(particles[0]).toBe(firstRetained);
+  expect(particles[299]).toBe(lastRetained);
+  expect(particles.every((p) => p.life === 984)).toBe(true);
+  paintCompanionParticles(null, particles, 1000);
+  expect(particles).toHaveLength(0);
 });
 it('keeps tail history through a turn rather than rotating its old path', () => {
   const particles: CompanionParticle[] = [];

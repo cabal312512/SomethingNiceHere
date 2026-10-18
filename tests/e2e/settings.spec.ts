@@ -14,6 +14,56 @@ async function settled(page: Page) {
     .toBe(true);
 }
 
+test('desktop settings fit their card without scrolling at common window sizes', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto('/?place=plaza');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await settled(page);
+  for (const [width, height] of [
+    [1920, 1080],
+    [1440, 900],
+    [1366, 768],
+    [1280, 720],
+    [1093, 614],
+    [1024, 768],
+    [800, 600],
+  ]) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await expect
+      .poll(
+        () =>
+          page.locator('.plaza-preferences').evaluate((panel) => {
+            const content = panel.querySelector('.preferences-content')!,
+              box = panel.getBoundingClientRect();
+            const outside = [
+              ...panel.querySelectorAll('button,a,input'),
+            ].filter((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                r.left < box.left ||
+                r.right > box.right ||
+                r.top < box.top ||
+                r.bottom > box.bottom
+              );
+            });
+            return {
+              vertical: content.scrollHeight - content.clientHeight,
+              horizontal: content.scrollWidth - content.clientWidth,
+              outside: outside.length,
+            };
+          }),
+        { message: `Settings must fit at ${width} × ${height}` },
+      )
+      .toEqual({ vertical: 0, horizontal: 0, outside: 0 });
+    if (width === 1280)
+      await page
+        .locator('.plaza-preferences')
+        .screenshot({ path: '.cache/previews/settings-layout-desktop.png' });
+  }
+});
+
 test('settings merges the two cards, keeps music preferences, and opens the author in place', async ({
   page,
 }) => {
@@ -76,7 +126,7 @@ test('settings merges the two cards, keeps music preferences, and opens the auth
   await expect(panel).not.toContainText('还没有添加音乐');
   await panel.getByRole('switch', { name: '背景音乐' }).click();
   await panel.getByRole('slider', { name: '音乐音量' }).fill('72');
-  await expect(panel.getByRole('switch')).toBeChecked();
+  await expect(panel.getByRole('switch', { name: '背景音乐' })).toBeChecked();
   await panel.getByRole('button', { name: '联系作者', exact: true }).click();
   await expect(panel.locator('img')).toBeVisible();
   await expect(
@@ -95,7 +145,7 @@ test('settings merges the two cards, keeps music preferences, and opens the auth
   await page.reload();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await expect(panel.getByRole('slider')).toHaveValue('72');
-  await expect(panel.getByRole('switch')).toBeChecked();
+  await expect(panel.getByRole('switch', { name: '背景音乐' })).toBeChecked();
   await settled(page);
   await page.screenshot({ path: '.cache/previews/settings-expanded.png' });
   await panel.getByRole('button', { name: '收起设置' }).click();

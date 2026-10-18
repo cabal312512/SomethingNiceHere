@@ -2,139 +2,33 @@ import {
   emitCompanionBurst,
   type CompanionParticle,
 } from './companion-effects';
+import { emitCometBlink } from './comet-effects';
+import { CometDashes } from './combat/dashes';
+import { VerdantShields } from './combat/shields';
+import { createSeeker } from './combat/missiles';
 
-export type CombatKind = 'sprout' | 'comet' | 'ember';
-export type CombatAction =
-  'laser' | 'water' | 'seeker' | 'flame' | 'starstorm' | 'nova';
-export type CombatPoint = { x: number; y: number };
-export type Combatant = CombatPoint & {
-  kind: CombatKind;
-  size: number;
-  vx: number;
-  vy: number;
-  team: number;
-};
-type BaseAttack = CombatPoint & {
-  owner: CombatKind;
-  team: number;
-  target: CombatKind;
-  start: number;
-  angle: number;
-  size: number;
-  hit: Map<CombatKind, number>;
-};
-type RayFields = BaseAttack & {
-  duration: number;
-  range: number;
-};
-export type CombatRay =
-  (RayFields & { kind: 'laser' }) | (RayFields & { kind: 'flame' });
-type MissileFields = BaseAttack & {
-  vx: number;
-  vy: number;
-  previous: CombatPoint;
-  trail: CombatPoint[];
-  launched: boolean;
-  storm?: boolean;
-  end: number;
-  travelled: number;
-  range: number;
-};
-export type CombatMissile =
-  (MissileFields & { kind: 'water' }) | (MissileFields & { kind: 'seeker' });
-export type CombatAttack = CombatRay | CombatMissile;
-export type CombatBlast = CombatPoint & {
-  kind: 'water' | 'seeker' | 'laser' | 'flame';
-  start: number;
-  radius: number;
-};
-type AuraBase = CombatPoint & {
-  owner: CombatKind;
-  target: CombatKind;
-  team: number;
-  size: number;
-  start: number;
-  end: number;
-};
-export type StarstormAura = AuraBase & {
-  kind: 'starstorm';
-  nextVolley: number;
-};
-export type NovaAura = AuraBase & {
-  kind: 'nova';
-  angle: number;
-  previousAngle: number;
-  detonated: boolean;
-  hit: Map<CombatKind, number>;
-};
-export type CombatAura = StarstormAura | NovaAura;
-export type CombatWave = CombatPoint & {
-  owner: CombatKind;
-  team: number;
-  start: number;
-  duration: number;
-  radius: number;
-  previousRadius: number;
-  hit: Set<CombatKind>;
-};
-export const novaTiming = {
-  charge: 500,
-  spin: 3200,
-  wave: 1550,
-  rays: 14,
-} as const;
-export const combatLimits = {
-  attacks: 96,
-  blasts: 12,
-  trailPoints: 28,
-} as const;
-export const combatCooldowns: Record<CombatAction, number> = {
-  laser: 3100,
-  water: 1120,
-  seeker: 6200,
-  flame: 1650,
-  starstorm: 20000,
-  nova: 26000,
-};
-export const laserTiming = { charge: 460, sustain: 1420, fade: 260 } as const;
-const ownerOf: Record<CombatAction, CombatKind> = {
-  laser: 'comet',
-  water: 'sprout',
-  seeker: 'sprout',
-  flame: 'ember',
-  starstorm: 'sprout',
-  nova: 'comet',
-};
-const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-export function segmentDistance(
-  p: CombatPoint,
-  a: CombatPoint,
-  b: CombatPoint,
-) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y;
-  const t = clamp(
-    ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
-    0,
-    1,
-  );
-  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
-}
-/** A ray reaches the viewport edge regardless of cards or distance to the target. */
-export function combatRayLength(
-  from: CombatPoint,
-  angle: number,
-  width: number,
-  height: number,
-) {
-  const dx = Math.cos(angle),
-    dy = Math.sin(angle);
-  const tx =
-    Math.abs(dx) < 1e-8 ? Infinity : ((dx > 0 ? width : 0) - from.x) / dx;
-  const ty =
-    Math.abs(dy) < 1e-8 ? Infinity : ((dy > 0 ? height : 0) - from.y) / dy;
-  return Math.max(0, Math.min(tx, ty)) + 8;
-}
+export * from './combat/model';
+import {
+  combatCooldowns,
+  combatLimits,
+  combatKnockback,
+  combatImpactDuration,
+  laserTiming,
+  novaTiming,
+  ownerOf,
+  clamp,
+  segmentDistance,
+  type CombatKind,
+  type CombatAction,
+  type Combatant,
+  type CombatAttack,
+  type CombatBlast,
+  type CombatAura,
+  type CombatWave,
+  type CombatPoint,
+  type BaseAttack,
+  type NovaAura,
+} from './combat/model';
 
 /** Opt-in abilities only: no ambient scheduler, health changes, or page mutations. */
 export class CompanionCombat {
@@ -142,13 +36,49 @@ export class CompanionCombat {
   readonly blasts: CombatBlast[] = [];
   readonly auras: CombatAura[] = [];
   readonly waves: CombatWave[] = [];
+  readonly dashes = new CometDashes();
+  readonly shields = new VerdantShields();
+  private impulses = new Map<CombatKind, CombatPoint>();
   private cooldowns = new Map<CombatAction, number>();
   private hurt = new Map<CombatKind, number>();
   private flash = new Map<CombatKind, number>();
   private active = true;
   private nextStormBloom = 0;
   isCasting(kind: CombatKind, now: number) {
-    return this.auras.some((aura) => aura.owner === kind && now < aura.end);
+    return (
+      this.auras.some((aura) => aura.owner === kind && now < aura.end) ||
+      this.dashes.has(kind) ||
+      !!this.shields.casting(kind, now)
+    );
+  }
+  isProtected(kind: CombatKind, now: number) {
+    return this.shields.protects(kind, now);
+  }
+  takeImpulse(kind: CombatKind) {
+    const impulse = this.impulses.get(kind);
+    this.impulses.delete(kind);
+    return impulse;
+  }
+  ready(action: CombatAction, now: number) {
+    return (
+      this.active &&
+      !this.isCasting(ownerOf[action], now) &&
+      now >= (this.cooldowns.get(action) ?? 0)
+    );
+  }
+
+  /** An authored volley controls timing, but uses the same missile, hit and defense policy. */
+  launchSeeker(
+    from: Combatant,
+    target: Combatant,
+    now: number,
+    launchAngle?: number,
+  ) {
+    if (!this.active || from.kind !== 'sprout' || from.team === target.team)
+      return false;
+    this.attacks.push(createSeeker(from, target, now, launchAngle));
+    if (this.attacks.length > combatLimits.attacks) this.attacks.shift();
+    return true;
   }
 
   request(
@@ -162,14 +92,30 @@ export class CompanionCombat {
     if (
       !this.active ||
       ownerOf[action] !== from.kind ||
-      from.team === target.team ||
-      ((action === 'water' || action === 'seeker') &&
-        this.isCasting(from.kind, now)) ||
-      (action === 'laser' && this.isCasting(from.kind, now)) ||
-      now < (this.cooldowns.get(action) ?? 0)
+      (action === 'shield'
+        ? from.team !== target.team
+        : from.team === target.team) ||
+      !this.ready(action, now)
     )
       return false;
     this.cooldowns.set(action, now + combatCooldowns[action]);
+    if (action === 'seeker') return this.launchSeeker(from, target, now);
+    if (action === 'shield') {
+      this.shields.grant(from, target, now);
+      this.hurt.delete(target.kind);
+      this.flash.delete(target.kind);
+      this.impulses.delete(target.kind);
+      return true;
+    }
+    if (action === 'dash' || action === 'crossfire') {
+      this.dashes.start(from, target, now, action === 'crossfire');
+      this.attacks.splice(
+        0,
+        this.attacks.length,
+        ...this.attacks.filter((shot) => shot.owner !== from.kind),
+      );
+      return true;
+    }
     if (action === 'starstorm' || action === 'nova') {
       const aura = {
         x: from.x,
@@ -265,7 +211,9 @@ export class CompanionCombat {
   feedback(kind: CombatKind, now: number) {
     return now < (this.hurt.get(kind) ?? 0)
       ? ('hurt' as const)
-      : ('excited' as const);
+      : this.shields.casting(kind, now)
+        ? ('determined' as const)
+        : ('excited' as const);
   }
   flashUntil(kind: CombatKind) {
     return this.flash.get(kind) ?? 0;
@@ -278,10 +226,37 @@ export class CompanionCombat {
     this.hurt.clear();
     this.flash.clear();
     this.cooldowns.clear();
+    this.dashes.clear();
+    this.shields.clear();
+    this.impulses.clear();
   }
-  private strike(target: Combatant, now: number) {
+  private strike(
+    target: Combatant,
+    now: number,
+    source?: CombatPoint,
+    force = 0,
+  ) {
+    if (this.shields.absorb(target, now, source)) return false;
     this.hurt.set(target.kind, now + 420);
     this.flash.set(target.kind, now + 150);
+    if (force && source) {
+      const dx = target.x - source.x,
+        dy = target.y - source.y,
+        distance = Math.hypot(dx, dy) || 1;
+      const impulse = this.impulses.get(target.kind) ?? { x: 0, y: 0 };
+      impulse.x += (dx / distance) * force;
+      impulse.y += (dy / distance) * force;
+      // Several simultaneous effects should not accumulate unbounded velocities.
+      const scale = Math.min(
+        1,
+        (target.size * combatKnockback.limit) /
+          (Math.hypot(impulse.x, impulse.y) || 1),
+      );
+      impulse.x *= scale;
+      impulse.y *= scale;
+      this.impulses.set(target.kind, impulse);
+    }
+    return true;
   }
   private burst(
     kind: CombatBlast['kind'],
@@ -293,21 +268,53 @@ export class CompanionCombat {
     reduced: boolean,
   ) {
     this.blasts.push({ ...point, kind, radius, start: now });
-    const count = reduced ? 3 : kind === 'seeker' ? 28 : 7;
+    const count = reduced
+      ? 3
+      : kind === 'seeker'
+        ? 28
+        : kind === 'dash'
+          ? 15
+          : 7;
     emitCompanionBurst(
       particles,
       point.x,
       point.y,
       kind === 'water' || kind === 'seeker'
         ? '#8cffe1'
-        : kind === 'laser'
+        : kind === 'laser' || kind === 'dash'
           ? '#d6c9ff'
           : '#ffcf8b',
       count,
-      kind === 'seeker' ? 2.4 : 0.65,
+      kind === 'seeker' ? 2.4 : kind === 'dash' ? 1.8 : 0.65,
       random,
     );
     if (this.blasts.length > combatLimits.blasts) this.blasts.shift();
+  }
+  private releaseWave(
+    owner: Combatant,
+    now: number,
+    actors: readonly Combatant[],
+    viewport?: { width: number; height: number },
+  ) {
+    const width =
+      viewport?.width ?? Math.max(1, ...actors.map((a) => a.x + a.size));
+    const height =
+      viewport?.height ?? Math.max(1, ...actors.map((a) => a.y + a.size));
+    this.waves.push({
+      x: owner.x,
+      y: owner.y,
+      owner: owner.kind,
+      team: owner.team,
+      start: now,
+      duration: novaTiming.wave,
+      radius:
+        Math.hypot(
+          Math.max(owner.x, width - owner.x),
+          Math.max(owner.y, height - owner.y),
+        ) + 40,
+      previousRadius: 0,
+      hit: new Set(),
+    });
   }
   private spinNova(
     aura: NovaAura,
@@ -324,26 +331,8 @@ export class CompanionCombat {
     aura.angle = Math.PI * 2 * (progress * 0.5 + progress ** 3 * 4);
     if (progress >= 1 && !aura.detonated) {
       aura.detonated = true;
-      const width =
-        viewport?.width ?? Math.max(1, ...actors.map((a) => a.x + a.size));
-      const height =
-        viewport?.height ?? Math.max(1, ...actors.map((a) => a.y + a.size));
-      const radius =
-        Math.hypot(
-          Math.max(aura.x, width - aura.x),
-          Math.max(aura.y, height - aura.y),
-        ) + 40;
-      this.waves.push({
-        x: aura.x,
-        y: aura.y,
-        owner: aura.owner,
-        team: aura.team,
-        start: now,
-        duration: novaTiming.wave,
-        radius,
-        previousRadius: 0,
-        hit: new Set(),
-      });
+      const owner = actors.find((a) => a.kind === aura.owner)!;
+      this.releaseWave(owner, now, actors, viewport);
       emitCompanionBurst(
         particles,
         aura.x,
@@ -370,7 +359,7 @@ export class CompanionCombat {
         relative >= spacing - tolerance
       ) {
         aura.hit.set(target.kind, now + 300);
-        this.strike(target, now);
+        if (!this.strike(target, now, aura)) continue;
         this.burst(
           'laser',
           target,
@@ -396,9 +385,60 @@ export class CompanionCombat {
     this.blasts.splice(
       0,
       this.blasts.length,
-      ...this.blasts.filter((b) => now - b.start < 900),
+      ...this.blasts.filter(
+        (b) => now - b.start < combatImpactDuration(b.kind),
+      ),
     );
     if (!this.active) return;
+    this.shields.step(actors, now);
+    this.dashes.step(
+      now,
+      actors,
+      viewport ?? {
+        width: Math.max(1, ...actors.map((a) => a.x + a.size)),
+        height: Math.max(1, ...actors.map((a) => a.y + a.size)),
+      },
+      {
+        teleport: (from, to, size) =>
+          emitCometBlink(particles, from, to, size, reduced),
+        impact: (owner, target, direction, final) => {
+          const source = {
+            x: target.x - direction.x * owner.size,
+            y: target.y - direction.y * owner.size,
+          };
+          if (
+            this.strike(
+              target,
+              now,
+              source,
+              owner.size *
+                (final ? combatKnockback.finish : combatKnockback.strike),
+            )
+          )
+            this.burst(
+              'dash',
+              target,
+              owner.size * (final ? 2.6 : 1.65),
+              now,
+              particles,
+              random,
+              reduced,
+            );
+        },
+        finish: (owner) => {
+          this.releaseWave(owner, now, actors, viewport);
+          this.burst(
+            'dash',
+            owner,
+            owner.size * 3,
+            now,
+            particles,
+            random,
+            reduced,
+          );
+        },
+      },
+    );
     this.auras.splice(
       0,
       this.auras.length,
@@ -464,7 +504,10 @@ export class CompanionCombat {
           distance >= wave.previousRadius - target.size * 0.5
         ) {
           wave.hit.add(target.kind);
-          this.strike(target, now);
+          if (
+            !this.strike(target, now, wave, target.size * combatKnockback.wave)
+          )
+            continue;
           this.burst(
             'laser',
             target,
@@ -519,7 +562,7 @@ export class CompanionCombat {
                   across < Math.max(0, along) * 0.84 + radius;
             if (reached) {
               shot.hit.set(target.kind, now + 320);
-              this.strike(target, now);
+              if (!this.strike(target, now, shot)) continue;
               this.burst(
                 shot.kind,
                 target,
@@ -547,7 +590,7 @@ export class CompanionCombat {
         const remaining = Math.max(dt, (shot.end - now) / 1000);
         const blend = clamp(dt / remaining, 0, 1);
         const lead = Math.min(0.12, remaining * 0.12);
-        if (shot.storm && age < 170) {
+        if ((shot.storm && age < 170) || now < (shot.outboundUntil ?? 0)) {
           shot.x += shot.vx * dt;
           shot.y += shot.vy * dt;
         } else {
@@ -558,12 +601,17 @@ export class CompanionCombat {
           now >= shot.end ||
           Math.hypot(shot.x - target.x, shot.y - target.y) < target.size * 0.38
         ) {
-          this.strike(target, now);
-          if (!shot.storm || now >= this.nextStormBloom) {
+          const hit = this.strike(
+            target,
+            now,
+            shot.previous,
+            shot.storm ? 0 : target.size * combatKnockback.seeker,
+          );
+          if (hit && (!shot.storm || now >= this.nextStormBloom)) {
             this.burst(
               'seeker',
               target,
-              target.size * (shot.storm ? 2.8 : 2.3),
+              target.size * (shot.storm ? 2.8 : 3),
               now,
               particles,
               random,
@@ -588,7 +636,7 @@ export class CompanionCombat {
               Math.hypot(enemy.x - target.x, enemy.y - target.y) <
               radius + enemy.size * 0.4
             )
-              this.strike(enemy, now);
+              this.strike(enemy, now, shot.previous);
           this.burst('water', target, radius, now, particles, random, reduced);
           continue;
         }

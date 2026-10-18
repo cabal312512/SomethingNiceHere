@@ -242,8 +242,8 @@ svg {
 }
 .title-line {
   overflow: hidden;
-  padding: 0.055em 0.05em;
-  margin: -0.055em -0.05em;
+  padding: 0.055em 0.05em 0.2em;
+  margin: -0.055em -0.05em -0.2em;
   perspective: 900px;
 }
 .title-line > span {

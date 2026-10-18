@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { companionCatalog, companionKinds } from '@snh/contracts/companions';
+import {
+  companionCatalog,
+  collectibleCompanionKinds,
+} from '@snh/contracts/companions';
 import {
   CompanionArt,
   type CompanionExpression,
@@ -10,7 +13,6 @@ import {
   paintCompanionParticles,
   paintSproutOrbit,
   CompanionFlourishes,
-  type CompanionParticle,
 } from '../companions/companion-effects';
 import { CompanionRain } from './companion-rain';
 
@@ -30,12 +32,14 @@ export function StatementCompanions({
       panel = frame.current!;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const simulation = new CompanionRain(reduced.matches);
+    // The shared flight emitter updates its live ribbon in place. Keep the
+    // same buffer for simulation and painting so its path survives each frame.
+    const particles = simulation.particles;
     const ctx = surface.getContext('2d');
     const sprites = [
       ...root.querySelectorAll<HTMLButtonElement>('.statement-companion'),
     ];
-    let particles: CompanionParticle[] = [],
-      last = 0,
+    let last = 0,
       raf = 0,
       dpr = 1,
       disposed = false;
@@ -63,7 +67,6 @@ export function StatementCompanions({
         const elapsed = last ? Math.min((time - last) / 1000, 0.25) : 1 / 60;
         const dt = Math.min(elapsed, 1 / 30);
         simulation.step(elapsed);
-        particles.push(...simulation.particles.splice(0));
         const celebrate = simulation.gathering !== gathering;
         gathering = simulation.gathering;
         if (ctx) {
@@ -106,6 +109,7 @@ export function StatementCompanions({
               h: actor.size,
               vx: b.vx,
               vy: b.vy,
+              expression: actor.expression,
             };
             if (actor.kind === 'sprout') {
               emitSproutTrail(
@@ -116,7 +120,7 @@ export function StatementCompanions({
                 false,
               );
               if (ctx) paintSproutOrbit(ctx, sample, simulation.time, orbit);
-            } else if (Math.random() < dt * 3)
+            } else if (actor.kind !== 'comet' && Math.random() < dt * 3)
               emitCompanionAccent(particles, actor.kind, sample, 0.6);
           }
         }
@@ -124,11 +128,8 @@ export function StatementCompanions({
           expressions = nextExpressions;
           setFaces(nextExpressions);
         }
-        particles = paintCompanionParticles(
-          ctx,
-          particles.slice(-180),
-          dt * 1000,
-        );
+        paintCompanionParticles(ctx, particles, dt * 1000);
+        if (particles.length > 180) particles.splice(0, particles.length - 180);
       }
       last = time;
       raf = requestAnimationFrame(update);
@@ -235,7 +236,7 @@ export function StatementCompanions({
   return (
     <div className="statement-companions" ref={host}>
       <canvas ref={canvas} aria-hidden="true" />
-      {companionKinds.map((kind, index) => (
+      {collectibleCompanionKinds.map((kind, index) => (
         <button
           type="button"
           key={kind}
