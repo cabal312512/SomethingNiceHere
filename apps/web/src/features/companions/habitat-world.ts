@@ -1,4 +1,6 @@
 import { hoverCalculator } from './calculator-behavior';
+import { calculatorReaction } from './calculator-reaction';
+import { syncCalculatorWeapon } from './calculator-weapon';
 import {
   driveCompanionRoll,
   isRollingCompanion,
@@ -34,7 +36,11 @@ import {
   type SproutExcursion,
 } from './sprout-behavior';
 import type { Locale } from '@snh/contracts';
-import { CompanionChatter, type CompanionTrigger } from './companion-dialogue';
+import {
+  CompanionChatter,
+  companionCanSpeak,
+  type CompanionTrigger,
+} from './companion-dialogue';
 import {
   bindSpeechBubble,
   paintSpeechBubble,
@@ -256,8 +262,18 @@ export class HabitatWorld {
     );
   }
   private speak(item: Item, trigger: CompanionTrigger) {
-    if (item.type !== 'companion') return;
-    const line = this.chatter.choose(trigger, this.time);
+    if (
+      item.type !== 'companion' ||
+      !item.member ||
+      !companionCanSpeak(item.member.kind)
+    )
+      return;
+    const line = this.chatter.choose(
+      trigger,
+      this.time,
+      Math.random,
+      item.member.kind,
+    );
     if (!line) return;
     for (const other of this.items.values()) {
       other.bubble = undefined;
@@ -553,6 +569,7 @@ export class HabitatWorld {
     item.node?.classList.add('is-hit');
     setTimeout(() => item.node?.classList.remove('is-hit'), 180);
     if (item.type === 'companion') {
+      if (item.member!.kind === 'calculator') calculatorReaction(item.body).hit(this.time);
       item.expression = 'hurt';
       item.emoteUntil = this.time + 1100;
       if (item.member!.kind === 'sprout')
@@ -726,6 +743,7 @@ export class HabitatWorld {
   private paint(item: Item) {
     this.paintBubble(item);
     if (!item.node) return;
+    if (item.member?.kind === 'calculator') syncCalculatorWeapon(item.node, item.body, this.time, item.body.angle);
     const b = item.body,
       squish =
         item.type === 'companion' && this.held?.item !== item
@@ -829,9 +847,10 @@ export class HabitatWorld {
         if (item.type === 'companion' && this.held?.item !== item) {
           const kind = item.member!.kind;
           if (kind === 'calculator') {
-            hoverCalculator(b, elapsed / 1000, this.world.gravity);
-            if (item.expression !== 'unimpressed') {
-              item.expression = 'unimpressed';
+            hoverCalculator(b, elapsed / 1000, this.world.gravity, this.time);
+            const face = calculatorReaction(b).active(this.time) ? 'crying' : 'unimpressed';
+            if (item.expression !== face) {
+              item.expression = face;
               updated = true;
             }
             continue;
@@ -1163,7 +1182,16 @@ export class HabitatWorld {
         this.particles,
         item.body,
         item.member.kind,
-        { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
+        {
+          x: item.body.x,
+          y: item.body.y,
+          w: item.w,
+          h: item.h,
+          flying: item.cloud?.mode === 'float',
+          expression: item.expression,
+          vx: item.body.vx,
+          vy: item.body.vy,
+        },
         this.time,
         this.reduced,
       );

@@ -22,7 +22,6 @@ import PageCompanions, {
   type WorkshopPageConfig,
 } from '../companions/page-companions/PageCompanions';
 import type { PageCompanionWorld } from '../companions/page-companions/world';
-import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
 import type { CompanionKind } from '@snh/contracts/companions';
 import { useGravity } from './use-gravity';
 import './workshop.css';
@@ -84,7 +83,6 @@ export default function Workshop({
     [size, setSize] = useState(64),
     [count, setCount] = useState(3),
     [actors, setActors] = useState<WorkshopActorView[]>([]);
-  const companionsBlocked = usePageCompanionsBlocked();
   const outside = useRef<PageCompanionWorld | null>(null);
   const [companionConfig, setCompanionConfig] = useState<WorkshopPageConfig>();
   const [arriving, setArriving] = useState<ReadonlySet<CompanionKind>>(
@@ -239,7 +237,7 @@ export default function Workshop({
           <i />
         </div>
       </div>
-      {!companionsBlocked && companionConfig && (
+      {companionConfig && (
         <PageCompanions
           page="play"
           workshop={companionConfig}

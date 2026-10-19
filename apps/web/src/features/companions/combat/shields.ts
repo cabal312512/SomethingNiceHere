@@ -1,7 +1,8 @@
-import { type CombatKind, type Combatant, type CombatPoint } from './model';
+import { combatId, type CombatId } from './model';
+import { type Combatant, type CombatPoint } from './model';
 
 export type VerdantShield = CombatPoint & {
-  target: CombatKind;
+  target: CombatId;
   size: number;
   start: number;
   end: number;
@@ -9,8 +10,8 @@ export type VerdantShield = CombatPoint & {
   impactAngle: number;
 };
 export type ShieldCast = {
-  owner: CombatKind;
-  target: CombatKind;
+  owner: CombatId;
+  target: CombatId;
   from: CombatPoint;
   to: CombatPoint;
   start: number;
@@ -26,33 +27,33 @@ export class VerdantShields {
     this.active.splice(
       0,
       this.active.length,
-      ...this.active.filter((s) => s.target !== target.kind),
+      ...this.active.filter((s) => s.target !== combatId(target)),
     );
     this.active.push({
       ...target,
-      target: target.kind,
+      target: combatId(target),
       start: now,
       end: now + shieldTiming.duration,
       impactAt: -Infinity,
       impactAngle: 0,
     });
     this.casts.push({
-      owner: owner.kind,
-      target: target.kind,
+      owner: combatId(owner),
+      target: combatId(target),
       from: { ...owner },
       to: { ...target },
       start: now,
       end: now + shieldTiming.cast,
     });
   }
-  protects(kind: CombatKind, now: number) {
+  protects(kind: CombatId, now: number) {
     return this.active.some(
       (shield) => shield.target === kind && now < shield.end,
     );
   }
   absorb(target: Combatant, now: number, source?: CombatPoint) {
     const shield = this.active.find(
-      (s) => s.target === target.kind && now < s.end,
+      (s) => s.target === combatId(target) && now < s.end,
     );
     if (!shield) return false;
     // One restrained surface ripple per short beat, even under dense star volleys.
@@ -64,7 +65,7 @@ export class VerdantShields {
     }
     return true;
   }
-  casting(kind: CombatKind, now: number) {
+  casting(kind: CombatId, now: number) {
     return this.casts.find((cast) => cast.owner === kind && now < cast.end);
   }
   step(actors: readonly Combatant[], now: number) {
@@ -72,7 +73,7 @@ export class VerdantShields {
       0,
       this.active.length,
       ...this.active.filter(
-        (s) => now < s.end && actors.some((a) => a.kind === s.target),
+        (s) => now < s.end && actors.some((a) => combatId(a) === s.target),
       ),
     );
     this.casts.splice(
@@ -81,12 +82,12 @@ export class VerdantShields {
       ...this.casts.filter((cast) => now < cast.end),
     );
     for (const shield of this.active) {
-      const target = actors.find((a) => a.kind === shield.target)!;
+      const target = actors.find((a) => combatId(a) === shield.target)!;
       Object.assign(shield, { x: target.x, y: target.y, size: target.size });
     }
     for (const cast of this.casts) {
-      const owner = actors.find((a) => a.kind === cast.owner),
-        target = actors.find((a) => a.kind === cast.target);
+      const owner = actors.find((a) => combatId(a) === cast.owner),
+        target = actors.find((a) => combatId(a) === cast.target);
       if (owner) cast.from = { x: owner.x, y: owner.y };
       if (target) cast.to = { x: target.x, y: target.y };
     }

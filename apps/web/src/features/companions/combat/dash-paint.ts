@@ -46,27 +46,29 @@ function streak(
   }
   ctx.restore();
 }
-function reticle(
+export function paintCombatReticle(
   ctx: CanvasRenderingContext2D,
-  dash: DashStrike,
+  dash: Pick<DashStrike, 'size' | 'lock' | 'start'>,
   now: number,
   reduced: boolean,
+  theme: 'violet' | 'red' = 'violet',
 ) {
+  const red = theme === 'red';
   const fade = clamp((now - dash.start) / 140),
     radius = dash.size * 0.68;
   ctx.save();
   ctx.translate(dash.lock.x, dash.lock.y);
   ctx.globalAlpha = fade;
-  ctx.shadowColor = '#a477ff';
+  ctx.shadowColor = red ? '#ff325d' : '#a477ff';
   ctx.shadowBlur = reduced ? 0 : 9;
   const gloss = ctx.createLinearGradient(-radius, -radius, radius, radius);
-  gloss.addColorStop(0, '#f1deff');
-  gloss.addColorStop(0.23, '#c39aff');
-  gloss.addColorStop(0.5, '#9c60e8');
-  gloss.addColorStop(0.72, '#cdacff');
-  gloss.addColorStop(1, '#8e55da');
+  gloss.addColorStop(0, red ? '#ffe7e8' : '#f1deff');
+  gloss.addColorStop(0.23, red ? '#ff7484' : '#c39aff');
+  gloss.addColorStop(0.5, red ? '#ed244d' : '#9c60e8');
+  gloss.addColorStop(0.72, red ? '#ffa6ac' : '#cdacff');
+  gloss.addColorStop(1, red ? '#d92b4d' : '#8e55da');
   ctx.strokeStyle = gloss;
-  const line = Math.max(2.8, dash.size * 0.065);
+  const line = Math.max(red ? 1.3 : 2.8, dash.size * 0.065);
   ctx.lineWidth = line;
   // Fixed circular sight and four cardinal crosshair arms.
   ctx.beginPath();
@@ -111,13 +113,13 @@ function reticle(
     ctx.restore();
   }
   ctx.globalAlpha = fade * 0.65;
-  ctx.strokeStyle = '#dcc4ff';
+  ctx.strokeStyle = red ? '#ffb3bc' : '#dcc4ff';
   ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.arc(0, 0, radius * 0.85, 0, tau);
   ctx.stroke();
   ctx.globalAlpha = fade * 0.9;
-  ctx.strokeStyle = '#b082ed';
+  ctx.strokeStyle = red ? '#ff5674' : '#b082ed';
   ctx.lineWidth = Math.max(1, dash.size * 0.022);
   for (let n = 0; n < 8; n++) {
     const angle = ((n + 0.5) * tau) / 8;
@@ -133,7 +135,13 @@ function reticle(
     ctx.stroke();
   }
   ctx.globalAlpha = fade;
-  dot(ctx, 0, 0, Math.max(2, dash.size * 0.04), '#b17cf6');
+  dot(
+    ctx,
+    0,
+    0,
+    Math.max(red ? 1 : 2, dash.size * 0.04),
+    red ? '#ff315b' : '#b17cf6',
+  );
   ctx.restore();
 }
 export function paintCometDashes(
@@ -141,6 +149,7 @@ export function paintCometDashes(
   dashes: CometDashes,
   now: number,
   reduced: boolean,
+  foreground = ctx,
 ) {
   for (const trace of dashes.traces)
     streak(
@@ -152,7 +161,8 @@ export function paintCometDashes(
       trace.combo,
     );
   for (const dash of dashes.active) {
-    if (dash.combo && dash.phase !== 'finish') reticle(ctx, dash, now, reduced);
+    if (dash.combo && dash.phase !== 'finish')
+      paintCombatReticle(foreground, dash, now, reduced);
     if (dash.phase === 'flight')
       streak(ctx, dash.from, dash, dash.size, 1, dash.combo);
     if (!dash.combo) continue;

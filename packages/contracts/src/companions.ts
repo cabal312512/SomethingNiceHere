@@ -18,6 +18,10 @@ export const companionKinds = [
   'calculator',
 ] as const;
 export type CompanionKind = (typeof companionKinds)[number];
+/** Speech is a species rule, including authored lines and interaction reactions. */
+export function companionCanSpeak(kind: CompanionKind) {
+  return kind !== 'calculator';
+}
 /** Relative physical size; UI portraits keep their own fixed frames. */
 export function companionSize(kind: CompanionKind, base: number) {
   return base * (kind === 'cloud' ? 1.4 : 1);
@@ -95,12 +99,12 @@ export const companionCatalog = {
     rare: false,
   },
   moss: {
-    name: '苔米',
+    name: '蘑菇',
     color: '#a9d685',
     shade: '#639f7e',
     weight: 13,
     personality: '安静 · 爱晒太阳',
-    description: '一顶小蘑菇帽，走到哪儿都想歇一歇。',
+    description: '戴着斑点小帽子，喜欢晒太阳，走累了就歇一会儿。',
     hp: 740,
     rare: false,
   },
@@ -140,7 +144,8 @@ export const companionCatalog = {
     shade: '#7b95bd',
     weight: 0,
     personality: '严肃 · 悬停',
-    description: '屏幕里藏着眼神的小计算器，靠蓝色推进光悬浮，不会自行游走。',
+    description:
+      '不会说话的小计算器，只用屏幕里的眼神回应。靠蓝色推进光悬浮，不会自行游走。',
     hp: 1100,
     rare: false,
   },

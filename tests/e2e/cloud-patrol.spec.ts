@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { seedPageEvent } from './scene-setup';
 
 for (const width of [1440, 390]) {
   test(`cloud patrol seats the passenger, moves slowly and releases on interaction at ${width}`, async ({
@@ -8,9 +9,7 @@ for (const width of [1440, 390]) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    await page.addInitScript(() => {
-      Math.random = () => 0.72;
-    });
+    await seedPageEvent(page, 'cloud-patrol');
     await page.clock.install();
     await page.goto('/?place=canvas');
     const cast = page.locator('.page-companions');

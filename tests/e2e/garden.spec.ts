@@ -256,7 +256,9 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
   const playSpace = page.getByRole('application', { name: '自由に遊ぶ' });
   await playSpace.focus();
   await page.keyboard.press('Space');
-  await expect(page.locator('canvas')).toBeVisible();
+  await expect(
+    page.locator('.workshop-stage-card canvas[role="application"]'),
+  ).toBeVisible();
   await expect(page.locator('#main-content')).toHaveAttribute(
     'aria-busy',
     'false',

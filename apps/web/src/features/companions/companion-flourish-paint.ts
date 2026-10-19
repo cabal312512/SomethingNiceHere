@@ -39,6 +39,27 @@ export function paintCompanionFlourish(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   switch (detail.kind) {
+    case 'cloud-flight': {
+      ctx.fillStyle = '#eeffff';
+      ctx.beginPath();
+      ctx.moveTo(s * 0.22, -s * 0.05);
+      ctx.bezierCurveTo(
+        -s * 0.2,
+        -s * 0.21,
+        -s * 0.62,
+        -s * 0.16,
+        -s * 1.15,
+        0,
+      );
+      lightStroke(ctx, 1.4);
+      ctx.globalAlpha *= 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.18, s * 0.15);
+      ctx.quadraticCurveTo(-s * 0.65, s * 0.3, -s * 1.42, s * 0.18);
+      lightStroke(ctx, 0.9);
+      mote(ctx, -s * 0.5, -s * 0.1, 1.05);
+      break;
+    }
     case 'water-ribbon': {
       ctx.rotate(Math.sin(age * 3 + detail.phase) * 0.22);
       ctx.beginPath();

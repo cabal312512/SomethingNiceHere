@@ -1,6 +1,8 @@
 import type { CompanionCombat } from '../companion-combat';
 import {
   clamp,
+  combatId,
+  canAcquire,
   combatKnockback,
   type Combatant,
   type CombatKind,
@@ -17,6 +19,7 @@ const profiles = {
   sprout: { speed: 690, response: 5.5, think: 300 },
   comet: { speed: 1250, response: 11, think: 270 },
   ember: { speed: 340, response: 2.4, think: 360 },
+  calculator: { speed: 490, response: 5, think: 180 },
 } as const;
 
 /** One brain per fighter: shared abilities, independent decisions and movement memory. */
@@ -28,7 +31,9 @@ export class CombatFighter {
         ? profiles.comet
         : this.kind === 'ember'
           ? profiles.ember
-          : undefined;
+          : this.kind === 'calculator'
+            ? profiles.calculator
+            : undefined;
   }
   mode: 'pursue' | 'evade' | 'casting' | 'striking' = 'pursue';
   private nextThink = 0;
@@ -48,13 +53,17 @@ export class CombatFighter {
     this.nextCometUltimate = random() < 0.55 ? 'nova' : 'crossfire';
   }
   private enemy(self: Combatant, actors: readonly Combatant[]) {
-    return actors
-      .filter((a) => a.team !== self.team)
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - self.x, a.y - self.y) -
-          Math.hypot(b.x - self.x, b.y - self.y),
-      )[0];
+    let nearest: Combatant | undefined,
+      distance = Infinity;
+    for (const a of actors) {
+      if (!canAcquire(self, a)) continue;
+      const squared = (a.x - self.x) ** 2 + (a.y - self.y) ** 2;
+      if (squared < distance) {
+        distance = squared;
+        nearest = a;
+      }
+    }
+    return nearest;
   }
   move(
     self: Combatant,
@@ -66,17 +75,34 @@ export class CombatFighter {
   ) {
     const target = this.enemy(self, actors);
     if (!target) return;
-    const received = combat.takeImpulse(this.kind);
+    const id = combatId(self),
+      received = combat.takeImpulse(id);
     if (received) {
       this.impulse.x += received.x;
       this.impulse.y += received.y;
     }
-    if (combat.isProtected(this.kind, now)) this.impulse.x = this.impulse.y = 0;
-    if (combat.dashes.has(this.kind)) {
+    if (combat.isProtected(id, now)) this.impulse.x = this.impulse.y = 0;
+    if (combat.calculators.units.get(id)?.fault.active(now)) {
+      self.vy += 680 * dt;
+      self.x = clamp(
+        self.x + (self.vx + this.impulse.x) * dt,
+        self.size,
+        space.width - self.size,
+      );
+      self.y = Math.min(
+        space.height - self.size * 0.45,
+        self.y + (self.vy + this.impulse.y) * dt,
+      );
+      if (self.y >= space.height - self.size * 0.45) self.vy = 0;
+      this.impulse.x *= Math.exp(-dt * combatKnockback.decay);
+      this.impulse.y *= Math.exp(-dt * combatKnockback.decay);
+      return;
+    }
+    if (combat.dashes.has(id)) {
       this.mode = 'striking';
       return;
     }
-    this.mode = combat.isCasting(this.kind, now) ? 'casting' : 'pursue';
+    this.mode = combat.isCasting(id, now) ? 'casting' : 'pursue';
     let aim: CombatPoint;
     if (this.kind === 'comet') {
       const threat = combat.attacks.find(
@@ -107,12 +133,16 @@ export class CombatFighter {
         x: target.x - Math.min(space.width * 0.24, self.size * 7),
         y: target.y + Math.sin(now * 0.0021) * space.height * 0.18,
       };
-    } else
-      aim = { x: target.x - self.size * 1.7, y: target.y + self.size * 0.3 };
+    } else if (this.kind === 'calculator')
+      aim = {
+        x: target.x + self.size * 5,
+        y: target.y + Math.sin(now * 0.0016) * space.height * 0.2,
+      };
+    else aim = { x: target.x - self.size * 1.7, y: target.y + self.size * 0.3 };
     const profile = this.profile;
     if (!profile) return;
     const scale = space.width < 700 ? 0.6 : 1;
-    const cast = combat.shields.casting(this.kind, now);
+    const cast = combat.shields.casting(id, now);
     const speed =
       profile.speed *
       scale *
@@ -151,7 +181,25 @@ export class CombatFighter {
     if (!profile) return;
     this.nextThink = now + profile.think + this.random() * 190;
     const target = this.enemy(self, actors);
-    if (!target || combat.isCasting(this.kind, now)) return;
+    if (!target || combat.isCasting(combatId(self), now)) return;
+    if (this.kind === 'calculator') {
+      const unit = combat.calculators.unit(self);
+      if (unit.fault.active(now)) return;
+      if (
+        !self.decoyOf &&
+        now >= this.nextMajor &&
+        combat.request('replicas', self, self, now, this.random, reduced)
+      ) {
+        this.nextMajor = now + 21000 + this.random() * 5000;
+        return;
+      }
+      if (this.random() < 0.22 && combat.request('prism', self, self, now))
+        return;
+      if (this.random() < 0.32 && combat.request('scan', self, target, now))
+        return;
+      combat.request('electric-burst', self, target, now);
+      return;
+    }
     if (now >= this.nextMajor && this.kind !== 'ember') {
       const action =
         this.kind === 'sprout' ? 'starstorm' : this.nextCometUltimate;
@@ -207,7 +255,7 @@ export class CombatFighter {
       combat.request('flame', self, target, now, this.random, reduced);
   }
   angle(self: Combatant, combat: CompanionCombat, now: number) {
-    const cast = combat.shields.casting(this.kind, now);
+    const cast = combat.shields.casting(combatId(self), now);
     return cast
       ? -Math.sin(((now - cast.start) / (cast.end - cast.start)) * Math.PI) *
           0.22

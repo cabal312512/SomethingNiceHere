@@ -286,6 +286,15 @@ export function CompanionArt({
           <stop stopColor="#fffac3" stopOpacity=".95" />
           <stop offset="1" stopColor="#fff9a4" stopOpacity="0" />
         </radialGradient>
+        {kind === 'lantern' && (
+          <radialGradient id={`${id}-halo`}>
+            <stop stopColor="#ffe7a0" stopOpacity="0" />
+            <stop offset=".43" stopColor="#fff0b8" stopOpacity=".12" />
+            <stop offset=".64" stopColor="#ffdc8c" stopOpacity=".55" />
+            <stop offset=".78" stopColor="#fff3b4" stopOpacity=".3" />
+            <stop offset="1" stopColor="#ffdfa1" stopOpacity="0" />
+          </radialGradient>
+        )}
         <linearGradient id={`${id}-water`} x1="0" y1="0" x2=".9" y2="1">
           <stop stopColor="#e0fff4" stopOpacity=".65" />
           <stop offset=".4" stopColor="#80f5dc" stopOpacity=".14" />
@@ -297,10 +306,18 @@ export function CompanionArt({
           <ellipse
             cx="50"
             cy="66"
-            rx="60"
-            ry="57"
+            rx="70"
+            ry="67"
+            fill={`url(#${id}-halo)`}
+            opacity=".95"
+          />
+          <ellipse
+            cx="50"
+            cy="66"
+            rx="46"
+            ry="43"
             fill={`url(#${id}-light)`}
-            opacity=".3"
+            opacity=".24"
           />
           <circle cx="10" cy="65" r="1.2" fill="#fff0b9" />
           <circle cx="88" cy="37" r="1" fill="#ffe6a7" />

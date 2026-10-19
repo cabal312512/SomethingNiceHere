@@ -6,10 +6,11 @@ import {
 import { Physics, type Body } from '../../game/core/physics.js';
 import { ShallowWater } from '../../game/core/shallow-water';
 import { cloudMotion } from '../../companions/cloud-behavior';
+import { calculatorMount } from '../../companions/calculator-behavior';
 import {
-  calculatorEmitter,
-  calculatorFocus,
-} from '../../companions/calculator-behavior';
+  aimCalculatorWeapon,
+  clearCalculatorWeapon,
+} from '../../companions/calculator-weapon';
 import {
   ElectricBolts,
   electricBurstTiming,
@@ -78,6 +79,7 @@ export type PondSnapshot = {
   recoverAt?: number;
   bolts: ElectricBolt[];
   shocks: ElectricShock[];
+  impacts?: ElectricShock[];
   flashes: ElectricFlash[];
   attacks: CombatAttack[];
   blasts: CombatBlast[];
@@ -161,6 +163,7 @@ export class PondDirector {
       y,
     );
     if (kind === 'cloud') item.cloud = cloudMotion(x, y);
+    if (kind === 'cloud') item.flying = false;
     return item;
   }
   populate() {
@@ -351,6 +354,8 @@ export class PondDirector {
     ].filter((i): i is CoreItem => !!i);
   }
   private setPhase(phase: Phase) {
+    if (phase !== 'attack' && this.calculator)
+      clearCalculatorWeapon(this.calculator.body);
     this.phase = phase;
     this.at = this.host.time;
   }
@@ -403,14 +408,45 @@ export class PondDirector {
       }
     } else if (this.phase === 'attack') {
       if (!this.fired && age >= 1200) {
-        this.electric.burst(
-          calculatorFocus({ ...calc.body, w: calc.w, h: calc.h }),
-          this.swimmers.map((i) => i.body),
-          calc.w,
-          h.time,
-          calculatorEmitter({ ...calc.body, w: calc.w, h: calc.h }),
-        );
+        for (let n = 0; n < electricBurstTiming.shots; n++) {
+          const target = this.swimmers[n % this.swimmers.length]!.body;
+          const angle = Math.atan2(
+            target.y - calc.body.y,
+            target.x - calc.body.x,
+          );
+          const port = calculatorMount({ ...calc.body, size: calc.w }, angle);
+          this.electric.launch(
+            port,
+            target,
+            calc.w,
+            h.time +
+              electricBurstTiming.charge +
+              n * electricBurstTiming.interval,
+            port,
+          );
+        }
         this.fired = electricBurstTiming.shots;
+      }
+      const flash =
+        this.electric.flashes.find((f) => f.start >= h.time) ??
+        this.electric.flashes.at(-1);
+      if (flash) {
+        const angle = aimCalculatorWeapon(
+          calc.body,
+          flash.angle,
+          h.time,
+          flash.start + 180,
+        );
+        // Scheduled pulses and their charge glow follow the same orbiting muzzle.
+        const port = calculatorMount({ ...calc.body, size: calc.w }, angle);
+        for (const charge of this.electric.flashes) {
+          if (charge.start < h.time) continue;
+          Object.assign(charge, port, { source: { ...port } });
+          const bolt = this.electric.bolts.find(
+            (b) => b.start === charge.start,
+          );
+          if (bolt) Object.assign(bolt, port);
+        }
       }
       if (this.fired === 3 && !this.electric.bolts.length && age > 3100) {
         if (this.hits) {
@@ -850,6 +886,7 @@ export class PondDirector {
       recoverAt: this.recoverAt,
       bolts: this.electric.bolts,
       shocks: this.electric.shocks,
+      impacts: this.electric.impacts,
       flashes: this.electric.flashes,
       attacks: this.combat.attacks,
       blasts: this.combat.blasts,
@@ -869,11 +906,13 @@ export class PondDirector {
     this.recoverAt = s.recoverAt ?? 0;
     this.electric.bolts.push(...structuredClone(s.bolts));
     this.electric.shocks.push(...structuredClone(s.shocks));
+    this.electric.impacts.push(...structuredClone(s.impacts ?? s.shocks));
     this.electric.flashes.push(...structuredClone(s.flashes ?? []));
     this.combat.attacks.push(...structuredClone(s.attacks));
     this.combat.blasts.push(...structuredClone(s.blasts));
   }
   dispose() {
+    if (this.calculator) clearCalculatorWeapon(this.calculator.body);
     this.electric.clear();
     this.combat.stop();
     this.water.clear();

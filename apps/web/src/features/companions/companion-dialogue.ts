@@ -1,4 +1,9 @@
 import type { Locale } from '@snh/contracts';
+import {
+  companionCanSpeak,
+  type CompanionKind,
+} from '@snh/contracts/companions';
+export { companionCanSpeak };
 export type CompanionTrigger = 'grab' | 'hurt';
 type Line = Record<Locale, string>;
 const text = (zh: string, en: string, ja: string, ko: string): Line => ({
@@ -37,7 +42,9 @@ export class CompanionChatter {
     trigger: CompanionTrigger,
     time: number,
     random: () => number = Math.random,
+    kind?: CompanionKind,
   ): Line | undefined {
+    if (kind && !companionCanSpeak(kind)) return;
     if (
       (time < this.next &&
         !(trigger === 'hurt' && this.previousTrigger === 'grab')) ||

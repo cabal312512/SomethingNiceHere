@@ -158,6 +158,7 @@ test('statement dialogs show ten interactive companions, scroll locally, and res
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install();
   await page.goto('/?place=plaza');
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '代码与依赖', exact: true }).click();
@@ -170,15 +171,19 @@ test('statement dialogs show ten interactive companions, scroll locally, and res
   const notices = await page.request.get('/licenses/third-party-notices.txt');
   expect(notices.ok()).toBe(true);
   expect(await notices.text()).toContain('Permission is hereby granted');
-  await page.waitForTimeout(800);
-  const sprite = sprites.first(),
+  // Freeze autonomous flight while acquiring the grip; flyers now pass through
+  // the dialog instead of resting on its roof, so a stale box can miss them.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const sprite = dialog.getByRole('button', { name: '蘑菇', exact: true }),
     rect = (await sprite.boundingBox())!;
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
   await page.mouse.move(100, 120, { steps: 4 });
+  await page.clock.runFor(32);
   const moved = (await sprite.boundingBox())!;
   expect(Math.abs(moved.x + moved.width / 2 - 100)).toBeLessThan(12);
   await page.mouse.up();
+  await page.clock.resume();
   await page.screenshot({ path: '.cache/previews/settings-statement.png' });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

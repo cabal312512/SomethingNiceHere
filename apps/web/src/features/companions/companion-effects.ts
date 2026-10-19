@@ -59,6 +59,9 @@ export type EffectSample = {
   h: number;
   angle?: number;
   expression?: CompanionExpression;
+  flying?: boolean;
+  vx?: number;
+  vy?: number;
 };
 /** Water gathers before launch, then leaves a tapered wake behind the character. */
 export function paintSproutDash(

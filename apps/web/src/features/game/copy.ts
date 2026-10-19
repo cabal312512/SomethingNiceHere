@@ -2,7 +2,7 @@ export const gameCopy = {
   zh: {
     title: '小游戏',
     miniBomb: '炸弹',
-    miniKeyboard: '拖动抓取；↑、←、→ 或空格让苔米跳跃，R 重置。',
+    miniKeyboard: '拖动抓取；↑、←、→ 或空格让蘑菇跳跃，R 重置。',
     objects: '物件',
     surface: '自由玩耍',
     tools: '工具',
@@ -87,7 +87,7 @@ export const gameCopy = {
     title: 'Playroom',
     miniBomb: 'Bomb',
     miniKeyboard:
-      'Drag to grab. Use Up, Left, Right or Space to make Moss hop; R resets.',
+      'Drag to grab. Use Up, Left, Right or Space to make Mushroom hop; R resets.',
     objects: 'Objects',
     surface: 'Play space',
     tools: 'Tools',

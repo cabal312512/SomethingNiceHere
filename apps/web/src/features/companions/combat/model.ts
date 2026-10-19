@@ -1,5 +1,6 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 export type CombatKind = CompanionKind;
+export type CombatId = string;
 export type CombatAction =
   | 'laser'
   | 'water'
@@ -9,25 +10,53 @@ export type CombatAction =
   | 'nova'
   | 'dash'
   | 'crossfire'
-  | 'shield';
+  | 'shield'
+  | 'electric-burst'
+  | 'prism'
+  | 'scan'
+  | 'replicas';
 export type CombatPoint = { x: number; y: number };
 export type Combatant = CombatPoint & {
+  visualKey?: object;
+  id?: CombatId;
   kind: CombatKind;
   size: number;
   vx: number;
   vy: number;
   team: number;
+  neutral?: boolean;
+  decoyOf?: CombatId;
+  intangible?: boolean;
+  targetable?: boolean;
+  trueSight?: boolean;
+};
+export const combatId = (actor: Combatant): CombatId => actor.id ?? actor.kind;
+export const canHit = (team: number, target: Combatant) =>
+  !target.intangible && (target.neutral || target.team !== team);
+export const canAcquire = (self: Combatant, target: Combatant) =>
+  combatId(self) !== combatId(target) &&
+  target.targetable !== false &&
+  !target.neutral &&
+  self.team !== target.team &&
+  !(target.decoyOf && (self.trueSight ?? self.kind === 'sprout'));
+export type LaserSegment = CombatPoint & {
+  angle: number;
+  length: number;
+  team: number;
+  owner: CombatId;
+  reflected?: boolean;
 };
 export type BaseAttack = CombatPoint & {
-  owner: CombatKind;
+  owner: CombatId;
   team: number;
-  target: CombatKind;
+  target: CombatId;
   start: number;
   angle: number;
   size: number;
-  hit: Map<CombatKind, number>;
+  hit: Map<CombatId, number>;
 };
 type RayFields = BaseAttack & {
+  segments?: LaserSegment[];
   duration: number;
   range: number;
 };
@@ -56,8 +85,8 @@ export type CombatBlast = CombatPoint & {
 export const combatImpactDuration = (kind: CombatBlast['kind']) =>
   kind === 'seeker' ? 1100 : 450;
 type AuraBase = CombatPoint & {
-  owner: CombatKind;
-  target: CombatKind;
+  owner: CombatId;
+  target: CombatId;
   team: number;
   size: number;
   start: number;
@@ -68,21 +97,22 @@ export type StarstormAura = AuraBase & {
   nextVolley: number;
 };
 export type NovaAura = AuraBase & {
+  segments?: LaserSegment[][];
   kind: 'nova';
   angle: number;
   previousAngle: number;
   detonated: boolean;
-  hit: Map<CombatKind, number>;
+  hit: Map<CombatId, number>;
 };
 export type CombatAura = StarstormAura | NovaAura;
 export type CombatWave = CombatPoint & {
-  owner: CombatKind;
+  owner: CombatId;
   team: number;
   start: number;
   duration: number;
   radius: number;
   previousRadius: number;
-  hit: Set<CombatKind>;
+  hit: Set<CombatId>;
 };
 export const novaTiming = {
   charge: 500,
@@ -100,6 +130,7 @@ export const combatKnockback = {
   finish: 32,
   wave: 28,
   seeker: 24,
+  flame: 18,
   limit: 34,
   decay: 4.5,
 } as const;
@@ -113,6 +144,10 @@ export const combatCooldowns: Record<CombatAction, number> = {
   dash: 4800,
   crossfire: 23000,
   shield: 7800,
+  'electric-burst': 780,
+  prism: 9800,
+  scan: 10800,
+  replicas: 22000,
 };
 export const laserTiming = { charge: 460, sustain: 1420, fade: 260 } as const;
 export const ownerOf: Record<CombatAction, CombatKind> = {
@@ -125,6 +160,10 @@ export const ownerOf: Record<CombatAction, CombatKind> = {
   dash: 'comet',
   crossfire: 'comet',
   shield: 'sprout',
+  'electric-burst': 'calculator',
+  prism: 'calculator',
+  scan: 'calculator',
+  replicas: 'calculator',
 };
 export const clamp = (n: number, a: number, b: number) =>
   Math.max(a, Math.min(b, n));

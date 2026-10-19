@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { seedCoreScene } from './scene-setup';
 import type { Page } from '@playwright/test';
 
 async function advanceUntil(
@@ -16,10 +17,7 @@ async function advanceUntil(
 
 async function openSky(page: Page, width = 1440) {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
-  await page.addInitScript(() => {
-    localStorage.setItem('snh:plaza-visits:v1', '8');
-    Math.random = () => 0.99;
-  });
+  await seedCoreScene(page, 'sky');
   await page.clock.install({ time: new Date('2026-10-18T00:00:00Z') });
   await page.goto('/?place=plaza');
   const core = page.locator('.core-world');

@@ -36,6 +36,22 @@ export class CompanionRope {
     { pinnedPassenger = false, freeSwing = false } = {},
   ) {
     dt = Math.max(1 / 240, Math.min(0.05, dt));
+    // Two pinned ends with no slack form a taut constraint. Discard the old
+    // swinging nodes so they cannot leave a bend from the carrying phase.
+    if (
+      pinnedPassenger &&
+      Math.hypot(from.x - passenger.x, from.y - passenger.y + attachment) >=
+        length
+    ) {
+      for (const [i, node] of this.points.entries()) {
+        const p = i / (this.points.length - 1);
+        node.x = node.previousX = from.x + (passenger.x - from.x) * p;
+        node.y = node.previousY =
+          from.y + (passenger.y - attachment - from.y) * p;
+      }
+      this.anchor = { ...from };
+      return;
+    }
     const substeps = Math.ceil(dt * 120),
       h = dt / substeps,
       segment = Math.max(3, length / 8);

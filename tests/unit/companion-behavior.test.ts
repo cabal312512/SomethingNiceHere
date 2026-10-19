@@ -13,6 +13,46 @@ import {
 } from '../../apps/web/src/features/companions/companion-effects';
 
 describe('shared companion behaviours', () => {
+  it('emits visible cloud wind only while flying, with a bounded per-body cadence', () => {
+    const particles: CompanionParticle[] = [],
+      effects = new CompanionFlourishes(),
+      body = {};
+    const sample = {
+      x: 100,
+      y: 150,
+      w: 80,
+      h: 80,
+      vx: 60,
+      vy: 5,
+      expression: 'flying' as const,
+      flying: true,
+    };
+    effects.update(particles, body, 'cloud', sample, 100, false, () => 1);
+    expect(
+      particles.filter((p) => p.flourish?.kind === 'cloud-flight'),
+    ).toHaveLength(2);
+    effects.update(particles, body, 'cloud', sample, 110, false, () => 1);
+    expect(particles).toHaveLength(2);
+    effects.update(
+      particles,
+      body,
+      'cloud',
+      { ...sample, expression: 'sleepy' },
+      230,
+      false,
+      () => 1,
+    );
+    effects.update(
+      particles,
+      body,
+      'cloud',
+      { ...sample, flying: false },
+      250,
+      false,
+      () => 1,
+    );
+    expect(particles).toHaveLength(2);
+  });
   const space = { width: 1000, height: 600, floor: 584, gravity: 750 };
   it('suppresses the shared movement trail during sleep and resumes after waking', () => {
     const particles: CompanionParticle[] = [],
@@ -144,6 +184,12 @@ describe('shared companion behaviours', () => {
     expect(chatter.choose('hurt', 400, () => 0.25)).toBeUndefined();
     expect(chatter.choose('grab', 1200, () => 0.25)).toBeUndefined();
     expect(chatter.choose('hurt', 7500, () => 0.25)).toBeDefined();
+  });
+  it('keeps the calculator silent without consuming another companion’s dialogue cooldown', () => {
+    const chatter = new CompanionChatter();
+    expect(chatter.choose('grab', 0, () => 0, 'calculator')).toBeUndefined();
+    expect(chatter.choose('hurt', 100, () => 0, 'calculator')).toBeUndefined();
+    expect(chatter.choose('grab', 100, () => 0, 'sprout')).toBeDefined();
   });
   it('holds position while charging, accelerates toward its target and ends the shared dash', () => {
     const body = {

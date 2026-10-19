@@ -47,7 +47,7 @@ test('the entry reuses the game runtime with immediate grips and proportional re
   const entry = page.locator('.game-entry'),
     canvas = entry.locator('canvas');
   await expect(
-    entry.getByRole('img', { name: '苔米', exact: true }),
+    entry.getByRole('img', { name: '蘑菇', exact: true }),
   ).toBeVisible();
   await page.evaluate(async (path) => {
     const { Game } = await import(path),

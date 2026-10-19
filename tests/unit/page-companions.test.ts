@@ -8,6 +8,7 @@ import {
 import type { CompanionParticle } from '../../apps/web/src/features/companions/companion-effects';
 import {
   choosePageEvent,
+  pageEventChoices,
   type PageEventId,
 } from '../../apps/web/src/features/companions/page-companions/event-selection';
 import { CompanionRope } from '../../apps/web/src/features/companions/companion-rope';
@@ -34,24 +35,15 @@ function advance(world: PageCompanionWorld, ms: number) {
   for (let elapsed = 0; elapsed < ms; elapsed += 16) world.step(0.016);
 }
 describe('page-level companion event', () => {
-  it('keeps an 80% implemented-event draw and a 20% empty outcome', () => {
-    const choices = Array.from({ length: 100 }, (_, i) =>
-      choosePageEvent(() => (i + 0.5) / 100),
+  it('shares the full draw equally across all events without an empty outcome', () => {
+    const count = pageEventChoices.length * 100;
+    const pool = Array.from({ length: count }, (_, i) =>
+      choosePageEvent(() => (i + 0.5) / count),
     );
-    expect(choices.filter(Boolean)).toHaveLength(80);
-    expect(choices.filter((c) => c === null)).toHaveLength(20);
-    expect(choosePageEvent(() => 0.8)).toBeNull();
-    const pool = Array.from({ length: 500 }, (_, i) =>
-      choosePageEvent(() => (i + 0.5) / 500),
-    );
-    for (const id of [
-      'bring-a-friend',
-      'endless-chase',
-      'brothers-tug',
-      'companion-battle',
-      'cloud-patrol',
-    ])
-      expect(pool.filter((choice) => choice === id)).toHaveLength(80);
+    expect(pool.every(Boolean)).toBe(true);
+    for (const { id } of pageEventChoices)
+      expect(pool.filter((choice) => choice === id)).toHaveLength(100);
+    expect(choosePageEvent(() => 1)).toBe(pageEventChoices.at(-1)!.id);
   });
   it('uses physical tethers only while carrying and gives the star its own line color', () => {
     const world = make();
@@ -100,6 +92,11 @@ describe('page-level companion event', () => {
   });
   it('lets flyers cross card ledges while walking companions still land on them', () => {
     const world = make();
+    world.phase = 'roam';
+    for (const actor of world.actors) {
+      actor.reactionUntil = Infinity;
+      actor.visible = actor.kind === 'sprout' || actor.kind === 'ember';
+    }
     const leaf = world.actors[0]!.body;
     const ember = world.actors[2]!.body;
     for (const [body, x] of [
@@ -112,9 +109,9 @@ describe('page-level companion event', () => {
       body.vy = 300;
       body.sync();
     }
-    for (let frame = 0; frame < 24; frame++) world.physics.step(1 / 60);
+    for (let frame = 0; frame < 24; frame++) world.step(1 / 60);
     expect(leaf.y).toBeGreaterThan(340);
-    expect(ember.y).toBeLessThan(300 - ember.circle);
+    expect(ember.y).toBeCloseTo(300 - ember.circle);
     world.dispose();
   });
   it('keeps the authored timeline on schedule at a low frame rate', () => {
@@ -187,6 +184,24 @@ describe('page-level companion event', () => {
 });
 
 describe('author-designed shared events', () => {
+  for (const kind of ['sprout', 'comet', 'pebble'] as const) {
+    it(`ends the tug peacefully when the user touches ${kind}`, () => {
+      const w = make(1440, 1000, false, 'brothers-tug');
+      advance(w, 8000);
+      w.grab(kind, w.actors.find((a) => a.kind === kind)!.body);
+      w.step(0.016);
+      expect(w.eventStage).toBe('surprised');
+      expect(w.tethers).toHaveLength(0);
+      for (const a of w.actors.filter((a) => a.kind !== 'tide'))
+        expect(a.expression).toBe('surprised');
+      advance(w, 1000);
+      w.release(true);
+      expect(w.phase).toBe('roam');
+      advance(w, 6000);
+      expect(w.actors.every((a) => a.visible)).toBe(true);
+      w.dispose();
+    });
+  }
   it('lets the tug actors overlap gacha scenery while preserving other scene barriers and ordinary isolation', () => {
     const gacha = {
       x: 450,
@@ -356,6 +371,10 @@ describe('author-designed shared events', () => {
         'tide',
       ]);
       expect(pebble.expression).toBe('happy');
+      for (const a of [pebble, tide])
+        expect(a.body.y + a.size * 0.4).toBeLessThan(
+          width < 700 ? 210 : surface.y,
+        );
       advance(world, 2000);
       expect(world.eventStage).toBe('whirling');
       expect(pebble.expression).toBe('dizzy');
@@ -372,6 +391,13 @@ describe('author-designed shared events', () => {
       expect(pebble.expression).toBe('surprised');
       advance(world, 4000);
       expect(world.eventStage).toBe('pulling');
+      const taut = world.tethers[0]!,
+        head = taut.points[0]!,
+        end = taut.points[8]!;
+      for (const [i, node] of taut.points.entries()) {
+        expect(node.x).toBeCloseTo(head.x + ((end.x - head.x) * i) / 8);
+        expect(node.y).toBeCloseTo(head.y + ((end.y - head.y) * i) / 8);
+      }
       const ropeLength = () => {
         const rope = world.tethers[0]!;
         return Math.hypot(
@@ -380,24 +406,14 @@ describe('author-designed shared events', () => {
         );
       };
       const before = ropeLength();
-      world.grab('pebble', pebble.body);
-      world.move({ x: 90, y: 80 }, 0.016);
-      advance(world, 3000);
-      expect(world.eventStage).toBe('pulling');
-      expect(pebble.body.x).toBeCloseTo(90);
-      world.release(true);
-      world.step(0.016);
-      expect(Math.hypot(pebble.body.x - 90, pebble.body.y - 80)).toBeLessThan(
-        5,
-      );
-      advance(world, 2500);
+      advance(world, 2000);
       expect(world.eventStage).toBe('pulling');
       expect(ropeLength()).toBeGreaterThan(before + width * 0.09);
       expect(pebble.expression).toBe('surprised');
       expect(
         world.tethers[0]!.points.every((p) => Number.isFinite(p.x + p.y)),
       ).toBe(true);
-      advance(world, 1700);
+      advance(world, 1250);
       expect(world.eventStage).toBe('snapped');
       expect(world.tethers).toHaveLength(0);
       advance(world, 4000);

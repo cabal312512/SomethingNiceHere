@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { seedCoreScene } from './scene-setup';
 import { mkdir } from 'node:fs/promises';
 
 for (const scene of ['meadow', 'beach'] as const) {
@@ -11,13 +12,7 @@ for (const scene of ['meadow', 'beach'] as const) {
       page,
     }) => {
       await page.setViewportSize(size);
-      await page.addInitScript(
-        (value) => {
-          Math.random = () => value;
-          localStorage.setItem('snh:plaza-visits:v1', '3');
-        },
-        scene === 'meadow' ? 0.25 : 0.5,
-      );
+      await seedCoreScene(page, scene);
       await page.goto('/?place=plaza');
       const core = page.locator('.core-world');
       await expect(core).toHaveAttribute('data-scene', scene);

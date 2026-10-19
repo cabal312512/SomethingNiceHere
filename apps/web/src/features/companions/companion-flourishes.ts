@@ -1,5 +1,6 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { CompanionParticle, EffectSample } from './companion-effects';
+import { emitCloudFlight } from './cloud-flight-effects';
 
 export type CompanionFlourish = {
   kind:
@@ -14,7 +15,8 @@ export type CompanionFlourish = {
     | 'petal-trace'
     | 'constellation'
     | 'meteor'
-    | 'firefly';
+    | 'firefly'
+    | 'cloud-flight';
   phase: number;
   angle: number;
 };
@@ -235,6 +237,7 @@ export { paintCompanionFlourish } from './companion-flourish-paint';
  * Weak keys also discard the schedule when a scene or companion is removed. */
 export class CompanionFlourishes {
   private next = new WeakMap<object, number>();
+  private flight = new WeakMap<object, number>();
   update(
     particles: CompanionParticle[],
     identity: object,
@@ -245,6 +248,15 @@ export class CompanionFlourishes {
     random: () => number = Math.random,
   ) {
     if (reduced) return;
+    if (
+      kind === 'cloud' &&
+      sample.flying &&
+      sample.expression !== 'sleepy' &&
+      time >= (this.flight.get(identity) ?? 0)
+    ) {
+      emitCloudFlight(particles, sample, time);
+      this.flight.set(identity, time + 110);
+    }
     const next = this.next.get(identity);
     if (next === undefined) {
       this.next.set(identity, time + 2200 + random() * 5000);

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { seedCoreScene } from './scene-setup';
 
 for (const size of [
   { width: 1440, height: 1000 },
@@ -11,10 +12,7 @@ for (const size of [
     await page.setViewportSize(size);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      localStorage.setItem('snh:plaza-visits:v1', '4');
-      Math.random = () => 0.9;
-    });
+    await seedCoreScene(page, 'burrow');
     await page.goto('/?place=plaza');
     const core = page.locator('.core-world');
     await expect(core).toHaveAttribute('data-scene', 'burrow');

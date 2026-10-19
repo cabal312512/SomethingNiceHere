@@ -1,7 +1,7 @@
 import type { CombatPoint } from './model';
 
 type Shock = CombatPoint & { size: number; start: number };
-export const electricImpactLife = 1050;
+export const electricImpactLife = 680;
 
 // Open, uneven paths crawl around the silhouette rather than forming a radial halo.
 const arcs = [
@@ -26,10 +26,10 @@ function strokeCharge(
   scale: number,
 ) {
   for (const [width, color, alpha] of [
-    [10, '#83b9f2', 0.18],
-    [3.5, '#658fe0', 0.92],
-    [1.7, '#a9deff', 1],
-    [0.65, '#f0fcff', 1],
+    [7, '#477de0', 0.18],
+    [2.3, '#3869d6', 0.9],
+    [1.7, '#568ff0', 1],
+    [0.65, '#d3f0ff', 1],
   ] as const) {
     ctx.globalAlpha = opacity * alpha;
     ctx.lineWidth = width * scale;
@@ -49,16 +49,16 @@ export function paintElectricShock(
   const p = age / electricImpactLife,
     fade = Math.min(1, age / 45) * Math.min(1, (1 - p) * 3),
     frame = reduced ? 0 : Math.floor(age / 65),
-    size = shock.size,
-    lineScale = Math.max(0.8, size / 65);
+    size = shock.size * 0.84,
+    lineScale = Math.max(0.65, size / 65);
   ctx.save();
   ctx.translate(shock.x, shock.y);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const glow = ctx.createRadialGradient(0, 0, size * 0.2, 0, 0, size * 0.95);
-  glow.addColorStop(0, '#9cceff00');
-  glow.addColorStop(0.6, '#8ec2fa30');
-  glow.addColorStop(1, '#a4d7ff00');
+  glow.addColorStop(0, '#508bf000');
+  glow.addColorStop(0.6, '#689be62c');
+  glow.addColorStop(1, '#477de000');
   ctx.globalAlpha = fade;
   ctx.fillStyle = glow;
   ctx.fillRect(-size, -size, size * 2, size * 2);
@@ -103,10 +103,10 @@ export function paintElectricShock(
         if (n) ctx.lineTo(path[n]! * size, path[n + 1]! * size);
         else ctx.moveTo(path[n]! * size, path[n + 1]! * size);
       }
-      strokeCharge(ctx, fade * 0.8, lineScale * 0.75);
+      strokeCharge(ctx, fade * 0.45, lineScale * 0.75);
     }
     // A few drifting charge specks, deliberately staggered and never arranged in a ring.
-    ctx.fillStyle = '#d4efff';
+    ctx.fillStyle = '#75a6f4';
     for (let n = 0; n < 6; n++) {
       const side = n % 2 ? 1 : -1,
         t = (p * 1.35 + n * 0.19) % 1,

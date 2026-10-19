@@ -1,7 +1,7 @@
+import { combatId, canHit, type CombatId } from './model';
 import {
   clamp,
   segmentDistance,
-  type CombatKind,
   type Combatant,
   type CombatPoint,
 } from './model';
@@ -17,8 +17,8 @@ export const dashTiming = {
   overshoot: 3.6,
 } as const;
 export type DashStrike = CombatPoint & {
-  owner: CombatKind;
-  target: CombatKind;
+  owner: CombatId;
+  target: CombatId;
   team: number;
   size: number;
   combo: boolean;
@@ -33,7 +33,7 @@ export type DashStrike = CombatPoint & {
   previous: CombatPoint;
   lock: CombatPoint;
   angle: number;
-  hit: Set<CombatKind>;
+  hit: Set<CombatId>;
 };
 export type DashTrace = {
   from: CombatPoint;
@@ -57,14 +57,14 @@ export type DashEffects = {
 export class CometDashes {
   readonly active: DashStrike[] = [];
   readonly traces: DashTrace[] = [];
-  has(kind: CombatKind) {
+  has(kind: CombatId) {
     return this.active.some((dash) => dash.owner === kind);
   }
   start(owner: Combatant, target: Combatant, now: number, combo: boolean) {
     this.active.push({
       ...owner,
-      owner: owner.kind,
-      target: target.kind,
+      owner: combatId(owner),
+      target: combatId(target),
       combo,
       start: now,
       phase: 'charge',
@@ -161,14 +161,15 @@ export class CometDashes {
       ...this.traces.filter((trace) => now - trace.start < 240),
     );
     for (const dash of [...this.active]) {
-      const owner = actors.find((a) => a.kind === dash.owner),
+      const owner = actors.find((a) => combatId(a) === dash.owner),
         target = actors.find(
-          (a) => a.kind === dash.target && a.team !== dash.team,
+          (a) => combatId(a) === dash.target && a.team !== dash.team,
         );
       if (!owner || !target) {
         this.remove(dash);
         continue;
       }
+      dash.team = owner.team;
       dash.lock = { x: target.x, y: target.y };
       const age = now - dash.phaseAt;
       if (dash.phase === 'finish') {
@@ -199,13 +200,14 @@ export class CometDashes {
       owner.vx = ((dash.to.x - dash.from.x) / dash.flightMs) * 1000;
       owner.vy = ((dash.to.y - dash.from.y) / dash.flightMs) * 1000;
       for (const enemy of actors) {
-        if (enemy.team === dash.team || dash.hit.has(enemy.kind)) continue;
+        if (!canHit(dash.team, enemy) || dash.hit.has(combatId(enemy)))
+          continue;
         if (
           segmentDistance(enemy, dash.previous, owner) >
           (owner.size + enemy.size) * 0.43
         )
           continue;
-        dash.hit.add(enemy.kind);
+        dash.hit.add(combatId(enemy));
         effects.impact(
           owner,
           enemy,

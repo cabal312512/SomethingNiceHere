@@ -1,4 +1,6 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
+import { calculatorReaction } from '../../companions/calculator-reaction';
+import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
 import {
   driveCompanionRoll,
   isRollingCompanion,
@@ -14,7 +16,10 @@ import {
 import { FloatingOpening } from './floating-opening.js';
 import { companionCatalog, companionSize } from '@snh/contracts/companions';
 import { workshopLines } from '../scene-dialogue';
-import { CompanionChatter } from '../../companions/companion-dialogue';
+import {
+  CompanionChatter,
+  companionCanSpeak,
+} from '../../companions/companion-dialogue';
 import {
   bindSpeechBubble,
   paintSpeechBubble,
@@ -145,6 +150,7 @@ export class WorkshopActorWorld {
     const g = this.game;
     if (
       !e ||
+      !companionCanSpeak(e.actorKind) ||
       !g.entities.has(e.id) ||
       this.actors.some((a) => a.actor.speechUntil > g.time)
     )
@@ -174,7 +180,12 @@ export class WorkshopActorWorld {
       )
     )
       return;
-    const text = this.chatter.choose(trigger, this.game.time * 1000);
+    const text = this.chatter.choose(
+      trigger,
+      this.game.time * 1000,
+      Math.random,
+      e.actorKind,
+    );
     if (text) this.speak(e, text[this.game.settings.locale || 'zh']);
   }
   stepEntryActor(e, grounded, time, dt) {
@@ -287,8 +298,8 @@ export class WorkshopActorWorld {
         continue;
       }
       if (a.kind === 'calculator') {
-        hoverCalculator(b, dt, g.world.gravity);
-        a.expression = 'unimpressed';
+        hoverCalculator(b, dt, g.world.gravity, time * 1000);
+        a.expression = calculatorReaction(b).active(time * 1000) ? 'crying' : 'unimpressed';
         continue;
       }
       if (a.speechUntil <= time) a.bubble = undefined;
@@ -533,7 +544,16 @@ export class WorkshopActorWorld {
         this.particles,
         b,
         a.kind,
-        { x: b.x, y: b.y, w: a.w, h: a.h },
+        {
+          x: b.x,
+          y: b.y,
+          w: a.w,
+          h: a.h,
+          flying: a.cloud?.mode === 'float',
+          expression: a.expression,
+          vx: b.vx,
+          vy: b.vy,
+        },
         g.time * 1000,
         g.settings.reducedMotion,
       );
@@ -601,6 +621,7 @@ export class WorkshopActorWorld {
       sy = charging ? 0.86 : 1 + speed;
     node.style.transform = `translate3d(${(b.x - a.w / 2).toFixed(2)}px,${(b.y - a.w * 0.62).toFixed(2)}px,0) rotate(${b.angle.toFixed(3)}rad) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
     node.classList.toggle('is-hit', time < a.hitUntil);
+    if (a.kind === 'calculator') syncCalculatorWeapon(node, b, time * 1000, b.angle);
     node.dataset.hp = e.hp.toFixed(1);
   }
   bind(id, node) {
@@ -675,6 +696,7 @@ export class WorkshopActorWorld {
     }
     if (g.time - (e.lastActorHit ?? -10) < 0.14) return false;
     e.lastActorHit = g.time;
+    if (e.actorKind === 'calculator') calculatorReaction(e.body).hit(g.time * 1000);
     e.actor.hitUntil = g.time + 0.2;
     e.actor.excursion = undefined;
     this.interact(e, 'hurt');

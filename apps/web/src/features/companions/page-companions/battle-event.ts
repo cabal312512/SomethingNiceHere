@@ -1,9 +1,5 @@
-import {
-  CompanionCombat,
-  type CombatKind,
-  type Combatant,
-} from '../companion-combat';
-import { CombatFighter } from '../combat/fighter';
+import { type CombatKind, type Combatant } from '../companion-combat';
+import { CombatSession } from '../combat/session';
 import { paintCompanionCombat } from '../companion-combat-paint';
 import { paintSproutControl, paintSproutOrbit } from '../companion-effects';
 import type { AuthoredPageEvent, Frame } from './authored-events';
@@ -17,13 +13,17 @@ const ease = (n: number) => {
 
 /** An explicitly summoned, nonlethal battle. Any user interaction ends it. */
 export class CompanionBattle implements AuthoredPageEvent {
+  dispose() {
+    this.session.stop();
+  }
+  readonly cardPassThrough = new Set<CompanionKind>(['ember']);
   stage = 'arriving';
   readonly offscreen = new Set<CompanionKind>();
-  readonly combat = new CompanionCombat();
+  private session = new CombatSession();
+  readonly combat = this.session.combat;
   finished = false;
   cometDash = false;
   private peaceAt?: number;
-  private fighters = new Map<CombatKind, CombatFighter>();
   private frame?: Frame;
   private orbit = { next: Infinity, until: 0 };
   get activeSkills() {
@@ -48,8 +48,7 @@ export class CompanionBattle implements AuthoredPageEvent {
     if (this.peaceAt !== undefined) return;
     this.peaceAt = time;
     this.stage = 'surprised';
-    this.combat.stop();
-    this.fighters.clear();
+    this.session.stop();
     this.offscreen.clear();
   }
   step(f: Frame) {
@@ -121,22 +120,7 @@ export class CompanionBattle implements AuthoredPageEvent {
       reduced: f.reduced,
       project: f.project,
     };
-    for (const sample of samples) {
-      let fighter = this.fighters.get(sample.kind);
-      if (!fighter) {
-        fighter = new CombatFighter(sample.kind, f.time, f.random);
-        this.fighters.set(sample.kind, fighter);
-      }
-      fighter.move(sample, samples, this.combat, f.time, f.dt, space);
-    }
-    for (const sample of samples)
-      this.fighters
-        .get(sample.kind)!
-        .decide(sample, samples, this.combat, f.time, f.reduced);
-    this.combat.step(f.dt, f.time, samples, f.particles, f.random, f.reduced, {
-      width: w,
-      height: h,
-    });
+    this.session.step(samples, f.time, f.dt, space, f.particles, f.random);
     // Export state for presentation; simultaneous skills are never an exclusive stage.
     const storm = this.combat.auras.some((a) => a.kind === 'starstorm');
     const nova = this.combat.auras.some((a) => a.kind === 'nova');
@@ -159,19 +143,30 @@ export class CompanionBattle implements AuthoredPageEvent {
         vx: sample.vx,
         vy: sample.vy,
       });
-      const angle = this.fighters
-        .get(sample.kind)!
-        .angle(sample, this.combat, f.time);
+      const angle = this.session.angle(sample, f.time);
       a.body.angle += (angle - a.body.angle) * (1 - Math.exp(-f.dt * 9));
       a.body.sync();
       a.expression = this.combat.feedback(sample.kind, f.time);
       a.hitUntil = this.combat.flashUntil(sample.kind);
     }
   }
-  paint(ctx: CanvasRenderingContext2D, time: number, reduced: boolean) {
+  paint(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    reduced: boolean,
+    foreground?: CanvasRenderingContext2D,
+  ) {
     const f = this.frame;
     if (!f || this.peaceAt !== undefined) return;
-    paintCompanionCombat(ctx, this.combat, time, f.width, f.height, reduced);
+    paintCompanionCombat(
+      ctx,
+      this.combat,
+      time,
+      f.width,
+      f.height,
+      reduced,
+      foreground,
+    );
     const leaf = f.actors.find((a) => a.kind === 'sprout')!;
     const fire = f.actors.find((a) => a.kind === 'ember')!;
     if (fire.visible)

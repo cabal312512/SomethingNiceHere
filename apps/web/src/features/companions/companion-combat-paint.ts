@@ -14,6 +14,12 @@ import {
 import { paintCometDashes, paintDashImpact } from './combat/dash-paint';
 import { paintVerdantShields } from './combat/defense-paint';
 import { paintFlameBreath } from './combat/flame-paint';
+import {
+  paintCalculatorWeapons,
+  paintPrismShields,
+  paintPrismBeam,
+  paintReplicaTransitions,
+} from './combat/calculator-paint';
 
 import {
   tau,
@@ -26,7 +32,9 @@ import {
 } from './combat/paint-primitives';
 export function paintCompanionLaser(
   ctx: CanvasRenderingContext2D,
-  shot: Pick<CombatRay, 'x' | 'y' | 'angle' | 'size' | 'start' | 'duration'>,
+  shot: Pick<CombatRay, 'x' | 'y' | 'angle' | 'size' | 'start' | 'duration'> & {
+    length?: number;
+  },
   now: number,
   width: number,
   height: number,
@@ -40,7 +48,8 @@ export function paintCompanionLaser(
   const fade =
     age < activeEnd ? 1 : clamp((shot.duration - age) / laserTiming.fade);
   const powerUp = clamp((age - laserTiming.charge) / 420);
-  const length = combatRayLength(shot, shot.angle, width, height);
+  const length =
+    shot.length ?? combatRayLength(shot, shot.angle, width, height);
   ctx.save();
   ctx.translate(shot.x, shot.y);
   ctx.rotate(shot.angle);
@@ -440,15 +449,17 @@ function nova(
   const age = now - aura.start,
     charge = clamp(age / novaTiming.charge);
   const progress = clamp((age - novaTiming.charge) / novaTiming.spin);
-  const angle = reduced ? progress * 0.6 : aura.angle;
+  const angle = aura.angle;
   const radius = aura.size * (0.8 + charge * 0.17);
-  const fade = clamp(age / 220);
+  const fade = clamp(age / (reduced ? 300 : 220));
   ctx.save();
   ctx.translate(aura.x, aura.y);
   if (age >= novaTiming.charge)
     for (let n = 0; n < novaTiming.rays; n++) {
       const direction = angle + (n * tau) / novaTiming.rays;
-      const length = combatRayLength(aura, direction, width, height);
+      const length =
+        aura.segments?.[n]?.[0]?.length ??
+        combatRayLength(aura, direction, width, height);
       if (length <= radius) continue;
       ctx.save();
       ctx.rotate(direction);
@@ -584,11 +595,12 @@ export function paintCompanionCombat(
   width: number,
   height: number,
   reduced = false,
+  foreground = ctx,
 ) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  paintCometDashes(ctx, combat.dashes, now, reduced);
+  paintCometDashes(ctx, combat.dashes, now, reduced, foreground);
   for (const aura of combat.auras) {
     if (aura.kind === 'starstorm')
       paintSproutMagicCircle(ctx, aura, now, reduced);
@@ -598,9 +610,18 @@ export function paintCompanionCombat(
     shockwave(ctx, wave, now, width, height, reduced);
   for (const shot of combat.attacks) {
     if (now < shot.start) continue;
-    if (shot.kind === 'laser')
-      paintCompanionLaser(ctx, shot, now, width, height, reduced);
-    else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now, reduced);
+    if (shot.kind === 'laser') {
+      paintCompanionLaser(
+        ctx,
+        { ...shot, length: shot.segments?.[0]?.length },
+        now,
+        width,
+        height,
+        reduced,
+      );
+      for (const leg of shot.segments?.slice(1) ?? [])
+        paintPrismBeam(ctx, leg, shot.size, now);
+    } else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now, reduced);
     else if (shot.kind === 'seeker') seeker(ctx, shot, now, reduced);
     else water(ctx, shot, now);
   }
@@ -673,5 +694,22 @@ export function paintCompanionCombat(
     ctx.restore();
   }
   paintVerdantShields(ctx, combat.shields, now, reduced);
+  for (const aura of combat.auras)
+    if (aura.kind === 'nova' && !aura.detonated)
+      for (const ray of aura.segments ?? [])
+        for (const leg of ray.slice(1))
+          paintPrismBeam(ctx, leg, aura.size, now);
+  paintPrismShields(ctx, combat.prisms, now, reduced);
+  paintCalculatorWeapons(
+    ctx,
+    combat.calculators,
+    combat.actors,
+    now,
+    width,
+    height,
+    reduced,
+    foreground,
+  );
+  paintReplicaTransitions(ctx, combat.replicas, now, reduced);
   ctx.restore();
 }

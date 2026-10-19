@@ -140,13 +140,36 @@ describe('statement companion physics', () => {
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
     return rain;
   }
+  it('uses the same one-way card roof and flyer exemption in statement dialogs', () => {
+    for (const kind of ['moss', 'sprout'] as const) {
+      const rain = create(),
+        actor = rain.actors.find((a) => a.kind === kind)!;
+      actor.spawned = true;
+      const b = actor.body;
+      rain.world.add(b);
+      b.x = 500;
+      b.y = 240 - b.circle - 2;
+      b.vy = 400;
+      b.sync();
+      rain.step(0.016);
+      if (kind === 'moss') expect(b.y + b.circle).toBeLessThanOrEqual(240);
+      else expect(b.y + b.circle).toBeGreaterThan(240);
+      b.x = 280 - b.circle - 1;
+      b.y = 400;
+      b.vx = 500;
+      b.vy = 0;
+      b.sync();
+      rain.step(0.016);
+      expect(b.x + b.circle).toBeGreaterThan(280);
+    }
+  });
   it('introduces all ten progressively and collides with the frame roof', () => {
     const rain = create();
     for (let i = 0; i < 30; i++) rain.step(1 / 60);
     expect(rain.actors.filter((a) => a.spawned).length).toBeLessThan(10);
     for (let i = 0; i < 240; i++) rain.step(1 / 60);
     expect(rain.actors.every((a) => a.spawned)).toBe(true);
-    expect(rain.world.bodies).toHaveLength(11);
+    expect(rain.world.bodies).toHaveLength(10);
     expect(rain.actors.some((a) => a.body.y > 120 && a.body.y < 240)).toBe(
       true,
     );
@@ -166,7 +189,7 @@ describe('statement companion physics', () => {
     rain.step(1 / 60);
     expect(actor.body.x).toBeCloseTo(95);
     expect(actor.body.y).toBeLessThan(0);
-    expect(rain.world.bodies).toHaveLength(11);
+    expect(rain.world.bodies).toHaveLength(10);
   });
   it('keeps staggered entrances on schedule at a low frame rate', () => {
     const rain = create();
@@ -200,7 +223,7 @@ describe('statement companion physics', () => {
     expect(rain.actors.every((actor) => actor.reactionUntil > rain.time)).toBe(
       true,
     );
-    expect(rain.world.bodies).toHaveLength(11);
+    expect(rain.world.bodies).toHaveLength(10);
   });
   it('pins the grabbed point immediately and preserves it during a physics step', () => {
     const rain = create();

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { seedPageEvent } from './scene-setup';
 
 for (const width of [1440, 390]) {
   for (const event of ['endless-chase', 'brothers-tug'] as const) {
@@ -12,12 +13,7 @@ for (const width of [1440, 390]) {
         width,
         height: width === 1440 ? 1000 : 844,
       });
-      await page.addInitScript(
-        (roll) => {
-          Math.random = () => roll;
-        },
-        event === 'endless-chase' ? 0.24 : 0.4,
-      );
+      await seedPageEvent(page, event);
       const clockStart = new Date('2026-10-18T00:00:00Z');
       await page.clock.install({ time: clockStart });
       await page.goto('/?place=canvas');
@@ -114,7 +110,15 @@ for (const width of [1440, 390]) {
     });
     await page.goto('/?place=plaza');
     await expect(page.locator('.plaza-grid')).toBeVisible();
-    await expect(page.locator('.page-companions')).toHaveCount(0);
+    await expect(page.locator('.page-companions')).toHaveAttribute(
+      'data-page',
+      'plaza',
+    );
+    await expect(page.locator('.page-companions')).not.toHaveAttribute(
+      'data-event',
+      /.+/,
+    );
+    await expect(page.locator('.page-companion:visible')).toHaveCount(0);
     await page.goto('/?place=canvas');
     const cast = page.locator('.page-companions');
     await expect(cast).toBeVisible();
@@ -149,20 +153,22 @@ for (const width of [1440, 390]) {
     await page.clock.resume();
     await page.getByRole('button', { name: '返回', exact: true }).click();
     await expect(page.locator('.plaza-grid')).toBeVisible();
-    await expect(cast).toHaveCount(0);
+    await expect(cast).toHaveAttribute('data-page', 'plaza');
+    await expect(cast.locator('.page-companion:visible')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
 
-test('an empty event draw keeps the feature usable without any page companion runtime', async ({
+test('a quiet event remains present at the end of the full event draw', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    Math.random = () => 0.95;
-  });
+  await seedPageEvent(page, 'quiet-pair');
   await page.goto('/?place=canvas');
   await expect(page.locator('.canvas-main-card')).toBeVisible();
-  await expect(page.locator('.page-companions')).toHaveCount(0);
+  await expect(page.locator('.page-companions')).toHaveAttribute(
+    'data-event',
+    'quiet-pair',
+  );
   await expect(
     page.getByRole('button', { name: '返回', exact: true }),
   ).toBeEnabled();

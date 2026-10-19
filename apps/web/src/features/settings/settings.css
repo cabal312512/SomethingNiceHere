@@ -279,7 +279,7 @@
 }
 .preferences-companions {
   align-self: center;
-  justify-self: start;
+  justify-self: end;
   display: flex;
   align-items: center;
   width: fit-content;

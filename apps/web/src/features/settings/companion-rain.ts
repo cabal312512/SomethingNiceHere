@@ -24,6 +24,10 @@ import {
   driveCompanionRoll,
   isRollingCompanion,
 } from '../companions/companion-locomotion.js';
+import {
+  PageCardGeometry,
+  walksOnCardTops,
+} from '../companions/page-companions/card-geometry';
 
 export type RainActor = {
   kind: CompanionKind;
@@ -55,7 +59,7 @@ export class CompanionRain {
   readonly particles: CompanionParticle[] = [];
   private cometFlight = new CometFlight();
   readonly grips = new Map<number, Grip>();
-  private obstacle?: Body;
+  private cards = new PageCardGeometry();
   private frame: Frame = { x: 0, y: 200, width: 1, height: 1 };
   private width = 1;
   private height = 1;
@@ -100,16 +104,7 @@ export class CompanionRain {
     this.height = height;
     this.frame = frame;
     this.world.resize(width, height);
-    if (this.obstacle) this.world.remove(this.obstacle);
-    this.obstacle = this.world.add(
-      Physics.Body.rectangle(
-        frame.x + frame.width / 2,
-        frame.y + frame.height / 2,
-        frame.width,
-        frame.height,
-        { static: true, bounce: 0.5 },
-      ),
-    );
+    this.cards.resize(width, height, [frame]);
     const baseSize = clamp(width * 0.052, 44, 76);
     for (const actor of this.actors) {
       const size = companionSize(actor.kind, baseSize);
@@ -122,6 +117,7 @@ export class CompanionRain {
         const b = actor.body,
           r = b.circle;
         if (
+          walksOnCardTops(actor.kind) &&
           b.x + r > frame.x &&
           b.x - r < frame.x + frame.width &&
           b.y + r > frame.y &&
@@ -288,8 +284,17 @@ export class CompanionRain {
       }
     }
     for (let i = 0; i < 2; i++) {
+      for (const actor of this.actors)
+        if (actor.spawned) this.cards.before(actor.body);
       for (const grip of this.grips.values()) pinRigidBody(grip);
       this.world.step(dt / 2);
+      for (const actor of this.actors)
+        if (
+          actor.spawned &&
+          walksOnCardTops(actor.kind) &&
+          ![...this.grips.values()].some((grip) => grip.body === actor.body)
+        )
+          this.cards.land(actor.body);
       for (const grip of this.grips.values()) pinRigidBody(grip);
     }
   }

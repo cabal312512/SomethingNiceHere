@@ -112,6 +112,16 @@ describe('pond rescue and physical interruption', () => {
     expect(item('actor-sprout').expression).toBe('sleepy');
     expect(world.capture().pond?.phase).toBe('attack');
   });
+  it('denies homepage departure through the shared preference, even after the scene ends', () => {
+    advance(35000);
+    let blocked = true;
+    vi.stubGlobal('localStorage', { getItem: () => (blocked ? 'true' : null) });
+    expect(world.canTravelSprout).toBe(false);
+    expect(world.leaveSprout()).toBeUndefined();
+    expect(world.sproutOutside).toBe(false);
+    blocked = false;
+    expect(world.canTravelSprout).toBe(true);
+  });
   it('completes the cry, three shared seekers, crash and passive hover', () => {
     advance(12000);
     expect(world.capture().pond?.hits).toBeGreaterThan(0);
@@ -137,6 +147,7 @@ describe('pond rescue and physical interruption', () => {
     advance(1800);
     const c = item('actor-calculator');
     world.down(c.id, c.x, c.y);
+    expect(item('actor-calculator').bubble).toBeUndefined();
     advance(500);
     world.up(true);
     advance(10000);
@@ -145,6 +156,7 @@ describe('pond rescue and physical interruption', () => {
     expect(world.capture().pond?.returns).toBe(0);
     expect(item('actor-sprout').expression).toBe('sleepy');
     expect(item('actor-calculator').expression).toBe('unimpressed');
+    expect(item('actor-calculator').bubble).toBeUndefined();
   });
   it('a physical object intercepts every pulse without waking the sleeper', () => {
     advance(8200);

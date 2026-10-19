@@ -54,10 +54,7 @@ export class CloudPatrol implements AuthoredPageEvent {
     if (!this.initialized) {
       this.initialized = true;
       this.waypoint = Math.floor(f.random() * route.length);
-      const start = f.project(
-        { x: f.width * 0.16, y: f.height * 0.22 },
-        envelope,
-      );
+      const start = f.randomPosition(envelope);
       Object.assign(cloud.body, start, { vx: 0, vy: 0 });
       Object.assign(leaf.body, {
         x: start.x,
@@ -83,7 +80,7 @@ export class CloudPatrol implements AuthoredPageEvent {
       target,
       f.time,
       f.dt,
-      (f.width < 700 ? 0.75 : 1) * (f.reduced ? 0.55 : 1),
+      (f.width < 700 ? 1.15 : 1.65) * (f.reduced ? 0.55 : 1),
     );
     const next = f.project(
       {

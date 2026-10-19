@@ -1,5 +1,9 @@
 import { useId } from 'react';
 import type { CompanionExpression } from './companion-expressions';
+import {
+  calculatorWeaponRadius,
+  calculatorWeaponScale,
+} from './calculator-weapon';
 
 /** Xiao Dian's screen is its face: no mouth, cheek marks or decorative text. */
 export function CalculatorArt({
@@ -20,12 +24,22 @@ export function CalculatorArt({
       className={`companion-art companion-calculator ${className}`}
       data-companion-kind="calculator"
       data-expression={expression}
-      data-flying={flying}
+      data-flying={flying && !crying}
       viewBox="0 0 100 110"
       fill="none"
       aria-hidden="true"
     >
       <defs>
+        <linearGradient id={`${id}-weapon`} x2="0" y2="1">
+          <stop stopColor="#f4fdff" />
+          <stop offset=".45" stopColor="#c7dff2" />
+          <stop offset="1" stopColor="#6b99be" />
+        </linearGradient>
+        <radialGradient id={`${id}-led`}>
+          <stop stopColor="#fff1e9" />
+          <stop offset=".2" stopColor="#ff5b6c" />
+          <stop offset="1" stopColor="#ff345b" stopOpacity="0" />
+        </radialGradient>
         <linearGradient id={`${id}-body`} x1=".15" y1="0" x2=".85" y2="1">
           <stop stopColor="#f5fbff" />
           <stop offset=".48" stopColor="#c5d9f2" />
@@ -49,7 +63,88 @@ export function CalculatorArt({
           <stop offset="1" stopColor="#74baff" stopOpacity="0" />
         </radialGradient>
       </defs>
-      {flying && (
+      <g
+        className="calculator-weapon"
+        data-active="false"
+        transform="translate(50 55) rotate(180)"
+      >
+        <g
+          transform={`translate(${calculatorWeaponRadius * 110} 0) scale(${calculatorWeaponScale})`}
+        >
+          <path
+            d="M-17-4l3-3h8l4 3v8l-3 3h-9l-3-3Z"
+            fill="#7da9c9"
+            stroke="#7098b7"
+            strokeWidth=".8"
+          />
+          <rect
+            x="-16"
+            y="-6"
+            width="14"
+            height="11"
+            rx="3"
+            fill={`url(#${id}-weapon)`}
+            stroke="#8bb0cc"
+            strokeWidth=".8"
+          />
+          <path
+            d="M-13-4h5m-7 2v4"
+            stroke="white"
+            strokeWidth=".8"
+            opacity=".9"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-12 1h2m-2 2h2"
+            stroke="#7b9fbb"
+            strokeWidth=".65"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-8-4h7v8h-7Z"
+            fill="#547c9e"
+            stroke="#b2d9ef"
+            strokeWidth=".55"
+          />
+          <path
+            d="M-9-5h7m-7 10h7"
+            stroke="#f0fbff"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
+          <path d="M-5-5h3v10h-3Z" stroke="#ceefff" strokeWidth="1.3" />
+          <ellipse
+            className="calculator-muzzle"
+            rx="2"
+            ry="4.3"
+            fill="#f56680"
+            stroke="#fff0ed"
+            strokeWidth="1"
+          />
+          <ellipse rx="3.8" ry="5.5" fill={`url(#${id}-led)`} />
+          <ellipse cx=".3" cy="-.6" rx=".75" ry="2.2" fill="#ffe6db" />
+          <rect
+            x="-14"
+            y="-10"
+            width="7"
+            height="4.5"
+            rx="1.5"
+            fill="#a1bed4"
+            stroke="#729bb9"
+            strokeWidth=".6"
+          />
+          <path d="M-12-8h2" stroke="#e8f8ff" strokeWidth=".6" />
+          <circle
+            cx="-8.8"
+            cy="-7.7"
+            r="1.05"
+            fill="#81e3ef"
+            stroke="#e5ffff"
+            strokeWidth=".35"
+          />
+        </g>
+      </g>
+      {flying && !crying && (
         <g className="calculator-flight" transform="translate(0 10)">
           <ellipse cx="50" cy="96" rx="33" ry="21" fill={`url(#${id}-aura)`} />
           <path
@@ -253,22 +348,6 @@ export function CalculatorArt({
         stroke="#6f8fae"
         strokeWidth="1.6"
         strokeLinecap="round"
-      />
-      <circle
-        cx="19"
-        cy="50"
-        r="3.8"
-        fill="#6993c9"
-        stroke="#dff7ff"
-        strokeWidth="1.1"
-      />
-      <circle
-        cx="18.5"
-        cy="49.6"
-        r="1.8"
-        fill="#a4e6ff"
-        stroke="#efffff"
-        strokeWidth=".7"
       />
     </svg>
   );

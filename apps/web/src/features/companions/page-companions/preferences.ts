@@ -5,7 +5,7 @@ const changeEvent = 'snh:page-companions-preference';
 let blocked = false;
 let sessionOnly = false;
 
-function getSnapshot() {
+export function arePageCompanionsBlocked() {
   if (sessionOnly) return blocked;
   try {
     blocked = localStorage.getItem(pageCompanionStorageKey) === 'true';
@@ -36,5 +36,5 @@ export function setPageCompanionsBlocked(value: boolean) {
   window.dispatchEvent(new Event(changeEvent));
 }
 export function usePageCompanionsBlocked() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+  return useSyncExternalStore(subscribe, arePageCompanionsBlocked, () => false);
 }

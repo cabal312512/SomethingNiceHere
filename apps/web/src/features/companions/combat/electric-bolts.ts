@@ -4,14 +4,28 @@ import { electricImpactLife, paintElectricShock } from './electric-shock-paint';
 import { paintElectricImpact } from './electric-impact-paint';
 
 export type ElectricBolt = CombatPoint & {
+  electrify?: boolean;
+  team?: number;
+  owner?: string;
+  reflections?: number;
   vx: number;
   vy: number;
   start: number;
   end: number;
   size: number;
 };
-export type ElectricContact = CombatPoint & { actor?: CompanionKind };
+export type ElectricContact = CombatPoint & {
+  actor?: CompanionKind;
+  entity?: string;
+};
+export type ElectricDeflection = CombatPoint & {
+  deflection: true;
+  angle: number;
+  team: number;
+  owner: string;
+};
 export type ElectricShock = CombatPoint & {
+  entity?: string;
   size: number;
   start: number;
   angle?: number;
@@ -21,6 +35,7 @@ export type ElectricFlash = ElectricShock & {
   source?: CombatPoint;
 };
 const tau = Math.PI * 2;
+export const electricShockChance = 0.1;
 export const electricBurstTiming = {
   shots: 3,
   interval: 520,
@@ -30,6 +45,7 @@ export const electricBurstTiming = {
 /** Finite travelling pulses, with swept collision supplied by the owning physical world. */
 export class ElectricBolts {
   readonly bolts: ElectricBolt[] = [];
+  readonly impacts: ElectricShock[] = [];
   readonly shocks: ElectricShock[] = [];
   readonly flashes: ElectricFlash[] = [];
   burst(
@@ -55,6 +71,7 @@ export class ElectricBolts {
     size: number,
     now: number,
     source?: CombatPoint,
+    effects?: { shockProbability: number; random: () => number },
   ) {
     const a = Math.atan2(to.y - from.y, to.x - from.x);
     this.flashes.push({
@@ -67,6 +84,10 @@ export class ElectricBolts {
     });
     if (this.flashes.length > 12) this.flashes.shift();
     this.bolts.push({
+      electrify:
+        !effects ||
+        effects.shockProbability >= 1 ||
+        effects.random() < effects.shockProbability,
       x: from.x,
       y: from.y,
       vx: Math.cos(a) * 940,
@@ -83,8 +104,9 @@ export class ElectricBolts {
     contact: (
       from: CombatPoint,
       to: CombatPoint,
-    ) => ElectricContact | undefined,
-    hit: (contact: ElectricContact) => void,
+      bolt: ElectricBolt,
+    ) => ElectricContact | ElectricDeflection | undefined,
+    hit: (contact: ElectricContact) => boolean | void,
   ) {
     let alive = 0;
     for (const bolt of this.bolts) {
@@ -94,15 +116,35 @@ export class ElectricBolts {
         continue;
       }
       const next = { x: bolt.x + bolt.vx * dt, y: bolt.y + bolt.vy * dt };
-      const target = contact(bolt, next);
+      const target = contact(bolt, next, bolt);
+      if (target && 'deflection' in target) {
+        const speed = Math.hypot(bolt.vx, bolt.vy);
+        bolt.x = target.x;
+        bolt.y = target.y;
+        bolt.vx = Math.cos(target.angle) * speed;
+        bolt.vy = Math.sin(target.angle) * speed;
+        bolt.team = target.team;
+        bolt.owner = target.owner;
+        bolt.reflections = (bolt.reflections ?? 0) + 1;
+        this.bolts[alive++] = bolt;
+        continue;
+      }
       if (target) {
-        this.shocks.push({
-          ...target,
-          size: bolt.size,
-          start: now,
-          angle: Math.atan2(bolt.vy, bolt.vx),
-        });
-        hit(target);
+        const accepted = hit(target);
+        if (accepted !== false) {
+          const impact = {
+            ...target,
+            size: bolt.size,
+            start: now,
+            angle: Math.atan2(bolt.vy, bolt.vx),
+          };
+          this.impacts.push(impact);
+          if (this.impacts.length > 12) this.impacts.shift();
+          if (bolt.electrify !== false) {
+            this.shocks.push({ ...impact });
+            if (this.shocks.length > 12) this.shocks.shift();
+          }
+        }
         continue;
       }
       bolt.x = next.x;
@@ -115,6 +157,10 @@ export class ElectricBolts {
       if (now - shock.start < electricImpactLife)
         this.shocks[shockCount++] = shock;
     this.shocks.length = Math.min(shockCount, 12);
+    let impactCount = 0;
+    for (const impact of this.impacts)
+      if (now - impact.start < 1050) this.impacts[impactCount++] = impact;
+    this.impacts.length = Math.min(impactCount, 12);
     let flashCount = 0;
     for (const flash of this.flashes)
       if (now - flash.start < 340) this.flashes[flashCount++] = flash;
@@ -122,6 +168,7 @@ export class ElectricBolts {
   }
   clear() {
     this.bolts.length = this.shocks.length = 0;
+    this.impacts.length = 0;
     this.flashes.length = 0;
   }
   paint(ctx: CanvasRenderingContext2D, now: number, reduced: boolean) {
@@ -135,12 +182,12 @@ export class ElectricBolts {
       ctx.translate(bolt.x, bolt.y);
       ctx.rotate(a);
       const glow = ctx.createLinearGradient(-length, 0, 5, 0);
-      glow.addColorStop(0, '#2354e500');
-      glow.addColorStop(0.55, '#397cf3');
-      glow.addColorStop(1, '#d4f8ff');
+      glow.addColorStop(0, '#8aceff00');
+      glow.addColorStop(0.55, '#79c5ff');
+      glow.addColorStop(1, '#f0fdff');
       for (const [width, alpha] of [
-        [23, 0.15],
-        [11, 0.45],
+        [23, 0.09],
+        [11, 0.38],
         [5, 0.95],
         [1.8, 1],
       ]) {
@@ -257,10 +304,10 @@ export class ElectricBolts {
       ctx.stroke();
       ctx.restore();
     }
-    for (const shock of this.shocks) {
-      paintElectricImpact(ctx, shock, now, reduced);
+    for (const impact of this.impacts)
+      paintElectricImpact(ctx, impact, now, reduced);
+    for (const shock of this.shocks)
       paintElectricShock(ctx, shock, now, reduced);
-    }
     ctx.restore();
   }
 }

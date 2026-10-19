@@ -8,6 +8,7 @@
 .companion-lantern-aura {
   animation: companion-lantern-breathe 4.8s ease-in-out infinite;
   transform-origin: 50px 66px;
+  opacity: 0.76;
 }
 .calculator-flight {
   transform-origin: 50px 86px;
@@ -79,8 +80,8 @@
 }
 @keyframes companion-lantern-breathe {
   50% {
-    opacity: 0.58;
-    scale: 1.07;
+    opacity: 1;
+    scale: 1.09;
   }
 }
 @keyframes companion-lantern-light {
@@ -413,3 +414,5 @@
     rotate: 5deg;
   }
 }
+.calculator-weapon { visibility: hidden; }
+.calculator-weapon[data-active='true'] { visibility: visible; }

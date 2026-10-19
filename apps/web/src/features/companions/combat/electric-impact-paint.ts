@@ -21,7 +21,7 @@ const charges = Array.from({ length: 72 }, (_, n) => {
     uy: Math.sin(angle + 0.8),
   };
 });
-const palette = ['#65a7ed', '#a4dbff', '#e5f9ff'] as const;
+const palette = ['#96c9f2', '#c4e9ff', '#effcff'] as const;
 const travel = (t: number) => (1 - Math.exp(-t * 3.1)) / 3.1;
 
 /** A quick ion flash gives way to curling blue charge fragments and lingering sparks. */
@@ -42,17 +42,68 @@ export function paintElectricImpact(
   ctx.lineCap = 'round';
   if (age < 0.38) {
     const p = age / 0.38,
-      radius = size * (0.3 + p * 1.15),
+      radius = size * (0.25 + p * 1.25),
       glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
     glow.addColorStop(0, '#e8fbff');
     glow.addColorStop(0.16, '#b9e8ff');
     glow.addColorStop(0.5, '#6baff655');
     glow.addColorStop(1, '#87c5ff00');
-    ctx.globalAlpha = (1 - p) ** 2 * 0.78;
+    ctx.globalAlpha = (1 - p) ** 2 * 0.75;
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.ellipse(0, 0, radius, radius * 0.82, 0, 0, tau);
     ctx.fill();
+  }
+  // A tilted optical lens splits open perpendicular to the incoming pulse.
+  // Hollow facets and travelling shards keep the burst crisp rather than a solid halo.
+  if (age < 0.48) {
+    const p = age / 0.48,
+      r = size * (0.2 + p * 1.18),
+      fade = (1 - p) ** 1.2;
+    const edge = ctx.createLinearGradient(0, -r, 0, r);
+    edge.addColorStop(0, '#f3ffff');
+    edge.addColorStop(0.36, '#86cfff');
+    edge.addColorStop(0.7, '#d7f6ff');
+    edge.addColorStop(1, '#80c3ff');
+    ctx.strokeStyle = edge;
+    for (const [w, alpha] of [
+      [6, 0.16],
+      [1.8, 0.95],
+    ]) {
+      ctx.globalAlpha = fade * alpha!;
+      ctx.lineWidth = w! * scale;
+      ctx.beginPath();
+      ctx.ellipse(p * size * 0.16, 0, r * 0.3, r, -0.15, -1.15, 1.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-p * size * 0.08, 0, r * 0.2, r * 0.7, 0.12, 1.9, 4.05);
+      ctx.stroke();
+    }
+    ctx.lineWidth = scale * 0.9;
+    for (let n = 0; n < 3; n++) {
+      const side = n % 2 ? 1 : -1,
+        y = side * r * (0.32 + n * 0.16),
+        x = (n - 1) * r * 0.22;
+      ctx.globalAlpha = fade * 0.85;
+      ctx.fillStyle = '#d9f9ff25';
+      ctx.beginPath();
+      ctx.moveTo(x - 4 * scale, y);
+      ctx.lineTo(x + r * 0.12, y - 8 * scale);
+      ctx.lineTo(x + r * 0.2, y);
+      ctx.lineTo(x, y + 7 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (age < 0.18) {
+      ctx.globalAlpha = (1 - age / 0.18) * 0.95;
+      ctx.strokeStyle = '#f5ffff';
+      ctx.lineWidth = scale * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.32, 0);
+      ctx.lineTo(size * 0.8, 0);
+      ctx.stroke();
+    }
   }
   // Batch the small fragments by colour rather than issuing a glow/filter for every speck.
   for (let band = 0; band < palette.length; band++) {

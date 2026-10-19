@@ -1,3 +1,4 @@
+import { combatId } from './model';
 import type { Combatant, CombatMissile } from './model';
 
 /** The ordinary homing star, shared by free combat and authored launches. */
@@ -13,8 +14,8 @@ export function createSeeker(
     kind: 'seeker',
     x: from.x,
     y: from.y,
-    owner: from.kind,
-    target: target.kind,
+    owner: combatId(from),
+    target: combatId(target),
     team: from.team,
     start: now,
     end: now + 2100,

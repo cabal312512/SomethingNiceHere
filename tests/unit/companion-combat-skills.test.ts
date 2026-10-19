@@ -22,6 +22,39 @@ const star: Combatant = { ...leaf, kind: 'comet', x: 650, team: 1 };
 const viewport = { width: 1000, height: 700 };
 
 describe('composed dash skills and shared defense', () => {
+  it('applies sustained flame pressure every contact frame, with shields blocking the push', () => {
+    const combat = new CompanionCombat(),
+      particles: CompanionParticle[] = [],
+      caster = { ...fire },
+      target = { ...star, x: 470 };
+    combat.request('flame', caster, target, 0);
+    for (const now of [100, 116, 132]) {
+      combat.step(
+        0.016,
+        now,
+        [caster, target],
+        particles,
+        () => 0.5,
+        false,
+        viewport,
+      );
+      expect(combat.takeImpulse('comet')!.x).toBeGreaterThan(0);
+    }
+    combat.request('shield', { ...leaf }, target, 150);
+    // Shielding an enemy is rejected; a caster on the target's team supplies the protection.
+    combat.request('shield', { ...leaf, team: 1 }, target, 150);
+    combat.step(
+      0.016,
+      166,
+      [{ ...leaf, team: 1 }, caster, target],
+      particles,
+      () => 0.5,
+      false,
+      viewport,
+    );
+    expect(combat.takeImpulse('comet')).toBeUndefined();
+    combat.stop();
+  });
   it('uses the same straight flight for a simple strike without a reticle, teleport or shockwave', () => {
     const combat = new CompanionCombat(),
       particles: CompanionParticle[] = [];

@@ -15,8 +15,17 @@ import {
   CompanionFlourishes,
 } from '../companions/companion-effects';
 import { CompanionRain } from './companion-rain';
+import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
 
 export function StatementCompanions({
+  frame,
+}: {
+  frame: RefObject<HTMLDivElement | null>;
+}) {
+  const blocked = usePageCompanionsBlocked();
+  return blocked ? null : <StatementCompanionLayer frame={frame} />;
+}
+function StatementCompanionLayer({
   frame,
 }: {
   frame: RefObject<HTMLDivElement | null>;
@@ -86,7 +95,16 @@ export function StatementCompanions({
               particles,
               b,
               actor.kind,
-              { x: b.x, y: b.y, w: actor.size, h: actor.size },
+              {
+                x: b.x,
+                y: b.y,
+                w: actor.size,
+                h: actor.size,
+                flying: actor.flying,
+                expression: actor.expression,
+                vx: b.vx,
+                vy: b.vy,
+              },
               simulation.time,
               reduced.matches,
             );

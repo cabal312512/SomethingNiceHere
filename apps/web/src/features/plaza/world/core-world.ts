@@ -1,4 +1,7 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
+import { calculatorReaction } from '../../companions/calculator-reaction';
+import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
+import { arePageCompanionsBlocked } from '../../companions/page-companions/preferences';
 import { Physics, type Body } from '../../game/core/physics.js';
 import { BurrowDirector } from './burrow-director';
 import { SkyDirector } from './sky-director';
@@ -45,6 +48,7 @@ import {
 } from '../../companions/dialogue-layout';
 import {
   CompanionChatter,
+  companionCanSpeak,
   type CompanionTrigger,
 } from '../../companions/companion-dialogue';
 import {
@@ -874,6 +878,7 @@ export class CoreWorld {
     const item = this.items.get('actor-sprout');
     return (
       !!item &&
+      !arePageCompanionsBlocked() &&
       !this.paused &&
       this.activity !== 'playing' &&
       !item.away &&
@@ -1022,7 +1027,12 @@ export class CoreWorld {
     return this.speakText(item, dialogue[this.locale][line]!, authored);
   }
   private speakText(item: Item | undefined, line: string, authored = false) {
-    if (!item || item.bubbleUntil > this.time || (authored && this.lines >= 5))
+    if (
+      !item ||
+      (item.actor && !companionCanSpeak(item.actor)) ||
+      item.bubbleUntil > this.time ||
+      (authored && this.lines >= 5)
+    )
       return false;
     if ([...this.items.values()].some((i) => i.bubbleUntil > this.time))
       return false;
@@ -1552,9 +1562,19 @@ export class CoreWorld {
     trigger: CompanionTrigger,
     authored = false,
   ) {
-    if (!item.actor || item.arrival || (authored && this.lines >= 5))
+    if (
+      !item.actor ||
+      !companionCanSpeak(item.actor) ||
+      item.arrival ||
+      (authored && this.lines >= 5)
+    )
       return false;
-    const line = this.chatter.choose(trigger, this.time, this.random);
+    const line = this.chatter.choose(
+      trigger,
+      this.time,
+      this.random,
+      item.actor,
+    );
     if (!line) return false;
     for (const other of this.items.values()) {
       other.bubble = undefined;
@@ -1665,8 +1685,10 @@ export class CoreWorld {
       )
         continue;
       if (i.actor === 'calculator') {
-        hoverCalculator(b, this.dt, this.world.gravity);
-        this.setExpression(i, 'unimpressed');
+        const fault = calculatorReaction(b).active(this.time);
+        i.flying = !fault;
+        hoverCalculator(b, this.dt, this.world.gravity, this.time);
+        this.setExpression(i, fault ? 'crying' : 'unimpressed');
         continue;
       }
       if (
@@ -1938,6 +1960,7 @@ export class CoreWorld {
       this.rotorNode.style.transform = `translate(-50%,-50%) rotate(${this.rotor}rad)`;
   }
   private paint(i: Item) {
+    if (i.node && i.actor === 'calculator') syncCalculatorWeapon(i.node, i.body, this.time, i.body.angle);
     const b = i.body;
     this.paintBubble(i);
     if (i.node) {
@@ -2260,6 +2283,7 @@ export class CoreWorld {
       this.interrupt(said);
     this.unlock(i);
     i.lastHit = this.time;
+    if (i.actor === 'calculator') calculatorReaction(i.body).hit(this.time, this.random);
     i.hitUntil = this.time + 180;
     i.until = this.time + 900;
     if (i.actor || i.prop === 'sun') this.setExpression(i, 'hurt');
@@ -2515,6 +2539,13 @@ export class CoreWorld {
             y: item.body.y * s,
             w: item.w * s,
             h: item.h * s,
+            flying:
+              item.actor === 'cloud' &&
+              item.flying !== false &&
+              item.cloud?.mode === 'float',
+            expression: item.expression,
+            vx: item.body.vx * s,
+            vy: item.body.vy * s,
           },
           this.time,
           this.reduced,

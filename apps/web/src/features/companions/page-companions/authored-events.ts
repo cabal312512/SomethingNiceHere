@@ -11,6 +11,7 @@ import type { PageActor, PageSurface } from './world';
 import type { PagePoint } from './obstacles';
 import { CometFlight } from '../comet-behavior';
 import { emitCometTrail } from '../comet-effects';
+import type { Combatant } from '../combat/model';
 
 export type Frame = {
   time: number;
@@ -18,12 +19,15 @@ export type Frame = {
   elapsed: number;
   width: number;
   height: number;
+  layoutVersion: number;
   reduced: boolean;
   landing: PageSurface;
   actors: readonly PageActor[];
   held?: Body;
   particles: CompanionParticle[];
   random: () => number;
+  randomPosition(size: number): PagePoint;
+  pairSeat(span: number, height: number): PagePoint;
   project(point: PagePoint, size: number): PagePoint;
   pose(actor: PageActor, x: number, y: number, face: CompanionExpression): void;
   carry(
@@ -52,9 +56,18 @@ export interface AuthoredPageEvent {
   readonly controllingSprout?: boolean;
   readonly ownsCometTrail?: boolean;
   readonly activeSkills?: readonly string[];
-  interact?(time: number): void;
+  readonly replicas?: readonly Combatant[];
+  readonly cardPassThrough?: ReadonlySet<CompanionKind>;
+  readonly passesGacha?: ReadonlySet<CompanionKind>;
+  interact?(time: number, kind?: CompanionKind): void;
   step(frame: Frame): void;
-  paint(ctx: CanvasRenderingContext2D, time: number, reduced: boolean): void;
+  paint(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    reduced: boolean,
+    foreground?: CanvasRenderingContext2D,
+  ): void;
+  dispose?(): void;
 }
 
 export class EndlessChase implements AuthoredPageEvent {
@@ -191,6 +204,13 @@ const tugTiming = {
 
 /** Event-only snatch, violent orbit and elastic recoil; dragging still pauses the script. */
 export class BrothersTug implements AuthoredPageEvent {
+  private interruptedAt?: number;
+  interact(time: number, kind?: CompanionKind) {
+    if (kind === 'sprout' || kind === 'comet' || kind === 'pebble')
+      this.interruptedAt ??= time;
+  }
+  readonly cardPassThrough = new Set<CompanionKind>(['pebble']);
+  readonly passesGacha = new Set<CompanionKind>(['comet', 'sprout', 'pebble']);
   stage = 'brothers';
   readonly offscreen = new Set<CompanionKind>();
   cometDash = false;
@@ -213,6 +233,29 @@ export class BrothersTug implements AuthoredPageEvent {
     return !!this.control;
   }
   step(f: Frame) {
+    if (this.interruptedAt !== undefined) {
+      this.stage = 'surprised';
+      this.control = undefined;
+      this.strength = 0;
+      this.cometDash = false;
+      this.offscreen.clear();
+      for (const a of f.actors) {
+        if (!a.visible || !['sprout', 'comet', 'pebble'].includes(a.kind))
+          continue;
+        a.expression = 'surprised';
+        a.reactionUntil = f.time + 200;
+        if (f.held !== a.body) {
+          a.body.vx = a.body.vy = 0;
+          a.body.angle *= Math.exp(-f.dt * 7);
+          a.body.sync();
+        }
+      }
+      if (f.time - this.interruptedAt >= 850) {
+        this.finished = true;
+        this.stage = 'released';
+      }
+      return;
+    }
     if (f.held) {
       this.paused = true;
       return;
@@ -237,11 +280,7 @@ export class BrothersTug implements AuthoredPageEvent {
     const size = pebble.size,
       cx = w * 0.5,
       cy = h * 0.45;
-    const ground = clamp(
-      f.landing.y - tide.body.circle - 2,
-      size * 2.2,
-      h - size * 1.2,
-    );
+    const ground = clamp(f.landing.y - size * 0.48 - 4, size * 0.6, h - size);
     const bx = clamp(
       f.landing.x + f.landing.width * 0.47,
       size * 2,
@@ -437,7 +476,7 @@ export class BrothersTug implements AuthoredPageEvent {
               : yank * 0.2;
       }
       const distance = Math.hypot(
-        star.body.x - pebble.body.x,
+        star.body.x - star.size * 0.3 - pebble.body.x,
         star.body.y - pebble.body.y,
       );
       f.span(star, pebble, distance / (1 + pull * 0.16));

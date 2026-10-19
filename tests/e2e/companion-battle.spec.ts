@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { pageEventRoll, seedPageEvent } from './scene-setup';
 import type { Page, Locator } from '@playwright/test';
 async function waitForStage(
   page: Page,
@@ -13,6 +14,18 @@ async function waitForStage(
   await expect(cast).toHaveAttribute('data-event-stage', stage);
 }
 
+async function seedBattle(page: Page) {
+  await page.addInitScript((initial) => {
+    let value = initial;
+    Object.defineProperty(window, 'battleRandom', {
+      set: (next: number) => {
+        value = next;
+      },
+    });
+    Math.random = () => value;
+  }, pageEventRoll('companion-battle'));
+}
+
 for (const width of [1440, 390]) {
   test(`independent nova and starstorm overlap and release a screen wave at ${width}`, async ({
     page,
@@ -21,15 +34,7 @@ for (const width of [1440, 390]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
-    await page.addInitScript(() => {
-      let value = 0.56;
-      Object.defineProperty(window, 'battleRandom', {
-        set: (next: number) => {
-          value = next;
-        },
-      });
-      Math.random = () => value;
-    });
+    await seedBattle(page);
     await page.clock.install();
     await page.goto('/?place=canvas');
     const cast = page.locator('.page-companions');
@@ -64,15 +69,16 @@ for (const width of [1440, 390]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
-    await page.addInitScript(() => {
-      Math.random = () => 0.56;
-    });
+    await seedBattle(page);
     await page.clock.install();
     await page.goto('/?place=canvas');
     const cast = page.locator('.page-companions');
     await expect(cast).toHaveAttribute('data-event', 'companion-battle');
     await expect(cast).toHaveAttribute('data-phase', 'intro');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.evaluate(() => {
+      (window as unknown as { battleRandom: number }).battleRandom = 0.8;
+    });
     await page.clock.runFor(2600);
     await expect(cast).toHaveAttribute('data-event-stage', 'battling');
     await expect(cast.locator('.page-companion')).toHaveCount(3);
@@ -131,9 +137,7 @@ test('the star can cross the gacha card during the tug without being projected t
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.addInitScript(() => {
-    Math.random = () => 0.4;
-  });
+  await seedPageEvent(page, 'brothers-tug');
   await page.clock.install();
   await page.goto('/?place=journal');
   const cast = page.locator('.page-companions');
