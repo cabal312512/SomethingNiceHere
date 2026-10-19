@@ -11,7 +11,7 @@ export function calculatorMount(
   };
 }
 
-/** Passive propulsion only; combat and scripted flight remain opt-in adapters. */
+/** Call once per physics substep: forces are cleared by each integration, not each render frame. */
 export function hoverCalculator(
   body: Body,
   dt: number,

@@ -192,6 +192,7 @@ class Body {
     this.invInertia = this.static ? 0 : 1 / Math.max(1, inertia);
     this.bounce = options.bounce ?? 0.24;
     this.friction = options.friction ?? 0.4;
+    this.externalBounds = !!options.externalBounds;
     this.group = options.group || 0;
     this.soft = !!options.soft;
     this.sleep = 0;
@@ -900,7 +901,7 @@ class World {
           cell.push(b);
           cells.set(key, cell);
         }
-      if (!b.sleeping)
+      if (!b.sleeping && !b.externalBounds)
         for (const wall of this.bounds) {
           const a = b.aabb,
             o = wall.aabb;
@@ -939,7 +940,7 @@ class World {
     }
   }
   contain(b) {
-    if (b.static) return;
+    if (b.static || b.externalBounds) return;
     b.sync();
     const q = b.aabb;
     const dx =

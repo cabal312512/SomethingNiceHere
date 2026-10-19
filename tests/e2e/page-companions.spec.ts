@@ -41,7 +41,10 @@ for (const width of [1440, 390]) {
         await page.mouse.up();
         await page.clock.runFor(5000);
         expect(await cloud.boundingBox()).not.toEqual(held);
-        await expect(cast).toHaveAttribute('data-event-stage', 'chasing');
+        await expect(cast).toHaveAttribute('data-event-stage', 'released');
+        await expect(
+          page.getByRole('button', { name: '召来小电', exact: true }),
+        ).toBeEnabled();
         await page.screenshot({
           path: `.cache/previews/endless-chase-${width}.png`,
         });

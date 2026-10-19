@@ -75,7 +75,9 @@
 
 普通伙伴的特殊表情还包括 `content`、`excited`、`yawning`、`determined`、`wink`、`shy`、`twinkle`、`glowing`、`disappointed`。动作通过组件上的 `data-expression` 驱动，实际移动仍由物理控制器负责，不使用逐帧 React 状态更新。
 
-物理控制器在 `habitat-world.ts`，复用现有小游戏的碰撞引擎；逐帧只改元素位移，表情或实体列表变化时才更新 React。粒子在独立 Canvas 层绘制，数量有上限，碎片数量也受固定拆分规则约束。后台页或标签页不可见时不推进模拟，销毁场景时停止帧回调与尺寸监听。
+`habitat-world.ts` 管实体、交互和保存，`habitat-motion.ts` 管日常移动；小游戏伙伴同样使用可注入随机源。物理引擎与外观仍共用；逐帧只改元素位移，表情或实体列表变化时才更新 React。后台或不可见时不推进模拟，销毁时停止帧回调与尺寸监听。
+
+粒子类型在 `companion-particle.ts`，生命周期和绘制分别在 `companion-particle-life.ts`、`companion-particle-paint.ts`；原入口保持兼容。绘制不推进状态，现有形态优先级、数量上限和无画布时的老化规则保留。
 
 数据协议在 `packages/contracts/src/companions.ts`，抽取和同步规则在 `packages/domain/src/companion-state.ts`，持久化实现在 `packages/database/src/habitats.ts`。迁移、账号删除、数据库工作台和整站备份均已接入 `daily_habitats`。
 
@@ -84,5 +86,9 @@
 - `combat/session.ts` 管阵容和独立决策；`kind` 选外观与技能，`id` 区分本体、分身及其冷却。命中和反射读取当前阵营，中立实体可被波及。
 - 小电的三连发、扫描连射、棱面盾和分身分模块实现，渲染与命中分离。虚影可被瞄准但攻击穿透，盾仍反射；小叶识破虚影。固定一个分身、不嵌套，退出时清理。
 - 机械发射器统一在 `CalculatorArt` 绘制，`calculator-weapon.ts` 管朝向与显示期限，`calculatorMount` 共用枪口位置；剧情与战斗只提交瞄准状态。
-- 普通电击附加率10%，命中爆炸独立保留；池塘剧情三发强制电击。小电受击有8.5%概率停机哭脸一秒，附短暂防重复判定。
+- 普通电击附加率5%，命中爆炸独立保留；池塘剧情三发强制电击。小电受击有8.5%概率停机哭脸一秒，附短暂防重复判定。
+- 小电点击不发射特效；`calculator-effects.ts` 只负责传送凝聚与显现收尾，电击轮廓由共用战斗绘制器负责。
+- `combat/movement.ts` 在实际边缘接触后转向；`lib/projected-motion.ts` 共用精确接触、斜擦滑行和强碰撞回弹，几何适配器隔离独立物理框。小叶按敌人相对方向保持远程距离；`sprout-evasion.ts` 管独立传送冷却，选择远离敌人的安全位置并复用绿色传送特效；抓取、施法和固定演出不触发。
 - 特效与历史记录有上限，停战及销毁清空。盾共用绘制和反射轮廓，路径缓存有上限；密集命中粒子按颜色批量绘制。
+- `combat/battle-attributes.ts` 集中战斗血量与技能伤害，碰撞伤害由适配器提交测得的速度；不改扭蛋的存档耐久值。`vitality.ts` 保存单场生命，`statuses.ts` 独立管理带来源和期限的无敌状态；临时盾仍先拦截命中与击退。表演战斗不传生命模块，省去扣血计算。
+- 框外遭遇由 `page-encounter.ts` 管理：每120秒5%召来一个小电；主页、小游戏从进入计时，指定演出从交接计时。小叶无敌；其余使用真实战斗血量，无攻击能力者逃避，小焰由小叶托飞。死亡不写扭蛋或小游戏阵容，换场景恢复伙伴。关闭页面伙伴会销毁遭遇。临时测试入口为 `EncounterTestButton.tsx`。

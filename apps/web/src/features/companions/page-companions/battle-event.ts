@@ -1,7 +1,7 @@
 import { type CombatKind, type Combatant } from '../companion-combat';
 import { CombatSession } from '../combat/session';
 import { paintCompanionCombat } from '../companion-combat-paint';
-import { paintSproutControl, paintSproutOrbit } from '../companion-effects';
+import { paintSproutLift } from '../companion-effects';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { CompanionKind } from '@snh/contracts/companions';
 
@@ -112,6 +112,7 @@ export class CompanionBattle implements AuthoredPageEvent {
       vx: a.body.vx,
       vy: a.body.vy,
       size: a.size,
+      contact: a.contact,
       team: a.kind === 'comet' ? 1 : 0,
     }));
     const space = {
@@ -119,6 +120,7 @@ export class CompanionBattle implements AuthoredPageEvent {
       height: h,
       reduced: f.reduced,
       project: f.project,
+      navigate: f.navigate,
     };
     this.session.step(samples, f.time, f.dt, space, f.particles, f.random);
     // Export state for presentation; simultaneous skills are never an exclusive stage.
@@ -169,22 +171,14 @@ export class CompanionBattle implements AuthoredPageEvent {
     );
     const leaf = f.actors.find((a) => a.kind === 'sprout')!;
     const fire = f.actors.find((a) => a.kind === 'ember')!;
-    if (fire.visible)
-      paintSproutControl(
-        ctx,
-        { ...fire.body, w: fire.size, h: fire.size },
-        time,
-        0.9,
-        reduced,
-      );
-    if (leaf.visible && !reduced) {
-      this.orbit.until = time + 700;
-      paintSproutOrbit(
+    if (fire.visible && leaf.visible)
+      paintSproutLift(
         ctx,
         { ...leaf.body, w: leaf.size, h: leaf.size },
+        { ...fire.body, w: fire.size, h: fire.size },
         time,
         this.orbit,
+        reduced,
       );
-    }
   }
 }

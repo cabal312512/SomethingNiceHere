@@ -35,7 +35,7 @@ export type ElectricFlash = ElectricShock & {
   source?: CombatPoint;
 };
 const tau = Math.PI * 2;
-export const electricShockChance = 0.1;
+export const electricShockChance = 0.05;
 export const electricBurstTiming = {
   shots: 3,
   interval: 520,

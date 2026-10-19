@@ -28,6 +28,7 @@ let entityID = 1;
 class Game {
   constructor(canvas, settings = {}) {
     this.canvas = canvas;
+    this.random = settings.random ?? (() => Math.random());
     this.settings = {
       sound: false,
       reducedMotion: false,

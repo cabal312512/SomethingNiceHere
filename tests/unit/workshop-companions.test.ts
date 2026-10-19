@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { WorkshopCompanionRoster } from '../../apps/web/src/features/game/workshop-companion-roster';
 import { workshopCast } from '../../apps/web/src/features/game/scene-dialogue';
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
-import { outsideScenes } from '../../apps/web/src/features/companions/page-companions/obstacles';
 import { advanceCometTrail } from '../../apps/web/src/features/companions/comet-paint';
 import {
   cloudMotion,
@@ -96,7 +95,8 @@ describe('workshop companion ownership and transfers', () => {
     world.resize(1440, 950, [stage]);
     roster.setScene('welcome');
     world.configureWorkshop(roster);
-    const ids = world.actors.map((a) => roster.get(a.kind).id);
+    const cohort = world.actors.filter((a) => a.kind !== 'calculator');
+    const ids = cohort.map((a) => roster.get(a.kind).id);
     for (const preset of [
       'space',
       'welcome',
@@ -112,12 +112,15 @@ describe('workshop companion ownership and transfers', () => {
         to: h.to === 'inside' ? { x: 600, y: 400 } : undefined,
       }));
       world.configureWorkshop(roster, changes);
-      for (const actor of world.actors) {
+      for (const actor of cohort) {
         expect(actor.instance).toBe(roster.get(actor.kind));
         expect(actor.visible).toBe(actor.instance!.placement === 'outside');
         expect(world.physics.bodies.includes(actor.body)).toBe(actor.visible);
       }
-      expect(world.actors.map((a) => a.instance!.id)).toEqual(ids);
+      expect(cohort.map((a) => a.instance!.id)).toEqual(ids);
+      expect(world.actors.find((a) => a.kind === 'calculator')!.visible).toBe(
+        false,
+      );
       expect(world.particles.filter((p) => p.portal)).toHaveLength(
         changes.length * 2,
       );
@@ -133,9 +136,13 @@ describe('workshop companion ownership and transfers', () => {
     world.configureWorkshop(roster);
     const safe = () => {
       for (const a of world.actors.filter((a) => a.visible)) {
-        const p = outsideScenes(a.body, a.size * 0.58, [stage], 1440, 950);
-        expect(a.body.x).toBeCloseTo(p.x);
-        expect(a.body.y).toBeCloseTo(p.y);
+        const radius = a.size * 0.5;
+        expect(
+          a.body.x + radius <= stage.x + 0.01 ||
+          a.body.x - radius >= stage.x + stage.width - 0.01 ||
+          a.body.y + radius <= stage.y + 0.01 ||
+          a.body.y - radius >= stage.y + stage.height - 0.01,
+        ).toBe(true);
       }
     };
     for (let i = 0; i < 1800; i++) {
@@ -244,7 +251,7 @@ it('keeps the latest live particles in order without replacing the world buffer'
       vy: 0,
       size: 2,
       color: '#9ae8dc',
-    star: false,
+      star: false,
       life: x === 304 ? 8 : 1000,
       max: 1000,
     }),

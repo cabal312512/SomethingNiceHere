@@ -31,7 +31,10 @@ export function paintCompanionFlourish(
     s = p.size,
     age = (p.max - p.life) / 1000,
     progress = 1 - p.life / p.max,
-    fade = Math.min(1, age / 0.18, p.life / 400);
+    fade =
+      detail.kind === 'cloud-flight'
+        ? Math.min(1, age / 0.05, p.life / 140)
+        : Math.min(1, age / 0.18, p.life / 400);
   ctx.globalAlpha *= Math.max(0, fade);
   ctx.rotate(detail.angle);
   ctx.strokeStyle = p.color;
@@ -51,13 +54,15 @@ export function paintCompanionFlourish(
         -s * 1.15,
         0,
       );
-      lightStroke(ctx, 1.4);
+      lightStroke(ctx, 1.1);
       ctx.globalAlpha *= 0.8;
       ctx.beginPath();
       ctx.moveTo(-s * 0.18, s * 0.15);
       ctx.quadraticCurveTo(-s * 0.65, s * 0.3, -s * 1.42, s * 0.18);
       lightStroke(ctx, 0.9);
-      mote(ctx, -s * 0.5, -s * 0.1, 1.05);
+      ctx.beginPath();
+      ctx.arc(-s * 0.5, -s * 0.1, 0.8, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
     case 'water-ribbon': {

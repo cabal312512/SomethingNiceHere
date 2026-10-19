@@ -9,7 +9,12 @@ import {
   companionSize,
 } from '@snh/contracts/companions';
 import { CompanionRope } from '../companion-rope';
-import { pageEventCasts, type PageEventId } from './event-selection';
+import {
+  pageEventCasts,
+  pageEventDisplayCasts,
+  pageEncounterEvents,
+  type PageEventId,
+} from './event-selection';
 import type { AuthoredPageEvent } from './authored-events';
 import { createPageEvent } from './event-factory';
 import {
@@ -33,6 +38,7 @@ import {
   chooseCloudMotion,
   wakeCloud,
   steerCloud,
+  redirectCloudFlight,
   type CloudMotion,
 } from '../cloud-behavior';
 import {
@@ -41,9 +47,16 @@ import {
   emitSproutTrail,
   type CompanionParticle,
 } from '../companion-effects';
+import { PageEncounter, type EncounterFrame } from './page-encounter';
+import type { CompanionContact } from '../companion-contact';
 
-export const workshopPageCast = ['sprout', 'cloud', 'comet'] as const;
-export const homePageCast = ['sprout'] as const;
+export const workshopPageCast = [
+  'sprout',
+  'cloud',
+  'comet',
+  'calculator',
+] as const;
+export const homePageCast = ['sprout', 'calculator'] as const;
 type Plan = {
   mode: 'tour' | 'loop' | 'hover' | 'perimeter';
   until: number;
@@ -64,6 +77,7 @@ export type PageActor = {
   instance?: CompanionInstance;
   cloud?: CloudMotion;
   hitUntil?: number;
+  contact?: CompanionContact;
 };
 type Grip = {
   body: Body;
@@ -75,11 +89,6 @@ type Grip = {
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // Preserve the flying cohort's body collision group. Card support is a separate policy.
 const cardFlightGroup = 913;
-const ease = (v: number) => {
-  const p = clamp(v, 0, 1);
-  return p * p * (3 - 2 * p);
-};
-const mix = (a: number, b: number, t: number) => a + (b - a) * ease(t);
 
 /** Shared page actors, interaction and rendering; authored scripts own only direction. */
 export class PageCompanionWorld {
@@ -105,25 +114,44 @@ export class PageCompanionWorld {
   private height = 1;
   private ropes = new Map<CompanionKind, CompanionRope>();
   private activeRopes = new Set<CompanionKind>();
-  private released = new Map<CompanionKind, PagePoint>();
   private script?: AuthoredPageEvent;
+  private performanceActors: readonly PageActor[];
+  readonly encounter?: PageEncounter;
   get eventStage() {
     return this.script?.stage;
   }
   get activeSkills() {
-    return this.script?.activeSkills ?? [];
+    return this.phase === 'intro'
+      ? (this.script?.activeSkills ?? [])
+      : (this.encounter?.activeSkills ?? []);
   }
   get replicas() {
-    return this.phase === 'intro' ? (this.script?.replicas ?? []) : [];
+    return this.phase === 'intro'
+      ? (this.script?.replicas ?? [])
+      : (this.encounter?.replicas ?? []);
   }
   get controllingSprout() {
-    return this.script?.controllingSprout ?? false;
+    return this.phase === 'intro'
+      ? (this.script?.controllingSprout ?? false)
+      : (this.encounter?.controllingSprout ?? false);
   }
   paintEvent(
     ctx: CanvasRenderingContext2D,
     foreground?: CanvasRenderingContext2D,
   ) {
-    this.script?.paint(ctx, this.time, this.reduced, foreground);
+    if (this.phase === 'intro')
+      this.script?.paint(ctx, this.time, this.reduced, foreground);
+    else
+      this.encounter?.paint(
+        ctx,
+        {
+          time: this.time,
+          width: this.width,
+          height: this.height,
+          reduced: this.reduced,
+        },
+        foreground,
+      );
   }
   get tethers(): readonly CompanionRope[] {
     return this.phase === 'intro'
@@ -133,6 +161,11 @@ export class PageCompanionWorld {
       : [];
   }
   time = 0;
+  setContact(kind: CompanionKind, contact: CompanionContact) {
+    this.cards.setContact(kind, contact);
+    const actor = this.actors.find((a) => a.kind === kind);
+    if (actor) actor.contact = contact;
+  }
   phase: 'intro' | 'roam' | 'interrupted' = 'intro';
   constructor(
     readonly reduced = false,
@@ -145,8 +178,10 @@ export class PageCompanionWorld {
         ? homePageCast
         : mode === 'workshop'
           ? workshopPageCast
-          : pageEventCasts[event];
+          : pageEventDisplayCasts[event];
     if (mode === 'shared') this.script = createPageEvent(event);
+    if (mode !== 'shared' || pageEncounterEvents.includes(event))
+      this.encounter = new PageEncounter(mode !== 'shared');
     if (mode !== 'shared') this.phase = 'roam';
     this.physics.gravity = 680;
     this.physics.ceiling = 4;
@@ -162,15 +197,24 @@ export class PageCompanionWorld {
             this.script?.cardPassThrough?.has(kind)
               ? cardFlightGroup
               : 0,
+          externalBounds: true,
         }),
       ),
       size: companionSize(kind, 48),
-      visible: mode !== 'home' && kind !== 'plum',
+      visible:
+        mode !== 'home' &&
+        kind !== 'plum' &&
+        (kind !== 'calculator' ||
+          (event === 'calculator-ambush' && mode === 'shared')),
       expression: 'looking',
       reactionUntil: 0,
       cloud: kind === 'cloud' ? cloudMotion(-90, 50) : undefined,
     }));
-    if (mode === 'home') this.physics.remove(this.actors[0]!.body);
+    const ensemble: readonly CompanionKind[] = pageEventCasts[event];
+    this.performanceActors = this.actors.filter((a) =>
+      ensemble.includes(a.kind),
+    );
+    for (const a of this.actors) if (!a.visible) this.physics.remove(a.body);
     this.physics.onImpact = (a, b, speed) => {
       for (const cloud of this.actors.filter(
         (i) => i.cloud && (i.body === a || i.body === b),
@@ -238,6 +282,7 @@ export class PageCompanionWorld {
   resetHome() {
     this.release(true);
     for (const actor of this.actors) {
+      if (actor.kind !== 'sprout') continue;
       actor.visible = false;
       this.physics.remove(actor.body);
     }
@@ -286,6 +331,24 @@ export class PageCompanionWorld {
       point,
       size,
       this.phase === 'intro' && !!kind && !!this.script?.passesGacha?.has(kind),
+      kind,
+    );
+  }
+  private navigate(
+    identity: object,
+    from: PagePoint,
+    goal: PagePoint,
+    size: number,
+    kind?: CompanionKind,
+  ) {
+    return this.cards.navigate(
+      identity,
+      from,
+      goal,
+      size,
+      this.time,
+      this.phase === 'intro' && !!kind && !!this.script?.passesGacha?.has(kind),
+      kind,
     );
   }
   private randomPosition(size: number, occupied: PagePoint[] = []): PagePoint {
@@ -318,32 +381,26 @@ export class PageCompanionWorld {
     actor.plan = undefined;
   }
   private constrain() {
-    if (!this.cards.hasBarriers) return;
     for (const actor of this.actors) {
       if (
         !actor.visible ||
         (this.phase === 'intro' && this.script?.offscreen.has(actor.kind))
       )
         continue;
-      const b = actor.body,
-        passesGacha =
-          this.phase === 'intro' && !!this.script?.passesGacha?.has(actor.kind);
-      // The physics world owns screen edges and floor contact. Only project
-      // actual scene overlaps, otherwise a sprite-sized inset suspends walkers.
-      const flying =
-        defaultFlyingCompanions.includes(actor.kind) &&
-        actor.expression !== 'crying';
-      if (!flying && !this.cards.overlapsScene(b, actor.size, passesGacha))
-        continue;
-      const p = this.safe(b, actor.size, actor.kind);
-      if (p.x !== b.x || p.y !== b.y) {
-        b.x = p.x;
-        b.y = p.y;
-        b.vx *= -0.35;
-        b.vy *= -0.35;
-        b.sync();
-        actor.plan = undefined;
-        if (actor.kind === 'comet') this.comet.interrupt(b);
+      const passesGacha =
+        this.phase === 'intro' && !!this.script?.passesGacha?.has(actor.kind);
+      // Page actors share their measured solid-art envelope for screen and frame
+      // contact, reflecting only its normal and preserving along-edge motion.
+      if (
+        this.cards.rebound(
+          actor.body,
+          actor.size,
+          passesGacha,
+          actor.kind,
+          true,
+        )
+      ) {
+        if (actor.kind === 'comet') this.comet.interrupt(actor.body);
       }
     }
   }
@@ -353,6 +410,7 @@ export class PageCompanionWorld {
     locateInside?: (kind: CompanionKind) => PagePoint | undefined,
   ) {
     this.release(true);
+    this.encounter?.resetCohort(this.actors);
     this.particles.length = 0;
     this.locateInside = locateInside;
     this.transferFollowers = [];
@@ -360,6 +418,7 @@ export class PageCompanionWorld {
     this.comet = new CometFlight();
     const occupied: PagePoint[] = [];
     for (const actor of this.actors) {
+      if (actor.kind === 'calculator') continue;
       const wasVisible = actor.visible;
       const instance = roster.get(actor.kind);
       actor.instance = instance;
@@ -463,172 +522,11 @@ export class PageCompanionWorld {
     this.activeRopes.add(passenger.kind);
     rope.step(from, passenger.body, attachment, rest, dt, floor, { freeSwing });
   }
-  private intro(dt: number) {
-    const [leaf, star, ember, plum] = this.actors as [
-      PageActor,
-      PageActor,
-      PageActor,
-      PageActor,
-    ];
-    const t = this.time,
-      small = this.width < 700,
-      cx = clamp(
-        this.landing.x + this.landing.width * 0.5,
-        85,
-        this.width - 85,
-      ),
-      ground = Math.max(105, this.landing.y) - ember.body.circle - 1,
-      hover = Math.max(small ? 38 : 65, ground - (small ? 62 : 105)),
-      gap = small ? 24 : 43;
-    const leafX = mix(-70, cx - 5, t / 3600),
-      leafY = mix(42, hover, t / 3600);
-    this.pose(
-      leaf,
-      leafX + Math.sin(t * 0.002) * 4,
-      leafY,
-      dt,
-      t >= 6650 && t < 8500 ? 'surprised' : t > 13200 ? 'happy' : 'looking',
-    );
-    if (t < 4200) {
-      this.carry(leaf, ember, dt, ground);
-      ember.expression = t > 1600 ? 'happy' : 'surprised';
-    } else {
-      if (!this.released.has('ember'))
-        this.released.set('ember', { x: ember.body.x, y: ember.body.y });
-      const release = this.released.get('ember')!;
-      const drop = ease((t - 4200) / 900),
-        hop =
-          t >= 5100 && t < 6500
-            ? Math.abs(Math.sin(((t - 5100) / 700) * Math.PI)) *
-              (small ? 16 : 29)
-            : 0;
-      const together =
-        t > 10400 && t < 13000
-          ? Math.abs(Math.sin(((t - 10400) / 650) * Math.PI)) *
-            (small ? 15 : 27)
-          : 0;
-      this.pose(
-        ember,
-        mix(release.x, cx - gap, drop),
-        mix(release.y, ground, drop) - hop - together,
-        dt,
-        t >= 6650 && t < 8500 ? 'surprised' : 'happy',
-      );
-    }
-    star.visible = t < 7100 || t >= 8100;
-    plum.visible = t >= 8100;
-    if (t < 6650) {
-      const a = t * 0.004 + Math.sin(t * 0.002) * 0.7,
-        r = small ? 40 : 76;
-      this.pose(
-        star,
-        leaf.body.x + Math.cos(a) * r,
-        clamp(leaf.body.y + Math.sin(a * 1.35) * r * 0.5, 22, this.height - 35),
-        dt,
-        Math.floor(t / 700) % 2 ? 'excited' : 'twinkle',
-      );
-    } else if (t < 8100) {
-      const p = clamp((t - 6650) / 450, 0, 1);
-      this.pose(
-        star,
-        mix(cx + 40, this.width + 160, p * p),
-        hover - 6,
-        dt,
-        'excited',
-      );
-    } else if (t < 8750) {
-      const p = clamp((t - 8100) / 650, 0, 1);
-      this.pose(
-        star,
-        mix(this.width + 160, cx + gap, p),
-        hover - 5,
-        dt,
-        'excited',
-      );
-      this.carry(star, plum, dt, ground);
-      plum.expression = 'surprised';
-    } else if (t < 10400) {
-      this.pose(
-        star,
-        cx + gap + Math.sin(t * 0.008) * 16,
-        hover - 18,
-        dt,
-        'twinkle',
-      );
-      if (t < 9850) {
-        const length = mix(
-          plum.size * 0.94,
-          Math.max(
-            10,
-            ground - plum.size * 0.32 - star.body.y - star.size * 0.24,
-          ),
-          (t - 8750) / 1100,
-        );
-        this.carry(star, plum, dt, ground, length);
-        plum.expression = 'happy';
-      } else {
-        if (!this.released.has('plum'))
-          this.released.set('plum', { x: plum.body.x, y: plum.body.y });
-        const release = this.released.get('plum')!;
-        this.pose(
-          plum,
-          mix(release.x, cx + gap, (t - 9850) / 550),
-          mix(release.y, ground, (t - 9850) / 550),
-          dt,
-          'happy',
-        );
-      }
-    } else {
-      const jump =
-        t < 13000
-          ? Math.abs(Math.sin(((t - 10400) / 650) * Math.PI)) *
-            (small ? 15 : 27)
-          : 0;
-      this.pose(plum, cx + gap, ground - jump, dt, 'happy');
-      if (t < 13400) {
-        const points = [
-          { x: cx + gap, y: hover - 18 },
-          { x: this.width - 35, y: 35 },
-          { x: this.width - 35, y: this.height - 38 },
-          { x: 35, y: this.height - 38 },
-          { x: 35, y: 35 },
-          { x: cx - leaf.size * 1.15, y: hover },
-        ];
-        const progress = clamp((t - 10400) / 3000, 0, 0.999) * 5,
-          index = Math.floor(progress),
-          a = points[index]!,
-          b = points[index + 1]!;
-        this.pose(
-          star,
-          a.x + (b.x - a.x) * (progress - index),
-          a.y + (b.y - a.y) * (progress - index),
-          dt,
-          'excited',
-        );
-      } else
-        this.pose(
-          star,
-          cx - leaf.size * 1.15,
-          hover + Math.sin(t * 0.004) * 3,
-          dt,
-          t < 14400 ? 'wink' : 'happy',
-        );
-    }
-    if (t >= 16000 || (this.reduced && t >= 1800)) {
-      if (this.reduced) {
-        this.pose(leaf, cx - 12, hover, dt, 'happy');
-        this.pose(star, cx - 60, hover, dt, 'happy');
-        this.pose(ember, cx - gap, ground, dt, 'happy');
-        this.pose(plum, cx + gap, ground, dt, 'happy');
-        plum.visible = true;
-      }
-      this.finishPerformance();
-    }
-  }
   private finishPerformance(phase: 'roam' | 'interrupted' = 'roam') {
     this.phase = phase;
     this.ropes.clear();
     this.activeRopes.clear();
+    if (this.script?.allowsEncounter !== false) this.encounter?.arm(this.time);
     for (const actor of this.actors) {
       actor.body.group = defaultFlyingCompanions.includes(actor.kind)
         ? cardFlightGroup
@@ -636,9 +534,13 @@ export class PageCompanionWorld {
       actor.plan = undefined;
       this.walkers.reset(actor.body);
       if (!actor.visible) this.physics.remove(actor.body);
-      else if (this.grip?.body !== actor.body) {
-        actor.body.vx = actor.body.vy = 0;
-        actor.body.wake();
+      else {
+        if (!this.physics.bodies.includes(actor.body))
+          this.physics.add(actor.body);
+        if (this.grip?.body !== actor.body) {
+          actor.body.vx = actor.body.vy = 0;
+          actor.body.wake();
+        }
       }
       actor.reactionUntil = Math.max(
         this.time + 200,
@@ -650,6 +552,7 @@ export class PageCompanionWorld {
     for (const actor of this.actors) {
       const b = actor.body;
       if (!actor.visible) continue;
+      if (this.encounter?.controls(actor)) continue;
       if (this.grip?.body === b) continue;
       if (this.time < actor.reactionUntil) {
         if (defaultFlyingCompanions.includes(actor.kind))
@@ -657,7 +560,6 @@ export class PageCompanionWorld {
         continue;
       }
       if (actor.kind === 'calculator') {
-        hoverCalculator(b, dt, this.physics.gravity, this.time);
         actor.expression = calculatorReaction(b).active(this.time)
           ? 'crying'
           : 'unimpressed';
@@ -674,6 +576,8 @@ export class PageCompanionWorld {
             height: this.height,
             floor: this.height - 10,
             project: (point) => this.safe(point, actor.size, actor.kind),
+            navigate: (from, goal) =>
+              this.navigate(b, from, goal, actor.size, actor.kind),
             active: this.workshop,
           },
           this.particles,
@@ -703,7 +607,14 @@ export class PageCompanionWorld {
           b.vy *= Math.exp(-dt * 6);
           actor.expression = 'sleepy';
         } else {
-          const target = this.safe(cloud, actor.size, actor.kind);
+          redirectCloudFlight(
+            b,
+            cloud,
+            this.time,
+            (point) => this.safe(point, actor.size, actor.kind),
+            this.random,
+          );
+          const target = this.navigate(b, b, cloud, actor.size, actor.kind);
           steerCloud(b, target, this.time, dt);
           actor.expression = 'content';
         }
@@ -767,7 +678,13 @@ export class PageCompanionWorld {
             (loop
               ? Math.cos(this.time * 0.002) * radius * 0.6
               : Math.sin(this.time * 0.002) * 5),
-          { x, y } = this.safe({ x: rawX, y: rawY }, actor.size, actor.kind),
+          { x, y } = this.navigate(
+            b,
+            b,
+            { x: rawX, y: rawY },
+            actor.size,
+            actor.kind,
+          ),
           speed = this.reduced
             ? 60
             : plan.mode === 'hover'
@@ -817,15 +734,27 @@ export class PageCompanionWorld {
     if (this.grip) pinRigidBody(this.grip);
     for (const actor of this.actors)
       if (actor.visible) this.cards.before(actor.body);
-    this.physics.step(dt / 2);
-    this.physics.step(dt / 2);
+    for (let substep = 0; substep < 2; substep++) {
+      for (const a of this.actors)
+        if (
+          a.visible &&
+          a.kind === 'calculator' &&
+          !this.encounter?.controls(a) &&
+          this.grip?.body !== a.body &&
+          this.time >= a.reactionUntil
+        )
+          hoverCalculator(a.body, dt / 2, this.physics.gravity, this.time);
+      this.physics.step(dt / 2);
+    }
     for (const actor of this.actors)
       if (
         actor.visible &&
         this.grip?.body !== actor.body &&
         walksOnCardTops(
           actor.kind,
-          this.phase === 'intro' ? this.script?.cardPassThrough : undefined,
+          this.phase === 'intro'
+            ? this.script?.cardPassThrough
+            : this.encounter?.cardPassThrough,
         )
       )
         this.cards.land(actor.body);
@@ -846,21 +775,23 @@ export class PageCompanionWorld {
         layoutVersion: this.cards.version,
         reduced: this.reduced,
         landing: this.landing,
-        actors: this.actors,
+        actors: this.performanceActors,
         held: this.grip?.body,
         particles: this.particles,
         random: this.random,
         randomPosition: (size) => this.randomPosition(size),
         pairSeat: (span, height) =>
           this.cards.pairSeat(span, height, this.random),
-        project: (point, size) => this.safe(point, size),
+        project: (point, size, kind) => this.safe(point, size, kind),
+        navigate: (identity, from, goal, size, kind) =>
+          this.navigate(identity, from, goal, size, kind),
         pose: (a, x, y, face) => this.pose(a, x, y, dt, face),
-        carry: (leader, passenger, length, freeSwing) =>
+        carry: (leader, passenger, length, freeSwing, floor) =>
           this.carry(
             leader,
             passenger,
             dt,
-            this.height - passenger.size,
+            floor ?? this.height - passenger.size,
             length,
             freeSwing,
           ),
@@ -886,10 +817,27 @@ export class PageCompanionWorld {
       });
       if (this.grip) pinRigidBody(this.grip);
       if (this.script.finished) {
-        this.finishPerformance();
+        this.finishPerformance(this.script.completionPhase);
       }
-    } else if (this.phase === 'intro') this.intro(dt);
-    else this.roam(dt);
+    } else {
+      this.encounter?.step(this.encounterFrame(dt));
+      if (
+        this.grip &&
+        !this.actors.some((a) => a.visible && a.body === this.grip!.body)
+      )
+        this.release(true);
+      if (this.encounter)
+        for (const a of this.actors) {
+          const participates =
+            a.visible &&
+            (!this.encounter.controls(a) || this.encounter.keepsPhysics(a));
+          if (participates && !this.physics.bodies.includes(a.body))
+            this.physics.add(a.body);
+          if (!participates && this.physics.bodies.includes(a.body))
+            this.physics.remove(a.body);
+        }
+      this.roam(dt);
+    }
     for (const kind of this.ropes.keys())
       if (!this.activeRopes.has(kind)) this.ropes.delete(kind);
     this.constrain();
@@ -955,18 +903,17 @@ export class PageCompanionWorld {
         );
       if (
         actor.kind === 'comet' &&
-        this.phase === 'intro' &&
-        !this.script?.ownsCometTrail
+        ((this.phase === 'intro' && !this.script?.ownsCometTrail) ||
+          this.encounter?.controls(actor))
       )
         emitCometTrail(
           this.particles,
           { ...sample, vx: b.vx, vy: b.vy },
           this.time,
           dt * 1000,
-          this.script
-            ? this.script.cometDash
-            : (this.time >= 6650 && this.time < 8750) ||
-                (this.time >= 10400 && this.time < 13400),
+          this.encounter?.combat.dashes.has(actor.kind) ??
+            this.script?.cometDash ??
+            false,
           this.reduced,
         );
     }
@@ -976,18 +923,12 @@ export class PageCompanionWorld {
   grab(kind: CompanionKind, point: { x: number; y: number }) {
     const actor = this.actors.find((i) => i.kind === kind);
     if (!actor?.visible) return;
+    if (this.phase !== 'intro')
+      this.encounter?.interrupt(this.encounterFrame(0));
     if (this.phase === 'intro') this.script?.interact?.(this.time, kind);
     if (actor.cloud) this.wake(actor);
-    if (this.phase === 'intro' && !this.script) {
-      for (const item of this.actors) {
-        item.visible = true;
-        item.body.x = clamp(item.body.x, item.size, this.width - item.size);
-        item.body.y = clamp(item.body.y, item.size, this.height - item.size);
-        item.body.vx = item.body.vy = 0;
-        item.body.sync();
-      }
-      this.finishPerformance('interrupted');
-    }
+    if (this.phase === 'intro' && this.script?.finished)
+      this.finishPerformance(this.script.completionPhase);
     this.comet.interrupt(actor.body);
     actor.expression = 'surprised';
     actor.reactionUntil = this.time + 1400;
@@ -1032,10 +973,32 @@ export class PageCompanionWorld {
     this.grip = undefined;
   }
   dispose() {
+    this.encounter?.dispose();
     this.script?.dispose?.();
     this.release(true);
     this.physics.onImpact = null;
     this.physics.clear();
     this.particles.length = 0;
+  }
+  private encounterFrame(dt: number): EncounterFrame {
+    return {
+      time: this.time,
+      dt,
+      width: this.width,
+      height: this.height,
+      reduced: this.reduced,
+      actors: this.actors,
+      held: this.grip?.body,
+      particles: this.particles,
+      random: this.random,
+      randomPosition: (size) => this.randomPosition(size),
+      project: (point, size, kind) => this.safe(point, size, kind),
+      supports: (actor) => this.cards.supports(actor.body),
+      navigate: (identity, from, goal, size, kind) =>
+        this.navigate(identity, from, goal, size, kind),
+    };
+  }
+  spawnCalculator() {
+    return this.encounter?.spawn(this.encounterFrame(0)) ?? false;
   }
 }

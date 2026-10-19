@@ -18,9 +18,15 @@ import type { WorkshopCompanionRoster } from '../../game/workshop-companion-rost
 import type { CompanionKind } from '@snh/contracts/companions';
 import './page-companions.css';
 import { usePageCompanionsBlocked } from './preferences';
-import { collectPageSurfaces } from './page-surfaces';
+import { PageLayout } from './page-layout';
+import { EncounterTestButton } from './EncounterTestButton';
 import { syncCalculatorWeapon } from '../calculator-weapon';
-import { choosePageEvent, pageEventCasts } from './event-selection';
+import { measureCompanionContact } from '../companion-contact';
+import {
+  choosePageEvent,
+  pageEventDisplayCasts,
+  pageEncounterEvents,
+} from './event-selection';
 import {
   HomeSproutTravel,
   type HomeSproutPort,
@@ -72,7 +78,10 @@ function PageCompanionLayer({
     ? homePageCast
     : workshop
       ? workshopPageCast
-      : pageEventCasts[event ?? 'bring-a-friend'];
+      : pageEventDisplayCasts[event ?? 'bring-a-friend'];
+  const supportsEncounter =
+    !!home || !!workshop || (!!event && pageEncounterEvents.includes(event));
+  const [encounterReady, setEncounterReady] = useState(!event);
   const homeRef = useRef(home);
   homeRef.current = home;
   const simulation = useRef<PageCompanionWorld | null>(null);
@@ -104,6 +113,11 @@ function PageCompanionLayer({
     const nodes = [
       ...root.querySelectorAll<HTMLButtonElement>('.page-companion'),
     ];
+    for (const [i, node] of nodes.entries()) {
+      const svg = node.querySelector<SVGSVGElement>(':scope > svg'),
+        contact = svg && measureCompanionContact(svg);
+      if (contact) world.setContact(cast[i]!, contact);
+    }
     const replicaNodes = [
       ...root.querySelectorAll<HTMLElement>('.page-replica'),
     ];
@@ -111,13 +125,18 @@ function PageCompanionLayer({
       last = 0,
       nextLayout = 0,
       dpr = 1,
+      foregroundDirty = false,
       disposed = false;
+    let wasReady = !event;
     let expressions = cast.map<CompanionExpression>(() => 'looking');
     const orbit = { next: 7000, until: 0 };
+    const layout = new PageLayout(root, () => {
+      nextLayout = 0;
+    });
     const resize = () => {
       const width = document.documentElement.clientWidth,
         height = innerHeight;
-      const surfaces: PageSurface[] = collectPageSurfaces();
+      const surfaces: PageSurface[] = layout.read();
       world.resize(width, height, surfaces);
       dpr = Math.min(devicePixelRatio || 1, 1.75);
       const w = Math.round(width * dpr),
@@ -134,11 +153,8 @@ function PageCompanionLayer({
     const update = (time: number) => {
       if (disposed) return;
       const modal = !!document.querySelector('dialog[open]');
-      const editing = !!document.activeElement?.matches(
-        'input,textarea,[contenteditable="true"]',
-      );
-      root.style.display = modal || editing ? 'none' : '';
-      if (!document.hidden && !modal && !editing) {
+      root.style.display = modal ? 'none' : '';
+      if (!document.hidden && !modal) {
         if (time > nextLayout) {
           resize();
           nextLayout = time + 1000;
@@ -149,6 +165,11 @@ function PageCompanionLayer({
         const dt = Math.min(elapsed, 0.04);
         travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
+        const ready = !!world.encounter?.enabled;
+        if (ready !== wasReady) {
+          wasReady = ready;
+          setEncounterReady(ready);
+        }
         if (homeRef.current)
           root.dataset.presence = world.isHolding
             ? 'held'
@@ -158,6 +179,10 @@ function PageCompanionLayer({
         root.dataset.phase = world.phase;
         root.dataset.eventStage = world.eventStage ?? '';
         root.dataset.activeSkills = world.activeSkills.join(' ');
+        if (world.encounter)
+          root.dataset.encounter = world.encounter.battling
+            ? 'battling'
+            : 'idle';
         let changed = false;
         for (const [i, node] of replicaNodes.entries()) {
           const replica = world.replicas[i];
@@ -182,24 +207,16 @@ function PageCompanionLayer({
             actor.visible && world.time >= (actor.appearAt ?? 0)
               ? 'visible'
               : 'hidden';
-          if (workshopRef.current)
-            node.dataset.companionId = workshopRef.current.roster.get(
-              actor.kind,
-            ).id;
+          if (actor.instance) node.dataset.companionId = actor.instance.id;
           node.style.width = node.style.height = `${actor.size}px`;
+          const life = world.encounter?.vitality.get(actor.kind);
+          if (life) {
+            const hp = String(Math.ceil(life.hp));
+            if (node.dataset.hp !== hp) node.dataset.hp = hp;
+          }
           node.style.transform = `translate3d(${b.x - actor.size / 2}px,${b.y - actor.size / 2}px,0) rotate(${b.angle}rad)`;
           if (actor.kind === 'calculator')
             syncCalculatorWeapon(node, b, world.time, b.angle);
-          // Keep application buttons and text fields reachable even if an actor
-          // happens to fly across them; the rest of the foreground is transparent.
-          const under = document
-            .elementsFromPoint(b.x, b.y)
-            .find((e) => !root.contains(e));
-          node.style.pointerEvents = under?.closest(
-            'button,a,input,textarea,select,[contenteditable]',
-          )
-            ? 'none'
-            : 'auto';
           if (expressions[i] !== actor.expression) {
             next[i] = actor.expression;
             changed = true;
@@ -212,9 +229,15 @@ function PageCompanionLayer({
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, surface.width / dpr, surface.height / dpr);
-          if (frontCtx && front) {
+          const hasForeground =
+            (world.phase === 'intro' &&
+              (event === 'companion-battle' ||
+                event === 'calculator-ambush')) ||
+            !!world.encounter?.battling;
+          if (frontCtx && front && (hasForeground || foregroundDirty)) {
             frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             frontCtx.clearRect(0, 0, front.width / dpr, front.height / dpr);
+            foregroundDirty = hasForeground;
           }
           for (const tether of world.tethers) tether.paint(ctx, world.time);
           world.paintEvent(ctx, frontCtx);
@@ -311,6 +334,7 @@ function PageCompanionLayer({
       cancelAnimationFrame(raf);
       travel?.dispose(world);
       world.dispose();
+      layout.dispose();
       simulation.current = null;
       if (worldRef) worldRef.current = null;
       root.removeEventListener('pointerdown', down);
@@ -344,14 +368,18 @@ function PageCompanionLayer({
       ref={host}
     >
       <canvas ref={canvas} aria-hidden="true" />
-      {(event === 'companion-battle' || event === 'calculator-ambush') && (
+      {(home ||
+        workshop ||
+        supportsEncounter ||
+        event === 'companion-battle' ||
+        event === 'calculator-ambush') && (
         <canvas
           className="page-combat-foreground"
           ref={foreground}
           aria-hidden="true"
         />
       )}
-      {event === 'calculator-ambush' &&
+      {(supportsEncounter || event === 'calculator-ambush') &&
         Array.from({ length: 1 }, (_, n) => (
           <div className="page-replica" aria-hidden="true" key={n}>
             <CompanionArt kind="calculator" expression="unimpressed" />
@@ -375,6 +403,14 @@ function PageCompanionLayer({
           />
         </button>
       ))}
+      {supportsEncounter && (
+        <EncounterTestButton
+          disabled={!encounterReady}
+          spawn={() => {
+            simulation.current?.spawnCalculator();
+          }}
+        />
+      )}
     </div>,
     document.body,
   );

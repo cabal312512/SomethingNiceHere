@@ -44,6 +44,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export class WorkshopActorWorld {
   constructor(game) {
     this.game = game;
+    this.random = game.random ?? (() => Math.random());
     this.started = game.time;
     this.nodes = new Map();
     this.bubbles = new Map();
@@ -120,7 +121,7 @@ export class WorkshopActorWorld {
         entryDirection: x < game.W / 2 ? 1 : -1,
         tone: instance.tone,
         nextHop: game.time + 1 + n * 0.55,
-        nextChoice: game.time + (this.entry ? 1 + Math.random() : 12 + n * 2),
+        nextChoice: game.time + (this.entry ? 1 + this.random() : 12 + n * 2),
         nextAccent: game.time + 4 + n,
         hitUntil: 0,
         speechUntil: 0,
@@ -183,7 +184,7 @@ export class WorkshopActorWorld {
     const text = this.chatter.choose(
       trigger,
       this.game.time * 1000,
-      Math.random,
+      this.random,
       e.actorKind,
     );
     if (text) this.speak(e, text[this.game.settings.locale || 'zh']);
@@ -193,12 +194,12 @@ export class WorkshopActorWorld {
       g = this.game;
     const supported = grounded || b.sleeping || Math.abs(b.vy) < 8;
     if (time >= a.nextChoice) {
-      const roll = Math.random();
+      const roll = this.random();
       a.entryMode = roll < 0.48 ? 'rush' : roll < 0.78 ? 'bounce' : 'watch';
       const toys = [...g.entities.values()].filter(
         (toy) => !toy.workshopActor && !toy.bomb,
       );
-      const target = toys[Math.floor(Math.random() * toys.length)];
+      const target = toys[Math.floor(this.random() * toys.length)];
       a.entryDirection =
         b.x < a.w
           ? 1
@@ -206,13 +207,13 @@ export class WorkshopActorWorld {
             ? -1
             : target && Math.abs(target.body.x - b.x) > a.w * 0.4
               ? Math.sign(target.body.x - b.x)
-              : Math.random() < 0.5
+              : this.random() < 0.5
                 ? -1
                 : 1;
-      a.entrySpeed = (130 + Math.random() * 110) * Math.min(1.25, g.W / 280);
-      a.entryUntil = time + 0.45 + Math.random() * 0.65;
-      a.nextChoice = time + 1.25 + Math.random() * 2.25;
-      a.nextHop = Math.min(a.nextHop, time + Math.random() * 0.3);
+      a.entrySpeed = (130 + this.random() * 110) * Math.min(1.25, g.W / 280);
+      a.entryUntil = time + 0.45 + this.random() * 0.65;
+      a.nextChoice = time + 1.25 + this.random() * 2.25;
+      a.nextHop = Math.min(a.nextHop, time + this.random() * 0.3);
     }
     if (a.entryMode === 'rush' && time < a.entryUntil) {
       b.wake();
@@ -226,14 +227,14 @@ export class WorkshopActorWorld {
     }
     if (supported && time >= a.nextHop && a.entryMode !== 'watch') {
       b.wake();
-      b.vy = -Math.min(g.H * (1.45 + Math.random() * 0.8), 225);
-      b.vx += a.entryDirection * (25 + Math.random() * 60);
+      b.vy = -Math.min(g.H * (1.45 + this.random() * 0.8), 225);
+      b.vx += a.entryDirection * (25 + this.random() * 60);
       a.nextHop =
         time +
         (a.entryMode === 'bounce'
-          ? 0.32 + Math.random() * 0.45
-          : 0.8 + Math.random() * 0.9);
-      a.expression = Math.random() < 0.2 ? 'surprised' : 'happy';
+          ? 0.32 + this.random() * 0.45
+          : 0.8 + this.random() * 0.9);
+      a.expression = this.random() < 0.2 ? 'surprised' : 'happy';
     }
   }
   beforeStep(dt) {
@@ -299,7 +300,9 @@ export class WorkshopActorWorld {
       }
       if (a.kind === 'calculator') {
         hoverCalculator(b, dt, g.world.gravity, time * 1000);
-        a.expression = calculatorReaction(b).active(time * 1000) ? 'crying' : 'unimpressed';
+        a.expression = calculatorReaction(b).active(time * 1000)
+          ? 'crying'
+          : 'unimpressed';
         continue;
       }
       if (a.speechUntil <= time) a.bubble = undefined;
@@ -315,11 +318,11 @@ export class WorkshopActorWorld {
       }
       if (a.scatterUntil > time) {
         if (time >= a.scatterNext) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = (110 + Math.random() * 95) * Math.max(0.65, a.w / 48);
+          const angle = this.random() * Math.PI * 2;
+          const speed = (110 + this.random() * 95) * Math.max(0.65, a.w / 48);
           b.vx = Math.cos(angle) * speed;
           b.vy = Math.sin(angle) * speed;
-          a.scatterNext = time + 0.45 + Math.random() * 0.5;
+          a.scatterNext = time + 0.45 + this.random() * 0.5;
         }
         b.force(-g.world.gravityX * b.mass, -g.world.gravity * b.mass);
         b.omega += (-b.angle * 6 - b.omega * 3) * dt;
@@ -340,12 +343,13 @@ export class WorkshopActorWorld {
             { x: b.x, y: b.y, w: a.w },
             time * 1000,
             this.space(),
+            this.random,
           );
-          a.nextChoice = time + 9 + Math.random() * 8;
-          if (!a.excursion && Math.random() < 0.4) {
-            a.hoverUntil = time + 3 + Math.random() * 3;
-            a.homeY = g.H * (0.25 + Math.random() * 0.3);
-            a.homeX = g.W * (0.18 + Math.random() * 0.64);
+          a.nextChoice = time + 9 + this.random() * 8;
+          if (!a.excursion && this.random() < 0.4) {
+            a.hoverUntil = time + 3 + this.random() * 3;
+            a.homeY = g.H * (0.25 + this.random() * 0.3);
+            a.homeX = g.W * (0.18 + this.random() * 0.64);
           }
         }
         if (a.excursion) {
@@ -391,7 +395,7 @@ export class WorkshopActorWorld {
             }
           } else {
             a.excursion = undefined;
-            a.nextChoice = time + 7 + Math.random() * 6;
+            a.nextChoice = time + 7 + this.random() * 6;
           }
         } else if (a.hoverUntil > time) {
           flight = hover = true;
@@ -428,7 +432,7 @@ export class WorkshopActorWorld {
       }
       if (a.kind === 'cloud' && !this.welcome) {
         flight = hover = true;
-        chooseCloudMotion(a.cloud, time * 1000, g.W, g.H);
+        chooseCloudMotion(a.cloud, time * 1000, g.W, g.H, this.random);
         if (a.cloud.mode === 'sleep') {
           b.vx *= Math.exp(-dt * 6);
           b.vy *= Math.exp(-dt * 6);
@@ -448,6 +452,7 @@ export class WorkshopActorWorld {
           { width: g.W, height: g.H, floor: g.H - 16 },
           this.particles,
           g.settings.reducedMotion,
+          this.random,
         );
       }
       if (flight) {
@@ -468,6 +473,7 @@ export class WorkshopActorWorld {
             time * 1000,
             dt * 1000,
             hover,
+            this.random,
           );
       } else if (this.entry) {
         this.stepEntryActor(e, grounded, time, dt);
@@ -475,30 +481,31 @@ export class WorkshopActorWorld {
         b.wake();
         b.vy =
           -(this.welcome
-            ? 200 + Math.random() * 55
+            ? 200 + this.random() * 55
             : g.preset === 'castle'
-              ? 50 + Math.random() * 15
-              : 100 + Math.random() * 35) * Math.max(0.65, a.w / 48);
+              ? 50 + this.random() * 15
+              : 100 + this.random() * 35) * Math.max(0.65, a.w / 48);
         b.vx += clamp(a.homeX - b.x, -25, 25) * 0.4;
         if (isRollingCompanion(a.kind)) {
           b.vy = 0;
-          b.vx += (Math.random() < 0.5 ? -1 : 1) * 65;
+          b.vx += (this.random() < 0.5 ? -1 : 1) * 65;
         }
         a.nextHop =
           time +
           (this.welcome
-            ? 0.7 + Math.random() * 1.6
-            : 1.3 + Math.random() * 2.8);
-        a.expression = Math.random() < 0.4 ? 'happy' : 'idle';
+            ? 0.7 + this.random() * 1.6
+            : 1.3 + this.random() * 2.8);
+        a.expression = this.random() < 0.4 ? 'happy' : 'idle';
       }
       if (!flight && grounded && time > a.nextAccent) {
-        a.nextAccent = time + 5 + Math.random() * 7;
+        a.nextAccent = time + 5 + this.random() * 7;
         emitCompanionAccent(
           this.particles,
           a.kind,
           { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           a.w / 65,
           g.settings.reducedMotion,
+          this.random,
         );
       }
       if (isRollingCompanion(a.kind)) driveCompanionRoll(b, dt);
@@ -556,6 +563,7 @@ export class WorkshopActorWorld {
         },
         g.time * 1000,
         g.settings.reducedMotion,
+        this.random,
       );
     }
     const limit = Math.min(g.limits.particles, g.settings.lowPower ? 70 : 140);
@@ -593,6 +601,7 @@ export class WorkshopActorWorld {
           { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           g.time * 1000,
           a.orbit,
+          this.random,
         );
       }
       const bubble = this.bubbles.get(e.id);
@@ -621,7 +630,8 @@ export class WorkshopActorWorld {
       sy = charging ? 0.86 : 1 + speed;
     node.style.transform = `translate3d(${(b.x - a.w / 2).toFixed(2)}px,${(b.y - a.w * 0.62).toFixed(2)}px,0) rotate(${b.angle.toFixed(3)}rad) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
     node.classList.toggle('is-hit', time < a.hitUntil);
-    if (a.kind === 'calculator') syncCalculatorWeapon(node, b, time * 1000, b.angle);
+    if (a.kind === 'calculator')
+      syncCalculatorWeapon(node, b, time * 1000, b.angle);
     node.dataset.hp = e.hp.toFixed(1);
   }
   bind(id, node) {
@@ -696,12 +706,19 @@ export class WorkshopActorWorld {
     }
     if (g.time - (e.lastActorHit ?? -10) < 0.14) return false;
     e.lastActorHit = g.time;
-    if (e.actorKind === 'calculator') calculatorReaction(e.body).hit(g.time * 1000);
+    if (e.actorKind === 'calculator')
+      calculatorReaction(e.body).hit(g.time * 1000);
     e.actor.hitUntil = g.time + 0.2;
     e.actor.excursion = undefined;
     this.interact(e, 'hurt');
     if (e.actorKind === 'sprout')
-      emitSproutSplash(this.particles, point.x, point.y, e.actor.w);
+      emitSproutSplash(
+        this.particles,
+        point.x,
+        point.y,
+        e.actor.w,
+        this.random,
+      );
     return true;
   }
   burst(e) {
@@ -713,6 +730,7 @@ export class WorkshopActorWorld {
       e.color,
       this.game.settings.reducedMotion ? 8 : 24,
       e.actor.w / 60,
+      this.random,
     );
     this.game.fx.ring(e.body.x, e.body.y, e.color, e.actor.w * 0.9);
     this.game.remove(e);

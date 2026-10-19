@@ -1,21 +1,20 @@
-import { hoverCalculator } from './calculator-behavior';
+import type { HabitatEntity, HabitatItem as Item } from './habitat-types';
+export type { HabitatEntity } from './habitat-types';
+import { HabitatCompanionMotion } from './habitat-motion';
+
 import { calculatorReaction } from './calculator-reaction';
+import { hoverCalculator } from './calculator-behavior';
 import { syncCalculatorWeapon } from './calculator-weapon';
-import {
-  driveCompanionRoll,
-  isRollingCompanion,
-} from './companion-locomotion.js';
+
 import {
   emitCompanionAccent,
   emitCompanionBurst,
   emitSproutSplash,
-  emitSproutTrail,
   paintCompanionParticles,
   paintSproutOrbit,
   paintSproutDash,
   CompanionFlourishes,
   type CompanionParticle as Particle,
-  type SproutOrbitState,
 } from './companion-effects';
 import { Physics, type Body } from '../game/core/physics.js';
 import {
@@ -28,13 +27,7 @@ import {
   type HabitatState,
   type HabitatObject,
 } from '@snh/contracts/companions';
-import type { CompanionExpression } from './CompanionArt';
-import { CometFlight } from './comet-behavior';
-import {
-  chooseSproutExcursion,
-  advanceSproutExcursion,
-  type SproutExcursion,
-} from './sprout-behavior';
+
 import type { Locale } from '@snh/contracts';
 import {
   CompanionChatter,
@@ -47,48 +40,7 @@ import {
   type BubbleBinding,
   type ActorBox,
 } from './dialogue-layout';
-import {
-  cloudMotion,
-  chooseCloudMotion,
-  wakeCloud,
-  steerCloud,
-  type CloudMotion,
-} from './cloud-behavior';
-export type HabitatEntity = {
-  id: string;
-  type: 'companion' | 'object' | 'capsule' | 'machine';
-  member?: Companion;
-  object?: HabitatObject;
-  expression: CompanionExpression;
-  w: number;
-  h: number;
-  color: string;
-  health?: number;
-  tone?: number;
-  bubble?: string;
-};
-type Item = HabitatEntity & {
-  body: Body;
-  node: HTMLElement | null;
-  nextHop: number;
-  nextTrick: number;
-  emoteUntil: number;
-  flyUntil: number;
-  hoverUntil?: number;
-  targetX?: number;
-  targetY?: number;
-  nextTint?: number;
-  thrownUntil: number;
-  lastHit: number;
-  born: number;
-  mass: number;
-  inertia: number;
-  cloud?: CloudMotion;
-  orbit?: SproutOrbitState;
-  member?: Companion;
-  bubbleUntil: number;
-  excursion?: SproutExcursion;
-};
+import { cloudMotion, wakeCloud } from './cloud-behavior';
 export class HabitatWorld {
   private world: InstanceType<typeof Physics.World>;
   private items = new Map<string, Item>();
@@ -97,7 +49,7 @@ export class HabitatWorld {
   private time = 0;
   private last = 0;
   private particles: Particle[] = [];
-  private cometFlight = new CometFlight();
+  private motion = new HabitatCompanionMotion();
   private flourishes = new CompanionFlourishes();
   private bubbles = new Map<string, BubbleBinding>();
   private speechObstacles: ActorBox[] = [];
@@ -143,6 +95,7 @@ export class HabitatWorld {
     private reduced = false,
     private machineBroken: () => void = () => {},
     private locale: Locale = 'zh',
+    private random: () => number = () => Math.random(),
   ) {
     this.width = host.clientWidth || 300;
     this.height = host.clientHeight || 260;
@@ -271,7 +224,7 @@ export class HabitatWorld {
     const line = this.chatter.choose(
       trigger,
       this.time,
-      Math.random,
+      this.random,
       item.member.kind,
     );
     if (!line) return;
@@ -371,8 +324,8 @@ export class HabitatWorld {
       body,
       node: null,
       bubbleUntil: 0,
-      nextHop: this.time + 1500 + Math.random() * 1800,
-      nextTrick: this.time + 4200 + Math.random() * 4500,
+      nextHop: this.time + 1500 + this.random() * 1800,
+      nextTrick: this.time + 4200 + this.random() * 4500,
       emoteUntil: 0,
       flyUntil: 0,
       thrownUntil: 0,
@@ -420,13 +373,13 @@ export class HabitatWorld {
     if (member.kind === 'cloud') item.cloud = cloudMotion(body.x, body.y);
     if (at) {
       body.vy = -175 * s;
-      body.vx = (Math.random() - 0.5) * 90 * s;
+      body.vx = (this.random() - 0.5) * 90 * s;
       this.spark(at.x, at.y, item.color, 18);
       this.selected(member.id);
     }
     if (core) {
       item.tone = 0;
-      item.nextTint = this.time + 4000 + Math.random() * 4000;
+      item.nextTint = this.time + 4000 + this.random() * 4000;
     }
     return item;
   }
@@ -491,9 +444,9 @@ export class HabitatWorld {
       friction: 0.52,
       density: 0.002,
     });
-    body.vy = machine ? 25 : -70 - Math.random() * 90;
+    body.vy = machine ? 25 : -70 - this.random() * 90;
     body.group = 918137;
-    body.vx = (machine ? 28 : (Math.random() - 0.5) * 220) * this.scale;
+    body.vx = (machine ? 28 : (this.random() - 0.5) * 220) * this.scale;
     body.omega = 1.4;
     this.make(
       {
@@ -537,7 +490,15 @@ export class HabitatWorld {
       this.hatching(false);
   }
   private spark(x: number, y: number, color: string, count: number) {
-    emitCompanionBurst(this.particles, x, y, color, count, this.scale);
+    emitCompanionBurst(
+      this.particles,
+      x,
+      y,
+      color,
+      count,
+      this.scale,
+      this.random,
+    );
   }
   private impact(a: Body, b: Body, speed: number, p: { x: number; y: number }) {
     const ia = this.bodies.get(a),
@@ -569,7 +530,8 @@ export class HabitatWorld {
     item.node?.classList.add('is-hit');
     setTimeout(() => item.node?.classList.remove('is-hit'), 180);
     if (item.type === 'companion') {
-      if (item.member!.kind === 'calculator') calculatorReaction(item.body).hit(this.time);
+      if (item.member!.kind === 'calculator')
+        calculatorReaction(item.body).hit(this.time);
       item.expression = 'hurt';
       item.emoteUntil = this.time + 1100;
       if (item.member!.kind === 'sprout')
@@ -616,7 +578,7 @@ export class HabitatWorld {
   }
   private pendingBursts = new Set<Item>();
   private splash(x: number, y: number, size: number) {
-    emitSproutSplash(this.particles, x, y, size);
+    emitSproutSplash(this.particles, x, y, size, this.random);
   }
   private pendingBreaks = new Set<Item>();
   private pendingDeaths = new Set<Item>();
@@ -657,9 +619,9 @@ export class HabitatWorld {
     ).concat(pieces);
     for (const piece of pieces) {
       const fragment = this.addObject(piece);
-      fragment.body.vx = vx * 0.1 + (Math.random() - 0.5) * 150;
-      fragment.body.vy = vy * 0.1 - 70 - Math.random() * 90;
-      fragment.body.omega = (Math.random() - 0.5) * 4;
+      fragment.body.vx = vx * 0.1 + (this.random() - 0.5) * 150;
+      fragment.body.vy = vy * 0.1 - 70 - this.random() * 90;
+      fragment.body.omega = (this.random() - 0.5) * 4;
     }
     this.spark(x, y, '#c9e7b3', 65);
     this.publish();
@@ -702,9 +664,9 @@ export class HabitatWorld {
     ).concat(pieces);
     for (const p of pieces) {
       const fragment = this.addObject(p);
-      fragment.body.vx = vx * 0.2 + (Math.random() - 0.5) * 100;
-      fragment.body.vy = vy * 0.15 - 45 - Math.random() * 60;
-      fragment.body.omega = (Math.random() - 0.5) * 3;
+      fragment.body.vx = vx * 0.2 + (this.random() - 0.5) * 100;
+      fragment.body.vy = vy * 0.15 - 45 - this.random() * 60;
+      fragment.body.omega = (this.random() - 0.5) * 3;
     }
     this.spark(x, y, '#e5d6a7', 18);
     this.publish();
@@ -743,7 +705,8 @@ export class HabitatWorld {
   private paint(item: Item) {
     this.paintBubble(item);
     if (!item.node) return;
-    if (item.member?.kind === 'calculator') syncCalculatorWeapon(item.node, item.body, this.time, item.body.angle);
+    if (item.member?.kind === 'calculator')
+      syncCalculatorWeapon(item.node, item.body, this.time, item.body.angle);
     const b = item.body,
       squish =
         item.type === 'companion' && this.held?.item !== item
@@ -777,7 +740,7 @@ export class HabitatWorld {
         break;
       case 'pebble':
         item.expression = 'determined';
-        b.vx = (Math.random() < 0.5 ? -1 : 1) * 52 * s;
+        b.vx = (this.random() < 0.5 ? -1 : 1) * 52 * s;
         break;
       case 'tide': {
         item.expression = 'wink';
@@ -812,7 +775,7 @@ export class HabitatWorld {
     }
     item.emoteUntil = this.time + duration;
     item.nextHop = Math.max(item.nextHop, item.emoteUntil + 500);
-    item.nextTrick = this.time + duration + 5200 + Math.random() * 4500;
+    item.nextTrick = this.time + duration + 5200 + this.random() * 4500;
     this.accent(item);
   }
   private accent(item: Item) {
@@ -822,6 +785,7 @@ export class HabitatWorld {
       { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
       this.scale,
       this.reduced,
+      this.random,
     );
   }
   private tick = (now: number) => {
@@ -838,300 +802,39 @@ export class HabitatWorld {
       let updated = false;
       while (this.sequence[0] && this.sequence[0].due <= this.time)
         this.launch(this.sequence.shift()!.member);
+      const motionFrame = {
+        time: this.time,
+        width: this.width,
+        height: this.height,
+        scale: this.scale,
+        gravity: this.world.gravity,
+        reduced: this.reduced,
+        random: this.random,
+        particles: this.particles,
+        items: this.items,
+        trick: (item: Item) => this.trick(item),
+        spark: (x: number, y: number, color: string, count: number) =>
+          this.spark(x, y, color, count),
+      };
       for (const item of this.items.values()) {
-        const b = item.body;
         if (item.bubble && item.bubbleUntil < this.time) {
           item.bubble = undefined;
           updated = true;
         }
-        if (item.type === 'companion' && this.held?.item !== item) {
-          const kind = item.member!.kind;
-          if (kind === 'calculator') {
-            hoverCalculator(b, elapsed / 1000, this.world.gravity, this.time);
-            const face = calculatorReaction(b).active(this.time) ? 'crying' : 'unimpressed';
-            if (item.expression !== face) {
-              item.expression = face;
-              updated = true;
-            }
-            continue;
-          }
-          if (kind === 'cloud' && item.cloud) {
-            const c = item.cloud;
-            chooseCloudMotion(c, this.time, this.width, this.height);
-            if (
-              c.mode !== 'sleep' &&
-              item.nextTrick < this.time &&
-              item.emoteUntil < this.time &&
-              item.thrownUntil < this.time
-            ) {
-              this.trick(item);
-              updated = true;
-            }
-            const expression = c.mode === 'sleep' ? 'sleepy' : 'content';
-            if (this.time > item.emoteUntil && item.expression !== expression) {
-              item.expression = expression;
-              updated = true;
-            }
-            if (c.mode !== 'land' && item.thrownUntil < this.time) {
-              b.wake();
-              if (c.mode === 'sleep') {
-                b.vx *= Math.exp((-6 * elapsed) / 1000);
-                b.vy *= Math.exp((-6 * elapsed) / 1000);
-              } else {
-                steerCloud(
-                  b,
-                  c,
-                  this.time,
-                  elapsed / 1000,
-                  Math.max(0.45, this.scale),
-                );
-              }
-              b.vy -= (this.world.gravity * elapsed) / 1000;
-            } else if (c.mode === 'land' && item.nextHop < this.time) {
-              if (b.y > this.height - item.h - 25) b.vy = -65 * this.scale;
-              item.nextHop = this.time + 3000;
-            }
-            b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
-            continue;
-          }
-          if (kind === 'comet' && item.thrownUntil < this.time) {
-            if (item.nextTrick < this.time && item.emoteUntil < this.time) {
-              this.trick(item);
-              updated = true;
-            }
-            const expression = this.cometFlight.update(
-              b,
-              item.w,
-              this.time,
-              elapsed / 1000,
-              {
-                width: this.width,
-                height: this.height,
-                floor: this.height - 15,
-              },
-              this.particles,
-              this.reduced,
-            );
-            b.vy -= (this.world.gravity * elapsed) / 1000;
-            if (this.time > item.emoteUntil && item.expression !== expression) {
-              item.expression = expression;
-              updated = true;
-            }
-            continue;
-          }
-          if (kind === 'sprout' && (item.nextTint ?? 0) < this.time) {
-            item.tone =
-              ((item.tone ?? 0) +
-                1 +
-                Math.floor(Math.random() * (sproutTints.length - 1))) %
-              sproutTints.length;
-            item.nextTint = this.time + 6500 + Math.random() * 5500;
-            updated = true;
-          }
-          if (kind === 'sprout' && this.time > item.thrownUntil) {
-            const space = {
-              width: this.width,
-              height: this.height,
-              floor: this.height - 15,
-              gravity: this.world.gravity,
-            };
-            if (!item.excursion && this.time > item.nextHop) {
-              item.excursion = chooseSproutExcursion(
-                { x: b.x, y: b.y, w: item.w },
-                this.time,
-                space,
-              );
-              if (item.excursion) {
-                item.nextHop = item.excursion.end + 1800 + Math.random() * 2200;
-                item.flyUntil = item.hoverUntil = 0;
-              }
-            }
-            if (item.excursion) {
-              const motion = advanceSproutExcursion(
-                item.excursion,
-                b,
-                this.time,
-                elapsed / 1000,
-                space,
-              );
-              if (motion) {
-                if (motion.levitating)
-                  b.vy -= (this.world.gravity * elapsed) / 1000;
-                if (item.expression !== motion.expression) {
-                  item.expression = motion.expression;
-                  updated = true;
-                }
-                item.emoteUntil = item.excursion.end;
-                if (!this.reduced)
-                  emitSproutTrail(
-                    this.particles,
-                    {
-                      x: b.x,
-                      y: b.y,
-                      vx: b.vx,
-                      vy: b.vy,
-                      w: item.w,
-                      h: item.h,
-                      dashing: item.excursion?.kind === 'dash',
-                      expression: item.expression,
-                    },
-                    this.time,
-                    elapsed,
-                    motion.hovering,
-                  );
-                continue;
-              }
-              item.excursion = undefined;
-              item.emoteUntil = this.time;
-            }
-          }
-          if (item.emoteUntil < this.time && item.expression !== 'idle') {
-            item.expression = 'idle';
-            updated = true;
-          }
-          const grounded = b.y > this.height - item.h * 0.8 - 14 || b.sleeping;
-          if (
-            kind !== 'sprout' &&
-            item.nextTrick < this.time &&
-            item.emoteUntil < this.time &&
-            item.thrownUntil < this.time &&
-            (grounded || kind === 'cloud')
-          ) {
-            this.trick(item);
-            updated = true;
-          }
-          if (item.nextHop < this.time) {
-            item.nextHop =
-              this.time +
-              (kind === 'pudding' || kind === 'pebble'
-                ? 4200
-                : kind === 'moss'
-                  ? 5600
-                  : kind === 'plum'
-                    ? 3500
-                    : kind === 'ember'
-                      ? 1700
-                      : 2400) +
-              Math.random() * 2000;
-            if (grounded) {
-              b.wake();
-              b.vy =
-                -(kind === 'ember'
-                  ? 150
-                  : kind === 'comet'
-                    ? 145
-                    : kind === 'moss'
-                      ? 48
-                      : kind === 'pudding'
-                        ? 62
-                        : 85) * this.scale;
-              b.vx =
-                (Math.random() - 0.5) *
-                (kind === 'tide'
-                  ? 105
-                  : kind === 'moss'
-                    ? 15
-                    : kind === 'plum'
-                      ? 32
-                      : 55) *
-                this.scale;
-              if (kind === 'pebble' || kind === 'tide') {
-                b.vy = Math.min(0, b.vy + 85 * this.scale);
-                const sibling = [...this.items.values()].find(
-                  (i) =>
-                    i.member?.kind === (kind === 'pebble' ? 'tide' : 'pebble'),
-                );
-                if (sibling)
-                  b.vx +=
-                    Math.sign(sibling.body.x - b.x) *
-                    (kind === 'pebble' ? 12 : 24) *
-                    this.scale;
-              }
-              if (kind === 'lantern') {
-                item.expression = 'happy';
-                item.emoteUntil = this.time + 1000;
-                this.spark(b.x, b.y, '#ffdf8d', 4);
-                updated = true;
-              }
-            }
-            if (kind === 'sprout') {
-              const choice = Math.random();
-              item.flyUntil = 0;
-              item.hoverUntil = 0;
-              item.targetX = this.width * (0.18 + Math.random() * 0.63);
-              item.targetY = this.height * (0.23 + Math.random() * 0.35);
-              if (choice < 0.42) {
-                if (grounded) {
-                  b.vy = -(95 + Math.random() * 65) * this.scale;
-                  b.vx = (Math.random() - 0.5) * 110 * this.scale;
-                }
-                item.expression = 'idle';
-                item.emoteUntil = this.time + 500;
-                item.nextHop = this.time + 2500 + Math.random() * 2700;
-              } else if (choice < 0.73) {
-                item.hoverUntil = this.time + 2700 + Math.random() * 2500;
-                item.expression = 'looking';
-                item.emoteUntil = item.hoverUntil;
-                item.nextHop = item.hoverUntil + 1000 + Math.random() * 1500;
-              } else {
-                item.flyUntil = this.time + 1700 + Math.random() * 1900;
-                item.expression = 'flying';
-                item.emoteUntil = item.flyUntil;
-                item.nextHop = item.flyUntil + 1300 + Math.random() * 1800;
-              }
-              updated = true;
-            } else if (kind === 'cloud' && Math.random() < 0.4) {
-              item.flyUntil = this.time + 900;
-              item.expression = 'flying';
-              item.emoteUntil = item.flyUntil;
-              updated = true;
-            }
-          }
-          if (item.flyUntil > this.time || (item.hoverUntil ?? 0) > this.time) {
-            b.wake();
-            const hovering = (item.hoverUntil ?? 0) > this.time;
-            const targetY =
-              kind === 'sprout'
-                ? (item.targetY ?? this.height * 0.4) +
-                  Math.sin(this.time * (hovering ? 0.0015 : 0.002)) *
-                    (hovering ? 6 : 18)
-                : this.height * 0.46 +
-                  Math.sin(this.time * 0.002) * this.height * 0.12;
-            b.vy +=
-              (targetY - b.y) * 0.035 -
-              b.vy * 0.025 -
-              this.world.gravity * (elapsed / 1000);
-            if (kind === 'sprout')
-              b.vx +=
-                ((item.targetX ?? this.width * 0.5) +
-                  Math.sin(this.time * 0.0012) * (hovering ? 10 : 30) -
-                  b.x) *
-                  0.018 -
-                b.vx * 0.035;
-            else b.vx += Math.sin(this.time * 0.0014) * 0.7;
-            if (kind === 'sprout' && !this.reduced)
-              emitSproutTrail(
-                this.particles,
-                {
-                  x: b.x,
-                  y: b.y,
-                  vx: b.vx,
-                  vy: b.vy,
-                  w: item.w,
-                  h: item.h,
-                  expression: item.expression,
-                },
-                this.time,
-                elapsed,
-                hovering,
-              );
-          }
-          if (isRollingCompanion(kind)) driveCompanionRoll(b, elapsed / 1000);
-          else b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
-        }
+        if (item.type === 'companion' && this.held?.item !== item)
+          updated = this.motion.step(item, motionFrame, elapsed) || updated;
       }
-      this.world.step(elapsed / 2000);
-      this.world.step(elapsed / 2000);
+      for (let substep = 0; substep < 2; substep++) {
+        for (const item of this.items.values())
+          if (item.member?.kind === 'calculator' && this.held?.item !== item)
+            hoverCalculator(
+              item.body,
+              elapsed / 2000,
+              this.world.gravity,
+              this.time,
+            );
+        this.world.step(elapsed / 2000);
+      }
       for (const item of this.items.values())
         if (item.type === 'capsule' && this.time - item.born > 1450)
           this.pendingBursts.add(item);
@@ -1194,6 +897,7 @@ export class HabitatWorld {
         },
         this.time,
         this.reduced,
+        this.random,
       );
     }
     this.particles = paintCompanionParticles(ctx, this.particles, dt);
@@ -1227,6 +931,7 @@ export class HabitatWorld {
           },
           this.time,
           item.orbit,
+          this.random,
         );
       }
   }
@@ -1241,7 +946,7 @@ export class HabitatWorld {
       shake = this.running;
     for (const b of balls) {
       b.vx +=
-        (shake ? (Math.random() - 0.5) * 30 : 0) -
+        (shake ? (this.random() - 0.5) * 30 : 0) -
         (held && held.item === machine ? held.vx * 0.002 : 0);
       b.vy += 35 * step;
       b.vx *= 0.985;
@@ -1487,7 +1192,7 @@ export class HabitatWorld {
       item.thrownUntil = this.time + 2500;
     } else if (!cancel && item.type === 'companion') {
       b.vy = -105 * this.scale;
-      b.vx = (Math.random() - 0.5) * 45;
+      b.vx = (this.random() - 0.5) * 45;
       if (item.member!.kind === 'sprout')
         this.spark(b.x, b.y - item.h * 0.3, item.color, 7);
     }

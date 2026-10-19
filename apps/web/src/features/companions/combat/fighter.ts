@@ -1,4 +1,8 @@
 import type { CompanionCombat } from '../companion-combat';
+import type { CompanionParticle } from '../companion-particle';
+import { advanceCombatMotion, viewportContact } from './movement';
+import { SproutEvasion } from './sprout-evasion';
+import { canCompanionAttack } from './battle-attributes';
 import {
   clamp,
   combatId,
@@ -13,13 +17,23 @@ export type BattleSpace = {
   width: number;
   height: number;
   reduced: boolean;
-  project(point: CombatPoint, size: number): CombatPoint;
+  held?: string;
+  externallyMoved?: ReadonlySet<string>;
+  navigate?(
+    identity: object,
+    from: CombatPoint,
+    goal: CombatPoint,
+    size: number,
+    kind?: CombatKind,
+  ): CombatPoint;
+  project(point: CombatPoint, size: number, kind?: CombatKind): CombatPoint;
 };
 const profiles = {
   sprout: { speed: 690, response: 5.5, think: 300 },
   comet: { speed: 1250, response: 11, think: 270 },
   ember: { speed: 340, response: 2.4, think: 360 },
   calculator: { speed: 490, response: 5, think: 180 },
+  cloud: { speed: 135, response: 2.2, think: 650 },
 } as const;
 
 /** One brain per fighter: shared abilities, independent decisions and movement memory. */
@@ -33,7 +47,9 @@ export class CombatFighter {
           ? profiles.ember
           : this.kind === 'calculator'
             ? profiles.calculator
-            : undefined;
+            : this.kind === 'cloud'
+              ? profiles.cloud
+              : undefined;
   }
   mode: 'pursue' | 'evade' | 'casting' | 'striking' = 'pursue';
   private nextThink = 0;
@@ -44,6 +60,8 @@ export class CombatFighter {
   private side = 1;
   private nextCometUltimate: 'nova' | 'crossfire';
   private impulse: CombatPoint = { x: 0, y: 0 };
+  private evasion?: SproutEvasion;
+  private departure?: { goal: CombatPoint; until: number };
   constructor(
     readonly kind: CombatKind,
     now: number,
@@ -51,6 +69,7 @@ export class CombatFighter {
   ) {
     this.nextMajor = now + 6500 + random() * 3500;
     this.nextCometUltimate = random() < 0.55 ? 'nova' : 'crossfire';
+    if (kind === 'sprout') this.evasion = new SproutEvasion(now, random);
   }
   private enemy(self: Combatant, actors: readonly Combatant[]) {
     let nearest: Combatant | undefined,
@@ -72,7 +91,13 @@ export class CombatFighter {
     now: number,
     dt: number,
     space: BattleSpace,
+    particles?: CompanionParticle[],
   ) {
+    if (
+      space.held === combatId(self) ||
+      space.externallyMoved?.has(combatId(self))
+    )
+      return;
     const target = this.enemy(self, actors);
     if (!target) return;
     const id = combatId(self),
@@ -84,25 +109,34 @@ export class CombatFighter {
     if (combat.isProtected(id, now)) this.impulse.x = this.impulse.y = 0;
     if (combat.calculators.units.get(id)?.fault.active(now)) {
       self.vy += 680 * dt;
-      self.x = clamp(
-        self.x + (self.vx + this.impulse.x) * dt,
-        self.size,
-        space.width - self.size,
-      );
-      self.y = Math.min(
-        space.height - self.size * 0.45,
-        self.y + (self.vy + this.impulse.y) * dt,
-      );
-      if (self.y >= space.height - self.size * 0.45) self.vy = 0;
+      advanceCombatMotion(self, this.impulse, dt, space);
       this.impulse.x *= Math.exp(-dt * combatKnockback.decay);
       this.impulse.y *= Math.exp(-dt * combatKnockback.decay);
       return;
     }
     if (combat.dashes.has(id)) {
       this.mode = 'striking';
+      if (combat.dashes.finishing(id)) {
+        advanceCombatMotion(self, this.impulse, dt, space);
+        self.vx *= Math.exp(-dt * 5);
+        self.vy *= Math.exp(-dt * 5);
+      }
       return;
     }
     this.mode = combat.isCasting(id, now) ? 'casting' : 'pursue';
+    if (
+      particles &&
+      this.mode !== 'casting' &&
+      this.evasion?.tryTeleport(
+        self,
+        actors,
+        now,
+        space,
+        particles,
+        this.random,
+      )
+    )
+      this.impulse.x = this.impulse.y = 0;
     let aim: CombatPoint;
     if (this.kind === 'comet') {
       const threat = combat.attacks.find(
@@ -128,17 +162,43 @@ export class CombatFighter {
       }
       aim = this.dodge;
       if (this.mode !== 'casting') this.mode = 'evade';
+    } else if (this.kind === 'cloud') {
+      const dx = self.x - target.x,
+        dy = self.y - target.y,
+        length = Math.hypot(dx, dy) || 1;
+      aim = {
+        x: self.x + (dx / length) * 250,
+        y: self.y + (dy / length) * 200 + Math.sin(now * 0.001) * 60,
+      };
+      this.mode = 'evade';
     } else if (this.kind === 'sprout') {
-      aim = {
-        x: target.x - Math.min(space.width * 0.24, self.size * 7),
-        y: target.y + Math.sin(now * 0.0021) * space.height * 0.18,
+      const away = Math.atan2(self.y - target.y, self.x - target.x),
+        orbit = Math.sin(now * 0.0013) * 0.32,
+        range = Math.min(
+          Math.min(space.width, space.height) * 0.34,
+          self.size * 6,
+        );
+      aim = this.evasion?.goal(now) ?? {
+        x: target.x + Math.cos(away + orbit) * range,
+        y: target.y + Math.sin(away + orbit) * range,
       };
-    } else if (this.kind === 'calculator')
+    } else if (this.kind === 'calculator') {
+      if (now >= this.nextDodge) {
+        this.nextDodge = now + 750 + this.random() * 1100;
+        const angle = this.random() * Math.PI * 2,
+          radius = self.size * (3.8 + this.random() * 3.2);
+        this.dodge = {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius * 0.8,
+        };
+      }
       aim = {
-        x: target.x + self.size * 5,
-        y: target.y + Math.sin(now * 0.0016) * space.height * 0.2,
+        x: target.x + this.dodge.x,
+        y: target.y + this.dodge.y + Math.sin(now * 0.0021) * self.size,
       };
-    else aim = { x: target.x - self.size * 1.7, y: target.y + self.size * 0.3 };
+      if (this.mode !== 'casting') this.mode = 'evade';
+    } else
+      aim = { x: target.x - self.size * 1.7, y: target.y + self.size * 0.3 };
     const profile = this.profile;
     if (!profile) return;
     const scale = space.width < 700 ? 0.6 : 1;
@@ -148,7 +208,17 @@ export class CombatFighter {
       scale *
       (space.reduced ? 0.16 : 1) *
       (cast ? 0.2 : this.mode === 'casting' ? 0.65 : 1);
-    const point = space.project(aim, self.size),
+    const edge = viewportContact(self, aim, space);
+    if (
+      edge &&
+      Math.abs(self.vx * edge.y - self.vy * edge.x) < 0.05 &&
+      (!this.departure || now >= this.departure.until)
+    )
+      this.turnFromContact(self, edge, now);
+    if (this.departure && now < this.departure.until) aim = this.departure.goal;
+    const point =
+        space.navigate?.(this, self, aim, self.size, self.kind) ??
+        space.project(aim, self.size, self.kind),
       dx = point.x - self.x,
       dy = point.y - self.y,
       distance = Math.hypot(dx, dy) || 1;
@@ -157,17 +227,19 @@ export class CombatFighter {
     self.vx += ((dx / distance) * velocity - self.vx) * blend;
     self.vy += ((dy / distance) * velocity - self.vy) * blend;
     if (cast) self.vy -= self.size * dt * 9;
-    const next = space.project(
-      {
-        x: self.x + (self.vx + this.impulse.x) * dt,
-        y: self.y + (self.vy + this.impulse.y) * dt,
-      },
-      self.size,
-    );
-    self.x = next.x;
-    self.y = next.y;
+    const contact = advanceCombatMotion(self, this.impulse, dt, space);
+    if (contact) this.turnFromContact(self, contact, now);
     this.impulse.x *= Math.exp(-dt * combatKnockback.decay);
     this.impulse.y *= Math.exp(-dt * combatKnockback.decay);
+  }
+  private turnFromContact(self: Combatant, normal: CombatPoint, now: number) {
+    this.departure = {
+      goal: {
+        x: self.x + normal.x * self.size * 4,
+        y: self.y + normal.y * self.size * 4,
+      },
+      until: now + 700,
+    };
   }
   decide(
     self: Combatant,
@@ -176,6 +248,7 @@ export class CombatFighter {
     now: number,
     reduced: boolean,
   ) {
+    if (!canCompanionAttack(this.kind)) return;
     if (now < this.nextThink) return;
     const profile = this.profile;
     if (!profile) return;
@@ -212,14 +285,14 @@ export class CombatFighter {
     }
     if (this.kind === 'sprout') {
       const allies = actors.filter(
-        (a) => a.team === self.team && !combat.isProtected(a.kind, now),
+        (a) => a.team === self.team && !combat.isProtected(combatId(a), now),
       );
       const threatened = allies.filter(
         (a) =>
-          combat.feedback(a.kind, now) === 'hurt' ||
-          combat.isCasting(target.kind, now) ||
+          combat.feedback(combatId(a), now) === 'hurt' ||
+          combat.isCasting(combatId(target), now) ||
           combat.attacks.some(
-            (shot) => shot.team !== a.team && shot.target === a.kind,
+            (shot) => shot.team !== a.team && shot.target === combatId(a),
           ),
       );
       if (

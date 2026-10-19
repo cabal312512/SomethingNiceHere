@@ -35,11 +35,11 @@ import {
   type CompanionParticle,
 } from '../../companions/companion-effects';
 import { pondGround, pondLayout, pondDockLayout } from './pond-layout';
-import type { BurrowHost } from './burrow-director';
-import type { CoreItem } from './core-world';
+import type { SceneHost } from './scene-host';
+import type { CoreItem } from './core-types';
 
 type PondHost = Pick<
-  BurrowHost,
+  SceneHost,
   | 'height'
   | 'time'
   | 'dt'

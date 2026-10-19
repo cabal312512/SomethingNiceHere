@@ -50,7 +50,7 @@ export class CloudPatrol implements AuthoredPageEvent {
     // Project the whole seated pair as one envelope so card barriers cannot
     // separate the passenger from the cloud at a corner or after resizing.
     const envelope =
-      (Math.max(offset + leaf.size / 2, cloud.size / 2) + 4) / 0.58;
+      (Math.max(offset + leaf.size / 2, cloud.size / 2) + 4) / 0.5;
     if (!this.initialized) {
       this.initialized = true;
       this.waypoint = Math.floor(f.random() * route.length);
@@ -77,7 +77,7 @@ export class CloudPatrol implements AuthoredPageEvent {
       this.waypoint = (this.waypoint + 1) % route.length;
     steerCloud(
       cloud.body,
-      target,
+      f.navigate?.(cloud.body, cloud.body, target, envelope) ?? target,
       f.time,
       f.dt,
       (f.width < 700 ? 1.15 : 1.65) * (f.reduced ? 0.55 : 1),

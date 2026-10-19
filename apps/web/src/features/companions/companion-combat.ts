@@ -10,6 +10,8 @@ import { createSeeker } from './combat/missiles';
 import { PrismShields } from './combat/prism-shields';
 import { CalculatorWeapons } from './combat/calculator-weapons';
 import { CalculatorReplicas } from './combat/calculator-replicas';
+import type { CombatVitality, DamagePacket } from './combat/vitality';
+import type { DamageKind } from './combat/battle-attributes';
 
 export * from './combat/model';
 import {
@@ -35,6 +37,7 @@ import {
 
 /** Opt-in abilities only: no ambient scheduler, health changes, or page mutations. */
 export class CompanionCombat {
+  constructor(private readonly vitality?: CombatVitality) {}
   actors: readonly Combatant[] = [];
   readonly attacks: CombatAttack[] = [];
   readonly blasts: CombatBlast[] = [];
@@ -81,6 +84,10 @@ export class CompanionCombat {
     this.flash.delete(id);
     this.impulses.delete(id);
     this.calculators.retire(id);
+    for (let n = this.attacks.length - 1; n >= 0; n--)
+      if (this.attacks[n]!.owner === id) this.attacks.splice(n, 1);
+    for (let n = this.auras.length - 1; n >= 0; n--)
+      if (this.auras[n]!.owner === id) this.auras.splice(n, 1);
   }
 
   /** An authored volley controls timing, but uses the same missile, hit and defense policy. */
@@ -255,6 +262,22 @@ export class CompanionCombat {
   flashUntil(kind: CombatId) {
     return this.flash.get(kind) ?? 0;
   }
+  /** Physical-world adapters can submit measured impacts through the same defense policy. */
+  receiveImpact(
+    target: Combatant,
+    packet: DamagePacket & { source?: CombatPoint; force?: number },
+    now: number,
+  ) {
+    return this.strike(
+      target,
+      now,
+      packet.source,
+      packet.force ?? 0,
+      packet.kind,
+      packet.seconds ?? 1,
+      packet.amount,
+    );
+  }
   stop() {
     this.active = false;
     this.attacks.length = this.blasts.length = 0;
@@ -276,13 +299,19 @@ export class CompanionCombat {
     now: number,
     source?: CombatPoint,
     force = 0,
+    kind: DamageKind = 'laser',
+    seconds = 1,
+    amount?: number,
   ) {
     if (
+      !this.active ||
       target.intangible ||
+      (this.vitality && !this.vitality.alive(combatId(target))) ||
       this.prisms.absorb(target, now) ||
       this.shields.absorb(target, now, source)
     )
       return false;
+    this.vitality?.apply(combatId(target), { kind, seconds, amount }, now);
     if (target.kind === 'calculator')
       this.calculators.unit(target).fault.hit(now, this.hitRandom);
     this.hurt.set(combatId(target), now + 420);
@@ -302,7 +331,7 @@ export class CompanionCombat {
       );
       impulse.x *= scale;
       impulse.y *= scale;
-      this.impulses.set(target.kind, impulse);
+      this.impulses.set(combatId(target), impulse);
     }
     return true;
   }
@@ -475,7 +504,12 @@ export class CompanionCombat {
     particles: CompanionParticle[],
     random = Math.random,
     reduced = false,
-    viewport?: { width: number; height: number },
+    viewport?: {
+      width: number;
+      height: number;
+      project?: (point: CombatPoint, size: number) => CombatPoint;
+      held?: string;
+    },
   ) {
     dt = clamp(dt, 0, 0.04);
     this.blasts.splice(
@@ -494,7 +528,8 @@ export class CompanionCombat {
       dt,
       now,
       actors,
-      (target, source, force) => this.strike(target, now, source, force),
+      (target, source, force, kind) =>
+        this.strike(target, now, source, force, kind),
       this.prisms,
       viewport,
       random,
@@ -521,6 +556,7 @@ export class CompanionCombat {
               source,
               owner.size *
                 (final ? combatKnockback.finish : combatKnockback.strike),
+              final ? 'dash-finish' : 'dash',
             )
           )
             this.burst(
@@ -617,7 +653,13 @@ export class CompanionCombat {
         ) {
           wave.hit.add(combatId(target));
           if (
-            !this.strike(target, now, wave, target.size * combatKnockback.wave)
+            !this.strike(
+              target,
+              now,
+              wave,
+              target.size * combatKnockback.wave,
+              'wave',
+            )
           )
             continue;
           this.burst(
@@ -692,6 +734,8 @@ export class CompanionCombat {
                 now,
                 shot,
                 target.size * combatKnockback.flame * dt,
+                'flame',
+                dt,
               )
             )
               continue;
@@ -740,6 +784,7 @@ export class CompanionCombat {
             now,
             shot.previous,
             shot.storm ? 0 : target.size * combatKnockback.seeker,
+            shot.storm ? 'starstorm' : 'seeker',
           );
           if (hit && (!shot.storm || now >= this.nextStormBloom)) {
             this.burst(
@@ -772,7 +817,7 @@ export class CompanionCombat {
               Math.hypot(enemy.x - target.x, enemy.y - target.y) <
               radius + enemy.size * 0.4
             )
-              this.strike(enemy, now, shot.previous);
+              this.strike(enemy, now, shot.previous, 0, 'water');
           this.burst('water', target, radius, now, particles, random, reduced);
           continue;
         }

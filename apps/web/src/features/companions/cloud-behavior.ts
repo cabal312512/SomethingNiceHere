@@ -16,6 +16,48 @@ export function wakeCloud(state: CloudMotion, time: number) {
 }
 
 export const cloudFlightSpeed = 42;
+/** Turn a free-roaming cloud away from a projected wall before it settles against it. */
+export function redirectCloudFlight(
+  body: { x: number; y: number; vx: number; vy: number },
+  state: CloudMotion,
+  time: number,
+  project: (point: { x: number; y: number }) => { x: number; y: number },
+  random: () => number = Math.random,
+) {
+  const currentSpeed = Math.hypot(body.vx, body.vy);
+  if (state.mode !== 'float' || currentSpeed < 5) return false;
+  // Keep a minimum sight distance as steering slows near a projected target;
+  // otherwise the cloud can approach a card forever without reaching its edge.
+  const lookAhead = Math.max(48, currentSpeed * 0.8) / currentSpeed;
+  const ahead = {
+    x: body.x + body.vx * lookAhead,
+    y: body.y + body.vy * lookAhead,
+  };
+  const safe = project(ahead),
+    dx = safe.x - ahead.x,
+    dy = safe.y - ahead.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.5) return false;
+  const nx = dx / distance,
+    ny = dy / distance;
+  const into = body.vx * nx + body.vy * ny;
+  if (into >= 0) return false;
+  const vx = body.vx - 2 * into * nx,
+    vy = body.vy - 2 * into * ny;
+  const speed = Math.hypot(vx, vy) || 1;
+  const reach = 140 + random() * 100;
+  Object.assign(
+    state,
+    project({
+      x: body.x + (vx / speed) * reach,
+      y: body.y + (vy / speed) * reach,
+    }),
+  );
+  state.until = time + 2200 + random() * 1800;
+  body.vx -= 1.25 * into * nx;
+  body.vy -= 1.25 * into * ny;
+  return true;
+}
 /** A shared gentle speed limit; sleep itself is released only by interaction. */
 export function steerCloud(
   body: { x: number; y: number; vx: number; vy: number },

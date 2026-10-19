@@ -1,4 +1,7 @@
 import { combatId, canHit, type CombatId } from './model';
+import { sweepCombatTravel } from './travel';
+import { reboundCombatEdges } from './movement';
+import { boxContact } from '../companion-contact';
 import {
   clamp,
   segmentDistance,
@@ -60,6 +63,11 @@ export class CometDashes {
   has(kind: CombatId) {
     return this.active.some((dash) => dash.owner === kind);
   }
+  finishing(kind: CombatId) {
+    return this.active.some(
+      (dash) => dash.owner === kind && dash.phase === 'finish',
+    );
+  }
   start(owner: Combatant, target: Combatant, now: number, combo: boolean) {
     this.active.push({
       ...owner,
@@ -85,7 +93,16 @@ export class CometDashes {
     owner: Combatant,
     target: Combatant,
     now: number,
-    bounds: { width: number; height: number },
+    bounds: {
+      width: number;
+      height: number;
+      project?: (
+        point: CombatPoint,
+        size: number,
+        kind?: Combatant['kind'],
+      ) => CombatPoint;
+      held?: string;
+    },
     effects: DashEffects,
   ) {
     const progress = dash.index / Math.max(1, dash.count - 1);
@@ -95,7 +112,7 @@ export class CometDashes {
       : 175;
     if (dash.index > 0) {
       // Golden-angle steps avoid the same two sides, including near viewport edges.
-      const margin = owner.size * 0.6,
+      const margin = owner.size * 0.5,
         distance = Math.min(bounds.width * 0.36, owner.size * 5.5);
       let point = { x: owner.x, y: owner.y };
       for (let attempt = 0; attempt < 8; attempt++) {
@@ -130,16 +147,17 @@ export class CometDashes {
     };
     dash.angle = Math.atan2(aim.y - owner.y, aim.x - owner.x);
     const overshoot = owner.size * dashTiming.overshoot;
+    const contact = owner.contact ?? boxContact;
     dash.to = {
       x: clamp(
         aim.x + Math.cos(dash.angle) * overshoot,
-        owner.size * 0.55,
-        bounds.width - owner.size * 0.55,
+        owner.size * contact.left,
+        bounds.width - owner.size * contact.right,
       ),
       y: clamp(
         aim.y + Math.sin(dash.angle) * overshoot,
-        owner.size * 0.55,
-        bounds.height - owner.size * 0.55,
+        owner.size * contact.top,
+        bounds.height - owner.size * contact.bottom,
       ),
     };
     dash.previous = { ...dash.from };
@@ -152,7 +170,16 @@ export class CometDashes {
   step(
     now: number,
     actors: readonly Combatant[],
-    bounds: { width: number; height: number },
+    bounds: {
+      width: number;
+      height: number;
+      project?: (
+        point: CombatPoint,
+        size: number,
+        kind?: Combatant['kind'],
+      ) => CombatPoint;
+      held?: string;
+    },
     effects: DashEffects,
   ) {
     this.traces.splice(
@@ -170,6 +197,7 @@ export class CometDashes {
         continue;
       }
       dash.team = owner.team;
+      if (bounds.held === dash.owner) continue;
       dash.lock = { x: target.x, y: target.y };
       const age = now - dash.phaseAt;
       if (dash.phase === 'finish') {
@@ -195,8 +223,19 @@ export class CometDashes {
       }
       if (dash.phase !== 'flight') continue;
       const p = clamp((now - dash.phaseAt) / dash.flightMs, 0, 1);
-      owner.x = dash.from.x + (dash.to.x - dash.from.x) * p;
-      owner.y = dash.from.y + (dash.to.y - dash.from.y) * p;
+      const intended = {
+        x: dash.from.x + (dash.to.x - dash.from.x) * p,
+        y: dash.from.y + (dash.to.y - dash.from.y) * p,
+      };
+      const next = bounds.project
+        ? sweepCombatTravel(dash.previous, intended, owner.size, (p, s) =>
+            bounds.project!(p, s, owner.kind),
+          )
+        : intended;
+      owner.x = next.x;
+      owner.y = next.y;
+      const blocked =
+        Math.hypot(next.x - intended.x, next.y - intended.y) > 0.1;
       owner.vx = ((dash.to.x - dash.from.x) / dash.flightMs) * 1000;
       owner.vy = ((dash.to.y - dash.from.y) / dash.flightMs) * 1000;
       for (const enemy of actors) {
@@ -217,7 +256,7 @@ export class CometDashes {
       }
       dash.previous = { x: owner.x, y: owner.y };
       Object.assign(dash, { x: owner.x, y: owner.y });
-      if (p < 1) continue;
+      if (p < 1 && !blocked) continue;
       this.traces.push({
         from: dash.from,
         to: { x: owner.x, y: owner.y },
@@ -227,8 +266,9 @@ export class CometDashes {
       });
       if (this.traces.length > 8) this.traces.shift();
       dash.index++;
-      owner.vx *= 0.12;
-      owner.vy *= 0.12;
+      const bounced = reboundCombatEdges(owner, { x: 0, y: 0 }, bounds);
+      owner.vx *= bounced ? 0.55 : 0.12;
+      owner.vy *= bounced ? 0.55 : 0.12;
       dash.phaseAt = now;
       if (dash.index >= dash.count) {
         if (dash.combo) effects.finish(owner);

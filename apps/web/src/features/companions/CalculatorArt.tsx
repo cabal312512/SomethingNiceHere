@@ -229,6 +229,7 @@ export function CalculatorArt({
       )}
       <rect
         x="21"
+        data-companion-solid
         y="11"
         width="60"
         height="77"
@@ -239,6 +240,7 @@ export function CalculatorArt({
       />
       <rect
         x="18"
+        data-companion-solid
         y="8"
         width="60"
         height="77"

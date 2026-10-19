@@ -6,12 +6,32 @@
   overflow: clip;
   contain: layout style;
 }
+.page-encounter-test {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 4px 9px;
+  border: 1px solid #d9edff;
+  border-radius: 7px;
+  background: #effaffee;
+  color: #4775a0;
+  font:
+    11px/1.4 system-ui,
+    sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+}
 .page-companions > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+.page-encounter-test:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .page-companions > .page-combat-foreground {
   z-index: 1;
@@ -31,7 +51,11 @@
   touch-action: none;
   user-select: none;
   will-change: transform;
-  pointer-events: auto;
+  pointer-events: none;
+}
+.page-companion > svg {
+  /* Only the painted character catches a grab; its transparent box passes UI clicks through. */
+  pointer-events: visiblePainted;
 }
 .page-companion:active {
   cursor: grabbing;

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { solidCompanionBounds } from './companion-geometry';
 
 for (const width of [1440, 390])
   test(`workshop companions have one owner and stay outside scene cards at ${width}`, async ({
@@ -31,24 +32,18 @@ for (const width of [1440, 390])
     await page.getByRole('button', { name: '捏一捏', exact: true }).click();
     await expect(foreground.locator('[aria-label="星仔"]')).toBeVisible();
     await page.waitForTimeout(3600);
-    const collisions = await page.evaluate(() => {
-      const r = document
-        .querySelector('.workshop-stage-card')!
-        .getBoundingClientRect();
-      return [...document.querySelectorAll<HTMLElement>('.page-companion')]
-        .filter((el) => getComputedStyle(el).visibility === 'visible')
-        .filter((el) => {
-          const p = el.getBoundingClientRect();
-          return (
-            p.right > r.left &&
-            p.left < r.right &&
-            p.bottom > r.top &&
-            p.top < r.bottom
-          );
-        })
-        .map((el) => el.getAttribute('aria-label'));
-    });
-    expect(collisions).toEqual([]);
+    const frame = (await page.locator('.workshop-stage-card').boundingBox())!;
+    for (const actor of await foreground
+      .locator('.page-companion:visible')
+      .all()) {
+      const p = await actor.evaluate(solidCompanionBounds);
+      expect(
+        p.right <= frame.x + 3 ||
+          p.left >= frame.x + frame.width - 3 ||
+          p.bottom <= frame.y + 3 ||
+          p.top >= frame.y + frame.height - 3,
+      ).toBe(true);
+    }
     await page.getByRole('button', { name: '小小世界', exact: true }).click();
     await expect(inside).toBeVisible();
     expect(await inside.getAttribute('data-companion-id')).toBe(identity);

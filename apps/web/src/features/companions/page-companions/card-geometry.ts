@@ -4,6 +4,9 @@ import {
   type CompanionKind,
 } from '@snh/contracts/companions';
 import { outsideScenes, type PagePoint, type PageRect } from './obstacles';
+import { FlightNavigation } from './flight-navigation';
+import { reflectMotion } from '../../../lib/projected-motion';
+import { boxContact, type CompanionContact } from '../companion-contact';
 
 export type PageSurface = PageRect & {
   blocked?: boolean;
@@ -20,6 +23,14 @@ export function walksOnCardTops(
 
 /** Ordinary cards expose only one-way top edges. Independent scenes remain solid exclusions. */
 export class PageCardGeometry {
+  private flights = new FlightNavigation();
+  private contacts = new Map<CompanionKind, CompanionContact>();
+  setContact(kind: CompanionKind, contact: CompanionContact) {
+    this.contacts.set(kind, contact);
+  }
+  private contact(kind?: CompanionKind) {
+    return (kind && this.contacts.get(kind)) || boxContact;
+  }
   tops: PageSurface[] = [];
   private barriers: PageSurface[] = [];
   private withoutGacha: PageSurface[] = [];
@@ -54,28 +65,92 @@ export class PageCardGeometry {
     this.height = height;
     this.barriers = surfaces.filter((s) => s.blocked);
     this.withoutGacha = this.barriers.filter((s) => s.scene !== 'gacha');
+    this.flights.resize(
+      width,
+      height,
+      this.barriers,
+      this.withoutGacha,
+      this.version,
+    );
     this.tops = surfaces.filter(
       (s) => !s.blocked && s.width > 30 && s.y >= 0 && s.y < height,
     );
   }
-  project(point: PagePoint, size: number, passesGacha = false) {
+  project(
+    point: PagePoint,
+    size: number,
+    passesGacha = false,
+    kind?: CompanionKind,
+  ) {
+    const c = this.contact(kind);
     return outsideScenes(
       point,
-      size * 0.58,
+      {
+        left: c.left * size,
+        right: c.right * size,
+        top: c.top * size,
+        bottom: c.bottom * size,
+      },
       passesGacha ? this.withoutGacha : this.barriers,
       this.width,
       this.height,
     );
   }
-  overlapsScene(point: PagePoint, size: number, passesGacha = false) {
-    const r = size * 0.58;
+  navigate(
+    identity: object,
+    from: PagePoint,
+    goal: PagePoint,
+    size: number,
+    now: number,
+    passesGacha = false,
+    kind?: CompanionKind,
+  ) {
+    return this.flights.next(
+      identity,
+      from,
+      this.project(goal, size, passesGacha, kind),
+      size,
+      now,
+      passesGacha,
+      this.overlapsScene(goal, size, passesGacha, kind),
+      this.contact(kind),
+    );
+  }
+  overlapsScene(
+    point: PagePoint,
+    size: number,
+    passesGacha = false,
+    kind?: CompanionKind,
+  ) {
+    const c = this.contact(kind);
     return (passesGacha ? this.withoutGacha : this.barriers).some(
       (s) =>
-        point.x + r > s.x &&
-        point.x - r < s.x + s.width &&
-        point.y + r > s.y &&
-        point.y - r < s.y + s.height,
+        point.x + c.right * size > s.x &&
+        point.x - c.left * size < s.x + s.width &&
+        point.y + c.bottom * size > s.y &&
+        point.y - c.top * size < s.y + s.height,
     );
+  }
+  rebound(
+    body: Body,
+    size: number,
+    passesGacha = false,
+    kind?: CompanionKind,
+    viewport = false,
+  ) {
+    if (!viewport && !this.overlapsScene(body, size, passesGacha, kind))
+      return false;
+    const safe = this.project(body, size, passesGacha, kind),
+      dx = safe.x - body.x,
+      dy = safe.y - body.y,
+      length = Math.hypot(dx, dy);
+    if (!length) return false;
+    if (length >= 0.01)
+      reflectMotion(body, { x: dx / length, y: dy / length }, 0.72);
+    body.x = safe.x;
+    body.y = safe.y;
+    body.sync();
+    return length >= 0.01;
   }
   before(body: Body) {
     let previous = this.previous.get(body);

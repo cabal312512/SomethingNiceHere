@@ -93,7 +93,7 @@ describe('page-level companion event', () => {
   it('lets flyers cross card ledges while walking companions still land on them', () => {
     const world = make();
     world.phase = 'roam';
-    for (const actor of world.actors) {
+    for (const actor of world.actors.filter((a) => a.visible)) {
       actor.reactionUntil = Infinity;
       actor.visible = actor.kind === 'sprout' || actor.kind === 'ember';
     }
@@ -141,7 +141,7 @@ describe('page-level companion event', () => {
           100,
       ),
     ).toBe(true);
-    for (const actor of world.actors) {
+    for (const actor of world.actors.filter((a) => a.visible)) {
       expect(
         Number.isFinite(
           actor.body.x + actor.body.y + actor.body.vx + actor.body.vy,
@@ -173,7 +173,11 @@ describe('page-level companion event', () => {
     const world = make(390, 844, true);
     advance(world, 2000);
     expect(world.phase).toBe('roam');
-    expect(world.actors.every((a) => a.visible && a.size <= 32)).toBe(true);
+    expect(
+      world.actors
+        .filter((a) => a.kind !== 'calculator')
+        .every((a) => a.visible && a.size <= 32),
+    ).toBe(true);
     world.resize(844, 390, [{ x: 100, y: 120, width: 600, height: 250 }]);
     advance(world, 3000);
     expect(
@@ -192,13 +196,15 @@ describe('author-designed shared events', () => {
       w.step(0.016);
       expect(w.eventStage).toBe('surprised');
       expect(w.tethers).toHaveLength(0);
-      for (const a of w.actors.filter((a) => a.kind !== 'tide'))
+      for (const a of w.actors.filter((a) => a.visible && a.kind !== 'tide'))
         expect(a.expression).toBe('surprised');
       advance(w, 1000);
       w.release(true);
       expect(w.phase).toBe('roam');
       advance(w, 6000);
-      expect(w.actors.every((a) => a.visible)).toBe(true);
+      expect(
+        w.actors.filter((a) => a.kind !== 'calculator').every((a) => a.visible),
+      ).toBe(true);
       w.dispose();
     });
   }
@@ -311,7 +317,7 @@ describe('author-designed shared events', () => {
     });
   }
   for (const width of [390, 1440]) {
-    it(`keeps the pursuit alive after dragging and releasing each flyer at ${width}`, () => {
+    it(`keeps chasing until interrupted, then releases the cast and arms the encounter at ${width}`, () => {
       const world = make(width, 1000, false, 'endless-chase');
       advance(world, 400);
       expect(world.actors.filter((a) => a.visible).map((a) => a.kind)).toEqual([
@@ -323,33 +329,35 @@ describe('author-designed shared events', () => {
         'sprout',
       ]);
       advance(world, 700);
-      expect(world.actors.every((a) => a.visible)).toBe(true);
+      expect(
+        world.actors
+          .filter((a) => a.kind !== 'calculator')
+          .every((a) => a.visible),
+      ).toBe(true);
       advance(world, 5000);
-      for (const a of world.actors) {
-        world.grab(a.kind, a.body);
-        world.move({ x: 65, y: 770 }, 0.016);
-        advance(world, 1200);
-        expect(world.phase).toBe('intro');
-        expect(a.body.x).toBeCloseTo(65);
-        expect(a.body.y).toBeCloseTo(770);
-        world.release(true);
-        const from = { x: a.body.x, y: a.body.y };
-        world.step(0.016);
-        // No teleport back to the track on release.
-        expect(Math.hypot(a.body.x - from.x, a.body.y - from.y)).toBeLessThan(
-          30,
-        );
-        advance(world, 5000);
-        expect(
-          Math.hypot(a.body.x - from.x, a.body.y - from.y),
-        ).toBeGreaterThan(10);
-      }
       advance(world, 60000);
       expect(world.eventStage).toBe('chasing');
-      expect(world.actors.find((a) => a.kind === 'cloud')!.expression).toBe(
-        'straining',
+      expect(world.encounter!.enabled).toBe(false);
+      expect(world.spawnCalculator()).toBe(false);
+      const a = world.actors.find((a) => a.kind === 'cloud')!;
+      world.grab(a.kind, a.body);
+      world.move({ x: 65, y: 770 }, 0.016);
+      advance(world, 1200);
+      expect(world.phase).toBe('interrupted');
+      expect(world.encounter!.enabled).toBe(true);
+      expect(a.body.x).toBeCloseTo(65);
+      expect(a.body.y).toBeCloseTo(770);
+      world.release(true);
+      const from = { x: a.body.x, y: a.body.y };
+      world.step(0.016);
+      // No teleport back to the track on release.
+      expect(Math.hypot(a.body.x - from.x, a.body.y - from.y)).toBeLessThan(30);
+      advance(world, 5000);
+      expect(Math.hypot(a.body.x - from.x, a.body.y - from.y)).toBeGreaterThan(
+        10,
       );
-      for (const a of world.actors) {
+      expect(world.eventStage).toBe('released');
+      for (const a of world.actors.filter((a) => a.visible)) {
         expect(
           Number.isFinite(a.body.x + a.body.y + a.body.vx + a.body.vy),
         ).toBe(true);

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { seedCoreScene } from './scene-setup';
 import type { Page } from '@playwright/test';
+import { solidCompanionBounds } from './companion-geometry';
 
 async function advanceUntil(
   page: Page,
@@ -186,6 +187,35 @@ test('the homepage sprout transfers once, respects both scene boundaries and ret
   await page.clock.runFor(600);
   await expect(outside).toBeVisible();
   await expect(inside).toBeHidden();
+  for (const selector of ['.journal-entry', '.settings-entrance']) {
+    const card = (await page.locator(selector).boundingBox())!,
+      start = (await outside.boundingBox())!;
+    await page.mouse.move(
+      start.x + start.width / 2,
+      start.y + start.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+    await page.clock.runFor(120);
+    await page.mouse.up();
+    await page.clock.runFor(32);
+    await expect(outside.locator(':scope > svg')).toHaveCSS(
+      'pointer-events',
+      'visiblepainted',
+    );
+    const onCard = (await outside.boundingBox())!;
+    await page.mouse.move(
+      onCard.x + onCard.width / 2,
+      onCard.y + onCard.height / 2,
+    );
+    await page.mouse.down();
+    await page.clock.runFor(64);
+    await expect(
+      page.locator('.page-companions[data-page="plaza"]'),
+    ).toHaveAttribute('data-presence', 'held');
+    await page.mouse.up();
+    await expect(core).toBeVisible();
+  }
   for (const selector of ['.plaza-core', '.game-entry-stage']) {
     const r = (await page.locator(selector).boundingBox())!,
       actor = (await outside.boundingBox())!;
@@ -196,12 +226,12 @@ test('the homepage sprout transfers once, respects both scene boundaries and ret
     await page.mouse.down();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
     await page.clock.runFor(200);
-    const held = (await outside.boundingBox())!;
+    const held = await outside.evaluate(solidCompanionBounds);
     expect(
-      held.x + held.width <= r.x ||
-        held.x >= r.x + r.width ||
-        held.y + held.height <= r.y ||
-        held.y >= r.y + r.height,
+      held.right <= r.x + 3 ||
+        held.left >= r.x + r.width - 3 ||
+        held.bottom <= r.y + 3 ||
+        held.top >= r.y + r.height - 3,
     ).toBe(true);
     await page.mouse.up();
     await page.clock.runFor(50);

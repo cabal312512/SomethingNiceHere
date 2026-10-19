@@ -17,6 +17,10 @@ export type FlightSpace = {
   height: number;
   floor: number;
   project?: (point: { x: number; y: number }) => { x: number; y: number };
+  navigate?: (
+    from: { x: number; y: number },
+    goal: { x: number; y: number },
+  ) => { x: number; y: number };
   active?: boolean;
   /** Optional activity multiplier. Defaults preserve the ordinary shared flight. */
   tempo?: number;
@@ -113,6 +117,8 @@ export class CometFlight {
     x = clamp(x, size * 0.65, space.width - size * 0.65);
     y = clamp(y, size * 0.65, space.floor - size * 0.65);
     if (space.project) ({ x, y } = space.project({ x, y }));
+    if (space.navigate && flight.mode !== 'blink')
+      ({ x, y } = space.navigate(body, { x, y }));
     const fast = flight.mode === 'dash',
       gain = reduced ? 2 : (fast ? 15 : 5.5) * tempo,
       cap = reduced

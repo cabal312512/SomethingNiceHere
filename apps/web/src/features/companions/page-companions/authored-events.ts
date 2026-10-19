@@ -28,13 +28,21 @@ export type Frame = {
   random: () => number;
   randomPosition(size: number): PagePoint;
   pairSeat(span: number, height: number): PagePoint;
-  project(point: PagePoint, size: number): PagePoint;
+  project(point: PagePoint, size: number, kind?: CompanionKind): PagePoint;
+  navigate?(
+    identity: object,
+    from: PagePoint,
+    goal: PagePoint,
+    size: number,
+    kind?: CompanionKind,
+  ): PagePoint;
   pose(actor: PageActor, x: number, y: number, face: CompanionExpression): void;
   carry(
     leader: PageActor,
     passenger: PageActor,
     length?: number,
     freeSwing?: boolean,
+    floor?: number,
   ): void;
   span(leader: PageActor, passenger: PageActor, length: number): void;
 };
@@ -53,6 +61,8 @@ export interface AuthoredPageEvent {
   readonly offscreen: ReadonlySet<CompanionKind>;
   readonly cometDash: boolean;
   readonly finished: boolean;
+  readonly completionPhase?: 'roam' | 'interrupted';
+  readonly allowsEncounter?: boolean;
   readonly controllingSprout?: boolean;
   readonly ownsCometTrail?: boolean;
   readonly activeSkills?: readonly string[];
@@ -70,16 +80,50 @@ export interface AuthoredPageEvent {
   dispose?(): void;
 }
 
+const chaseCloudFaces = [
+  'straining',
+  'straining',
+  'determined',
+  'straining',
+  'surprised',
+  'dizzy',
+] as const;
+
 export class EndlessChase implements AuthoredPageEvent {
   stage = 'arriving';
   readonly offscreen = new Set<CompanionKind>();
-  readonly finished = false;
+  finished = false;
+  readonly completionPhase = 'interrupted' as const;
+  private interruptedAt?: number;
+  interact(time: number) {
+    this.interruptedAt ??= time;
+  }
   readonly ownsCometTrail = true;
   cometDash = false;
   private flight = new CometFlight();
   private entered = new Set<CompanionKind>();
   private travel = 0;
   step(f: Frame) {
+    if (this.interruptedAt !== undefined) {
+      this.stage = 'surprised';
+      this.cometDash = false;
+      this.offscreen.clear();
+      for (const a of f.actors)
+        if (a.visible) {
+          a.expression = 'surprised';
+          a.reactionUntil = f.time + 200;
+          if (a.body !== f.held) {
+            a.body.vx = a.body.vy = 0;
+            a.body.angle *= Math.exp(-f.dt * 6);
+            a.body.sync();
+          }
+        }
+      if (f.time - this.interruptedAt >= 850) {
+        this.finished = true;
+        this.stage = 'released';
+      }
+      return;
+    }
     const star = actor(f, 'comet'),
       leaf = actor(f, 'sprout');
     const scale = f.width < 700 ? 0.55 : 1;
@@ -116,6 +160,9 @@ export class EndlessChase implements AuthoredPageEvent {
             active: true,
             tempo: 2.6,
             project: (point) => f.project(point, a.size),
+            navigate: f.navigate
+              ? (from, goal) => f.navigate!(a.body, from, goal, a.size)
+              : undefined,
           },
           f.particles,
           f.reduced,
@@ -140,8 +187,10 @@ export class EndlessChase implements AuthoredPageEvent {
             }
           : leaf.body;
       const b = a.body,
-        dx = target.x - b.x,
-        dy = target.y - b.y;
+        waypoint =
+          !entering && f.navigate ? f.navigate(b, b, target, a.size) : target,
+        dx = waypoint.x - b.x,
+        dy = waypoint.y - b.y;
       const distance = Math.hypot(dx, dy) || 1;
       const speed =
         (a === star
@@ -177,7 +226,11 @@ export class EndlessChase implements AuthoredPageEvent {
         );
       a.expression =
         a.kind === 'cloud'
-          ? 'straining'
+          ? entering
+            ? 'looking'
+            : chaseCloudFaces[
+                Math.floor(f.time / 1200) % chaseCloudFaces.length
+              ]!
           : a === star
             ? Math.sin(p) > 0
               ? 'excited'
@@ -205,6 +258,9 @@ const tugTiming = {
 /** Event-only snatch, violent orbit and elastic recoil; dragging still pauses the script. */
 export class BrothersTug implements AuthoredPageEvent {
   private interruptedAt?: number;
+  get allowsEncounter() {
+    return this.interruptedAt !== undefined;
+  }
   interact(time: number, kind?: CompanionKind) {
     if (kind === 'sprout' || kind === 'comet' || kind === 'pebble')
       this.interruptedAt ??= time;

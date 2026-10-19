@@ -5,6 +5,8 @@ import {
   startSproutDash,
 } from '../../apps/web/src/features/companions/sprout-behavior';
 import { CompanionChatter } from '../../apps/web/src/features/companions/companion-dialogue';
+import { emitCalculatorArrivalPulse } from '../../apps/web/src/features/companions/calculator-effects';
+import { advanceCompanionParticles } from '../../apps/web/src/features/companions/companion-particle-life';
 import {
   CompanionFlourishes,
   emitCompanionAccent,
@@ -13,6 +15,42 @@ import {
 } from '../../apps/web/src/features/companions/companion-effects';
 
 describe('shared companion behaviours', () => {
+  it('emits no calculator interaction accent, while retaining other companion accents', () => {
+    const particles: CompanionParticle[] = [],
+      sample = { x: 200, y: 200, w: 60, h: 60 };
+    for (const reduced of [false, true])
+      emitCompanionAccent(
+        particles,
+        'calculator',
+        sample,
+        1,
+        reduced,
+        () => 0.5,
+      );
+    expect(particles).toHaveLength(0);
+    emitCompanionAccent(particles, 'cloud', sample, 1, false, () => 0.5);
+    const original = [...particles];
+    emitCompanionAccent(particles, 'calculator', sample, 1, false, () => 0.5);
+    expect(particles).toEqual(original);
+    expect(particles.length).toBeGreaterThan(0);
+  });
+  it('keeps calculator materialisation separate, bounded and finite in both motion modes', () => {
+    const normal: CompanionParticle[] = [],
+      reduced: CompanionParticle[] = [],
+      sample = { x: 200, y: 200, w: 60, h: 60 };
+    emitCalculatorArrivalPulse(normal, sample, false, () => 0.5);
+    emitCalculatorArrivalPulse(reduced, sample, true, () => 0.5);
+    expect(normal.some((p) => p.electric)).toBe(true);
+    expect(reduced.length).toBeGreaterThan(0);
+    expect(reduced.length).toBeLessThan(normal.length);
+    for (let n = 0; n < 100; n++)
+      emitCalculatorArrivalPulse(normal, sample, false, () => 0.5);
+    expect(normal.length).toBeLessThanOrEqual(300);
+    for (const particles of [normal, reduced]) {
+      for (let n = 0; n < 60; n++) advanceCompanionParticles(particles, 16);
+      expect(particles).toHaveLength(0);
+    }
+  });
   it('emits visible cloud wind only while flying, with a bounded per-body cadence', () => {
     const particles: CompanionParticle[] = [],
       effects = new CompanionFlourishes(),

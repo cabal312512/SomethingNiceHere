@@ -1,0 +1,41 @@
+import type { CompanionFlourish } from './companion-flourishes';
+export type CompanionParticle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  color: string;
+  size: number;
+  star: boolean;
+  shell?: number;
+  water?: boolean;
+  ring?: boolean;
+  ringGrowth?: number;
+  opacity?: number;
+  accent?: 'heart' | 'puff' | 'leaf' | 'ember';
+  gravity?: number;
+  flare?: boolean;
+  beam?: boolean;
+  comet?: boolean;
+  cometPath?: { x: number; y: number }[];
+  cometTrail?: {
+    x: number;
+    y: number;
+    angle: number;
+    length: number;
+    w: number;
+    h: number;
+  };
+  beamAngle?: number;
+  portal?:
+    'star-in' | 'star-out' | 'leaf-in' | 'leaf-out' | 'cloud-in' | 'cloud-out';
+  delay?: number;
+  dash?: boolean;
+  chip?: boolean;
+  electric?: boolean;
+  ringAspect?: number;
+  lineWidth?: number;
+  flourish?: CompanionFlourish;
+};

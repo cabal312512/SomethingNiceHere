@@ -39,7 +39,7 @@ describe('calculator combat policies', () => {
     expect(turnCalculatorWeapon(wrapped, 0, 0)).toBe(wrapped);
   });
   it('always paints an impact, randomly adds ordinary electric shock, and guarantees scripted shocks', () => {
-    for (const roll of [0.05, 0.9]) {
+    for (const roll of [0.04, 0.05, 0.9]) {
       const normal = new ElectricBolts();
       normal.launch({ x: 0, y: 0 }, { x: 100, y: 0 }, 50, 0, undefined, {
         shockProbability: electricShockChance,

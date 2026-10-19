@@ -1,0 +1,51 @@
+name: Publish historical tags
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-history-tags.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish the two original annotated tag objects without overwriting tags
+        env:
+          BEFORE_TAG: |
+            object 3669b7548f1fba3afd21fe5fcc6ba7fc9ac7b969
+            type commit
+            tag before-frontend-refactor
+            tagger cabal312512 <197052597+cabal312512@users.noreply.github.com> 1792421162 +0800
+
+            Last GitHub snapshot before the frontend architecture refactor (2026-10-19).
+          LEGACY_TAG: |
+            object b5e59472e9daa67fd1e117bcc125181c3747a7c5
+            type commit
+            tag legacy-four-tools-final
+            tagger cabal312512 <197052597+cabal312512@users.noreply.github.com> 1792421162 +0800
+
+            Final four-tool homepage before the new plaza homepage was introduced (2026-10-14).
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          const git = (args, input) => execFileSync('git', args, { input, encoding: 'utf8' }).trim();
+          const tags = [
+            ['before-frontend-refactor', '5ca6e710f30eb49de56e67fca8d3d08db19e4884', process.env.BEFORE_TAG],
+            ['legacy-four-tools-final', 'ac0da0a7dfab4feb56df02d04091ddf3711f5160', process.env.LEGACY_TAG],
+          ];
+          for (const [name, expected, content] of tags) {
+            const ref = `refs/tags/${name}`;
+            const existing = git(['for-each-ref', '--format=%(objectname)', ref]);
+            if (existing && existing !== expected) throw new Error(`Refusing to replace ${ref}`);
+            const sha = git(['mktag'], content);
+            if (sha !== expected) throw new Error(`Tag object mismatch: ${name}`);
+            if (!existing) git(['update-ref', ref, sha, '0000000000000000000000000000000000000000']);
+          }
+          git(['push', '--atomic', 'origin', ...tags.map(([name]) => `refs/tags/${name}`)]);
+          NODE

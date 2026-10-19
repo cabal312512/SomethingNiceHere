@@ -19,18 +19,19 @@ const branches = [
   [-0.53, -0.17, -0.83, -0.3, -0.78, -0.08, -0.98, -0.18],
   [0.56, 0.05, 0.85, -0.11, 0.79, 0.11, 1.02, 0.04],
 ] as const;
+const chargeStrokes = [
+  [7, '#8ec6f5', 0.16],
+  [2.3, '#7db7ef', 0.9],
+  [1.7, '#a0d8ff', 1],
+  [0.65, '#effbff', 1],
+] as const;
 
 function strokeCharge(
   ctx: CanvasRenderingContext2D,
   opacity: number,
   scale: number,
 ) {
-  for (const [width, color, alpha] of [
-    [7, '#477de0', 0.18],
-    [2.3, '#3869d6', 0.9],
-    [1.7, '#568ff0', 1],
-    [0.65, '#d3f0ff', 1],
-  ] as const) {
+  for (const [width, color, alpha] of chargeStrokes) {
     ctx.globalAlpha = opacity * alpha;
     ctx.lineWidth = width * scale;
     ctx.strokeStyle = color;
@@ -56,9 +57,9 @@ export function paintElectricShock(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const glow = ctx.createRadialGradient(0, 0, size * 0.2, 0, 0, size * 0.95);
-  glow.addColorStop(0, '#508bf000');
-  glow.addColorStop(0.6, '#689be62c');
-  glow.addColorStop(1, '#477de000');
+  glow.addColorStop(0, '#a8deff00');
+  glow.addColorStop(0.6, '#a3d6f526');
+  glow.addColorStop(1, '#8ec6f500');
   ctx.globalAlpha = fade;
   ctx.fillStyle = glow;
   ctx.fillRect(-size, -size, size * 2, size * 2);
@@ -106,7 +107,7 @@ export function paintElectricShock(
       strokeCharge(ctx, fade * 0.45, lineScale * 0.75);
     }
     // A few drifting charge specks, deliberately staggered and never arranged in a ring.
-    ctx.fillStyle = '#75a6f4';
+    ctx.fillStyle = '#a3d5f8';
     for (let n = 0; n < 6; n++) {
       const side = n % 2 ? 1 : -1,
         t = (p * 1.35 + n * 0.19) % 1,

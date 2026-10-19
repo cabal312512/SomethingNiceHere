@@ -255,7 +255,7 @@ export class CompanionFlourishes {
       time >= (this.flight.get(identity) ?? 0)
     ) {
       emitCloudFlight(particles, sample, time);
-      this.flight.set(identity, time + 110);
+      this.flight.set(identity, time + 180);
     }
     const next = this.next.get(identity);
     if (next === undefined) {

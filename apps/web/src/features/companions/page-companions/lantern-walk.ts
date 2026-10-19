@@ -119,7 +119,10 @@ export class LanternWalk implements AuthoredPageEvent {
           (f.reduced ? 0.3 : 1) *
           a.size *
           (a === moss ? 0.24 : wait ? 0.32 : 0.65),
-        floor = Math.min(f.height - 6 - a.body.circle, f.height - a.size * 0.58),
+        floor = Math.min(
+          f.height - 6 - a.body.circle,
+          f.height - a.size * 0.58,
+        ),
         y = floor - hop;
       const outside = x < a.size * 0.58 || x > f.width - a.size * 0.58;
       if (outside) this.offscreen.add(a.kind);

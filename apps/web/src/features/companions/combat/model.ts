@@ -1,4 +1,5 @@
 import type { CompanionKind } from '@snh/contracts/companions';
+import type { CompanionContact } from '../companion-contact';
 export type CombatKind = CompanionKind;
 export type CombatId = string;
 export type CombatAction =
@@ -29,6 +30,7 @@ export type Combatant = CombatPoint & {
   intangible?: boolean;
   targetable?: boolean;
   trueSight?: boolean;
+  contact?: CompanionContact;
 };
 export const combatId = (actor: Combatant): CombatId => actor.id ?? actor.kind;
 export const canHit = (team: number, target: Combatant) =>

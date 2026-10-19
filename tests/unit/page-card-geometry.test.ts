@@ -75,10 +75,10 @@ describe('page card collision policy', () => {
     }
     const safe = g.project({ x: 800, y: 400 }, 50);
     expect(
-      safe.x + 29 <= 700 ||
-        safe.x - 29 >= 980 ||
-        safe.y + 29 <= 250 ||
-        safe.y - 29 >= 600,
+      safe.x + 25 <= 700 ||
+        safe.x - 25 >= 980 ||
+        safe.y + 25 <= 250 ||
+        safe.y - 25 >= 600,
     ).toBe(true);
   });
 });

@@ -335,7 +335,7 @@ export function CompanionArt({
               fill="#8bffe8"
               opacity=".1"
             />
-            <g transform="translate(0 -5)">
+            <g transform="translate(0 -5)" data-companion-solid>
               <path
                 className="companion-leaf leaf-left"
                 d="M52 27C36 28 21 19 23 9C38 6 51 12 52 27Z"
@@ -355,6 +355,7 @@ export function CompanionArt({
         )}
         <path
           className="companion-skin"
+          data-companion-solid
           d={shape[kind]}
           fill={`url(#${id}-body)`}
           stroke="#f7fff2"
@@ -472,6 +473,7 @@ export function CompanionArt({
           <>
             <path
               className="companion-cap"
+              data-companion-solid
               d="M11 46Q15 12 49 13Q83 14 91 46Q90 53 76 51Q65 56 52 51Q36 56 24 51Q10 54 11 46Z"
               fill="#91bd78"
               stroke="#f1f6d7"
@@ -504,6 +506,7 @@ export function CompanionArt({
           <>
             <path
               className="companion-bow"
+              data-companion-solid
               d="M48 31Q28 29 29 14Q49 12 51 29Q52 11 72 14Q70 30 51 32Z"
               fill={`url(#${id}-leaf)`}
               stroke="#e5ffe6"

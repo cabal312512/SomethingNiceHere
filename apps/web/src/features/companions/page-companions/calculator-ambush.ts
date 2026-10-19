@@ -117,6 +117,7 @@ export class CalculatorAmbush implements AuthoredPageEvent {
       vx: a.body.vx,
       vy: a.body.vy,
       size: a.size,
+      contact: a.contact,
       team: a.kind === 'calculator' ? 1 : 0,
     }));
     if (!this.charged) {
@@ -139,6 +140,7 @@ export class CalculatorAmbush implements AuthoredPageEvent {
         height: f.height,
         reduced: f.reduced,
         project: f.project,
+        navigate: f.navigate,
       },
       f.particles,
       f.random,

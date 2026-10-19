@@ -40,6 +40,7 @@ export class Game {
       lowPower?: boolean;
       profile?: 'entry' | 'workshop';
       locale?: Locale;
+      random?: () => number;
       onActors?: (actors: WorkshopActorView[]) => void;
     },
   );

@@ -174,9 +174,9 @@ export class FloatingOpening {
       for (const role of this.roles) {
         const a = role.e.actor;
         const scale = Math.max(0.65, a.w / 48);
-        role.e.body.vx = role.sign * (140 + Math.random() * 70) * scale;
-        role.e.body.vy = (Math.random() - 0.65) * 230 * scale;
-        a.scatterUntil = g.time + 2.6 + Math.random() * 1.6;
+        role.e.body.vx = role.sign * (140 + this.world.random() * 70) * scale;
+        role.e.body.vy = (this.world.random() - 0.65) * 230 * scale;
+        a.scatterUntil = g.time + 2.6 + this.world.random() * 1.6;
         a.scatterNext = g.time + 0.7;
         a.expression = a.kind === 'comet' ? 'twinkle' : 'surprised';
         role.e.actor.hitUntil = 0;

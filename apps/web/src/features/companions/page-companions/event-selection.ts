@@ -22,6 +22,15 @@ export const pageEventCasts = {
   'calculator-ambush': ['sprout', 'comet', 'calculator'],
 } as const satisfies Record<PageEventId, readonly CompanionKind[]>;
 
+/** Extra residents belong to the page layer, never to an authored performance's cast. */
+const encounterCasts = {
+  'bring-a-friend': [...pageEventCasts['bring-a-friend'], 'calculator'],
+  'endless-chase': [...pageEventCasts['endless-chase'], 'calculator'],
+  'brothers-tug': [...pageEventCasts['brothers-tug'], 'calculator'],
+} as const;
+export const pageEncounterEvents = Object.keys(encounterCasts) as PageEventId[];
+export const pageEventDisplayCasts = { ...pageEventCasts, ...encounterCasts };
+
 export function choosePageEvent(random: () => number = Math.random) {
   const index = Math.min(
     pageEventChoices.length - 1,

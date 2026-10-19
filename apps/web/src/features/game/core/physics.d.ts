@@ -5,6 +5,7 @@ export type BodyOptions = {
   density?: number;
   static?: boolean;
   group?: number;
+  externalBounds?: boolean;
 };
 export class Body {
   constructor(
@@ -44,6 +45,7 @@ export class Body {
   invInertia: number;
   sleeping: boolean;
   group: number;
+  externalBounds: boolean;
   aabb: { minX: number; minY: number; maxX: number; maxY: number };
   sync(): void;
   scale(factor: number): void;

@@ -2,8 +2,8 @@ import {
   companionCatalog,
   type CompanionKind,
 } from '@snh/contracts/companions';
-import type { CoreEntity, CoreItem } from './core-world';
-import type { BurrowHost } from './burrow-director';
+import type { CoreEntity, CoreItem } from './core-types';
+import type { SceneHost } from './scene-host';
 import { HomeTourHighlight, homeTour, tourLine } from './home-tour';
 import { emitCometTrail } from '../../companions/comet-effects';
 import {
@@ -14,7 +14,7 @@ import { laserTiming } from '../../companions/companion-combat';
 import { paintCompanionLaser } from '../../companions/companion-combat-paint';
 
 type SkyHost = Pick<
-  BurrowHost,
+  SceneHost,
   | 'height'
   | 'time'
   | 'dt'

@@ -72,7 +72,12 @@ export class CalculatorWeapons {
     dt: number,
     now: number,
     actors: readonly Combatant[],
-    hit: (target: Combatant, source: CombatPoint, force: number) => boolean,
+    hit: (
+      target: Combatant,
+      source: CombatPoint,
+      force: number,
+      kind: 'scan' | 'electric-burst',
+    ) => boolean,
     prisms?: PrismShields,
     viewport?: { width: number; height: number },
     random: () => number = Math.random,
@@ -230,7 +235,14 @@ export class CalculatorWeapons {
         },
         (contact) => {
           const target = actors.find((a) => combatId(a) === contact.entity);
-          return target ? hit(target, currentSource, currentForce) : false;
+          return target
+            ? hit(
+                target,
+                currentSource,
+                currentForce,
+                currentForce ? 'scan' : 'electric-burst',
+              )
+            : false;
         },
       );
       for (const bolt of u.force.keys())
