@@ -1,7 +1,6 @@
 import {
   motion,
   useMotionValue,
-  useReducedMotion,
   useSpring,
   type MotionStyle,
 } from 'motion/react';
@@ -21,7 +20,6 @@ export function GlassSurface({
   resting: boolean;
   index: number;
 }) {
-  const reduced = useReducedMotion();
   const tiltX = useMotionValue(0);
   const tiltY = useMotionValue(0);
   const rotateX = useSpring(tiltX, { stiffness: 110, damping: 24 });
@@ -41,7 +39,7 @@ export function GlassSurface({
   } satisfies MotionStyle & Record<`--${string}`, unknown>;
   return (
     <motion.section
-      layout={reduced ? false : 'position'}
+      layout={'position'}
       className={className}
       aria-label={label}
       initial={false}
@@ -52,8 +50,7 @@ export function GlassSurface({
         y: { duration: 0.38, delay: index * 0.035 },
       }}
       onPointerMove={(event) => {
-        if (reduced || focused || resting || event.pointerType !== 'mouse')
-          return;
+        if (focused || resting || event.pointerType !== 'mouse') return;
         const rect = event.currentTarget.getBoundingClientRect();
         const x = (event.clientX - rect.left) / rect.width;
         const y = (event.clientY - rect.top) / rect.height;

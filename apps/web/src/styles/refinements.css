@@ -2023,12 +2023,3 @@ button[aria-pressed='true'],
     font-size: 0.625rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .choice-popover[open] {
-    animation: none;
-  }
-  .glass-choice,
-  .choice-option {
-    transition: none;
-  }
-}

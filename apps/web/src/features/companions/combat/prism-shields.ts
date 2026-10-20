@@ -2,10 +2,12 @@ import {
   combatId,
   combatRayLength,
   type Combatant,
+  type CombatTarget,
   type CombatId,
   type CombatPoint,
   type LaserSegment,
 } from './model';
+import type { EntityProtection } from '../../entities/protection';
 export const prismOutline = [
   [-0.72, -1],
   [0.72, -1],
@@ -37,9 +39,15 @@ export type PrismShield = CombatPoint & {
 };
 /** A defense policy with the same bevelled face geometry used by its renderer. */
 export class PrismShields {
+  constructor(private readonly protection?: EntityProtection) {}
   readonly active: PrismShield[] = [];
   grant(actor: Combatant, now: number) {
     if (this.protects(combatId(actor), now)) return false;
+    this.protection?.grantInvulnerability(
+      combatId(actor),
+      'prism-shield',
+      now + 3400,
+    );
     this.active.push({
       ...actor,
       owner: combatId(actor),
@@ -52,7 +60,7 @@ export class PrismShields {
   protects(id: CombatId, now: number) {
     return this.active.some((s) => s.owner === id && now < s.end);
   }
-  absorb(actor: Combatant, now: number) {
+  absorb(actor: CombatTarget, now: number) {
     const shield = this.active.find(
       (s) => s.owner === combatId(actor) && now < s.end,
     );
@@ -146,6 +154,18 @@ export class PrismShields {
     return segments;
   }
   clear() {
+    for (const shield of this.active)
+      this.protection?.revokeInvulnerability(shield.owner, 'prism-shield');
     this.active.length = 0;
+  }
+  limitEnd(until: number) {
+    for (const shield of this.active) {
+      shield.end = Math.min(shield.end, until);
+      this.protection?.grantInvulnerability(
+        shield.owner,
+        'prism-shield',
+        shield.end,
+      );
+    }
   }
 }

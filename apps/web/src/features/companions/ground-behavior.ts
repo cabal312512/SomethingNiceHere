@@ -1,7 +1,6 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { Body } from '../game/core/physics.js';
 import type { CompanionExpression } from './companion-expressions';
-
 type GroundActor = {
   kind: CompanionKind;
   body: Body;
@@ -25,7 +24,6 @@ const restingFaces: readonly CompanionExpression[] = [
   'looking',
   'wink',
 ];
-
 /** Independent ground decisions. Pair relationships never impose a shared movement target. */
 export class GroundCompanionMotion {
   private plans = new WeakMap<Body, GroundPlan>();
@@ -35,12 +33,13 @@ export class GroundCompanionMotion {
   /** Fear changes the destination and expression, while the owning physics world keeps landings real. */
   evade(
     actor: GroundActor,
-    threat: { x: number },
+    threat: {
+      x: number;
+    },
     now: number,
     dt: number,
     width: number,
     grounded: boolean,
-    reduced: boolean,
     random: () => number,
   ) {
     const b = actor.body;
@@ -58,8 +57,7 @@ export class GroundCompanionMotion {
     if (grounded && now >= plan.next) {
       const scale = actor.size / 48;
       b.vx = direction * profile.speed * scale * (1 + random() * 0.35);
-      if (!reduced && !rolling)
-        b.vy = -profile.hop * scale * (0.8 + random() * 0.25);
+      if (!rolling) b.vy = -profile.hop * scale * (0.8 + random() * 0.25);
       plan.next = now + profile.pause * 0.7 + random() * 1100;
     }
     b.vx *= Math.exp(-dt * (rolling ? 1.2 : grounded ? 9 : 0.25));
@@ -76,7 +74,6 @@ export class GroundCompanionMotion {
     dt: number,
     width: number,
     grounded: boolean,
-    reduced: boolean,
     random: () => number,
   ) {
     const b = actor.body;
@@ -91,7 +88,7 @@ export class GroundCompanionMotion {
     if (grounded && now >= plan.next) {
       const choice = random();
       plan.next = now + profile.pause + random() * 1500;
-      if (choice < 0.42 || reduced) {
+      if (choice < 0.42) {
         plan.face =
           restingFaces[
             Math.min(

@@ -19,6 +19,38 @@ async function expectGroundRoaming(page: Page, actor: Locator) {
 }
 
 for (const width of [1440, 390]) {
+  for (const kind of ['ember', 'plum'] as const) {
+    test(`quiet pair keeps ${kind} where a short drag ends at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
+      await seedPageEvent(page, 'quiet-pair');
+      await page.clock.install();
+      await page.goto('/?place=canvas');
+      const cast = page.locator('.page-companions');
+      await expect(cast).toHaveAttribute('data-event-stage', 'together');
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      const actor = cast.locator(`[data-kind="${kind}"]`);
+      const original = (await actor.boundingBox())!;
+      await page.mouse.move(
+        original.x + original.width / 2,
+        original.y + original.height / 2,
+      );
+      await page.mouse.down();
+      const dropX = original.x < width / 2 ? width - 70 : 70;
+      await page.mouse.move(dropX, 100);
+      await page.clock.runFor(64);
+      await expect(cast).toHaveAttribute('data-event-stage', 'surprised');
+      const held = (await actor.boundingBox())!;
+      await page.mouse.up();
+      await page.clock.runFor(32);
+      const released = (await actor.boundingBox())!;
+      expect(Math.abs(released.x - held.x)).toBeLessThan(8);
+      expect(Math.abs(released.x - original.x)).toBeGreaterThan(width * 0.25);
+      await page.clock.runFor(1000);
+      await expect(cast).toHaveAttribute('data-phase', 'roam');
+    });
+  }
   test(`lantern and moss wait and release together at ${width}`, async ({
     page,
   }) => {

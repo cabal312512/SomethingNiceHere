@@ -1,3 +1,4 @@
+import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
 import { test, expect } from './fixtures';
 import { seedPageEvent } from './scene-setup';
 
@@ -31,7 +32,7 @@ for (const width of [1440, 390])
     await expect(layer).toHaveAttribute('data-encounter', 'battling');
     await expect(
       layer.locator('.page-companion[data-kind="sprout"]'),
-    ).toHaveAttribute('data-hp', '3200');
+    ).toHaveAttribute('data-hp', String(companionAttributes.sprout.hp));
     await expect(
       layer.locator('.page-companion[data-kind="plum"]'),
     ).toHaveAttribute('data-hp', /^\d+$/);

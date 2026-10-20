@@ -151,7 +151,7 @@ export class MeadowDirector {
         prop.body.vy = (-215 - n * 30) * this.host.size;
         prop.body.omega = (n === 0 ? -1 : 1) * 3;
       }
-      this.host.expression(sprout, 'shy');
+      this.host.expression(sprout, 'embarrassed');
       sprout.until = this.host.time + 4500;
       this.host.effect(sprout);
       for (const actor of [ember, plum])

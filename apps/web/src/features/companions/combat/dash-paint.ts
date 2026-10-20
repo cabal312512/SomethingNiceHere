@@ -2,7 +2,6 @@ import type { CometDashes, DashStrike } from './dashes';
 import { dashTiming } from './dashes';
 import { tau, clamp, star, dot } from './paint-primitives';
 import type { CombatPoint, CombatBlast } from './model';
-
 function streak(
   ctx: CanvasRenderingContext2D,
   from: CombatPoint,
@@ -50,7 +49,6 @@ export function paintCombatReticle(
   ctx: CanvasRenderingContext2D,
   dash: Pick<DashStrike, 'size' | 'lock' | 'start'>,
   now: number,
-  reduced: boolean,
   theme: 'violet' | 'red' = 'violet',
 ) {
   const red = theme === 'red';
@@ -60,7 +58,7 @@ export function paintCombatReticle(
   ctx.translate(dash.lock.x, dash.lock.y);
   ctx.globalAlpha = fade;
   ctx.shadowColor = red ? '#ff325d' : '#a477ff';
-  ctx.shadowBlur = reduced ? 0 : 9;
+  ctx.shadowBlur = 9;
   const gloss = ctx.createLinearGradient(-radius, -radius, radius, radius);
   gloss.addColorStop(0, red ? '#ffe7e8' : '#f1deff');
   gloss.addColorStop(0.23, red ? '#ff7484' : '#c39aff');
@@ -92,7 +90,7 @@ export function paintCombatReticle(
   ctx.beginPath();
   ctx.arc(0, 0, radius - line * 0.22, Math.PI * 1.03, Math.PI * 1.6);
   ctx.stroke();
-  if (!reduced) {
+  {
     const reflection =
       -Math.PI * 0.9 + Math.sin((now - dash.start) * 0.00065) * 0.3;
     ctx.globalAlpha = fade * 0.9;
@@ -148,7 +146,6 @@ export function paintCometDashes(
   ctx: CanvasRenderingContext2D,
   dashes: CometDashes,
   now: number,
-  reduced: boolean,
   foreground = ctx,
 ) {
   for (const trace of dashes.traces)
@@ -162,7 +159,7 @@ export function paintCometDashes(
     );
   for (const dash of dashes.active) {
     if (dash.combo && dash.phase !== 'finish')
-      paintCombatReticle(foreground, dash, now, reduced);
+      paintCombatReticle(foreground, dash, now);
     if (dash.phase === 'flight')
       streak(ctx, dash.from, dash, dash.size, 1, dash.combo);
     if (!dash.combo) continue;
@@ -189,7 +186,7 @@ export function paintCometDashes(
     ctx.beginPath();
     ctx.arc(dash.x, dash.y, dash.size * 1.5, 0, tau);
     ctx.fill();
-    for (let n = 0; n < (reduced ? 3 : 8); n++) {
+    for (let n = 0; n < 8; n++) {
       const angle = n * 2.399 + now * 0.001;
       const r = dash.size * (0.65 + ((now * 0.0018 + n / 8) % 1) * 0.65);
       ctx.save();
@@ -204,12 +201,10 @@ export function paintCometDashes(
     ctx.restore();
   }
 }
-
 export function paintDashImpact(
   ctx: CanvasRenderingContext2D,
   blast: CombatBlast,
   progress: number,
-  reduced: boolean,
 ) {
   const fade = 1 - progress,
     radius = blast.radius * (0.18 + 0.82 * (1 - fade ** 3));
@@ -240,7 +235,7 @@ export function paintDashImpact(
     star(ctx, blast.radius * (0.19 + progress * 0.3), progress * 0.5);
     ctx.fill();
   }
-  for (let n = 0; n < (reduced ? 4 : 12); n++) {
+  for (let n = 0; n < 12; n++) {
     const a = n * 2.399,
       r = radius * (0.7 + (n % 3) * 0.14);
     ctx.globalAlpha = fade * 0.9;

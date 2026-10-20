@@ -7,7 +7,6 @@ import {
 import { CombatFighter } from '../../apps/web/src/features/companions/combat/fighter';
 import { dashTiming } from '../../apps/web/src/features/companions/combat/dashes';
 import type { CompanionParticle } from '../../apps/web/src/features/companions/companion-effects';
-
 const leaf: Combatant = {
   kind: 'sprout',
   x: 300,
@@ -20,8 +19,32 @@ const leaf: Combatant = {
 const fire: Combatant = { ...leaf, kind: 'ember', x: 400 };
 const star: Combatant = { ...leaf, kind: 'comet', x: 650, team: 1 };
 const viewport = { width: 1000, height: 700 };
-
 describe('composed dash skills and shared defense', () => {
+  it('retires targeting when its caster or target leaves without cancelling another caster', () => {
+    const combat = new CompanionCombat();
+    const caster = { ...star, id: 'star-one' },
+      other = { ...star, id: 'star-two' },
+      target = { ...leaf, id: 'leaf-one' };
+    combat.request('crossfire', caster, target, 0);
+    combat.request('crossfire', other, target, 0);
+    expect(combat.dashes.active).toHaveLength(2);
+    combat.retireEntity('star-one');
+    expect(combat.dashes.active.map((d) => d.owner)).toEqual(['star-two']);
+    combat.retireEntity('leaf-one');
+    expect(combat.dashes.active).toHaveLength(0);
+    combat.stop();
+  });
+  it('ends combo targeting when combat enters its visual aftermath', () => {
+    const combat = new CompanionCombat();
+    combat.request('crossfire', { ...star }, { ...leaf }, 0);
+    combat.beginAftermath(100);
+    expect(combat.dashes.active.every((d) => d.phase === 'finish')).toBe(true);
+    expect(combat.request('crossfire', { ...star }, { ...leaf }, 101)).toBe(
+      false,
+    );
+    combat.stop();
+    expect(combat.dashes.active).toHaveLength(0);
+  });
   it('applies sustained flame pressure every contact frame, with shields blocking the push', () => {
     const combat = new CompanionCombat(),
       particles: CompanionParticle[] = [],
@@ -29,15 +52,7 @@ describe('composed dash skills and shared defense', () => {
       target = { ...star, x: 470 };
     combat.request('flame', caster, target, 0);
     for (const now of [100, 116, 132]) {
-      combat.step(
-        0.016,
-        now,
-        [caster, target],
-        particles,
-        () => 0.5,
-        false,
-        viewport,
-      );
+      combat.step(0.016, now, [caster, target], particles, () => 0.5, viewport);
       expect(combat.takeImpulse('comet')!.x).toBeGreaterThan(0);
     }
     combat.request('shield', { ...leaf }, target, 150);
@@ -49,7 +64,6 @@ describe('composed dash skills and shared defense', () => {
       [{ ...leaf, team: 1 }, caster, target],
       particles,
       () => 0.5,
-      false,
       viewport,
     );
     expect(combat.takeImpulse('comet')).toBeUndefined();
@@ -63,15 +77,7 @@ describe('composed dash skills and shared defense', () => {
     expect(combat.request('dash', caster, target, 0)).toBe(true);
     let hurt = false;
     for (let now = 0; now <= 600; now += 16) {
-      combat.step(
-        0.016,
-        now,
-        [caster, target],
-        particles,
-        () => 0.5,
-        false,
-        viewport,
-      );
+      combat.step(0.016, now, [caster, target], particles, () => 0.5, viewport);
       hurt ||= combat.feedback(target.kind, now) === 'hurt';
       expect(caster.y).toBeCloseTo(300);
     }
@@ -82,7 +88,6 @@ describe('composed dash skills and shared defense', () => {
     expect(particles.some((p) => p.portal)).toBe(false);
     expect(combat.dashes.active).toHaveLength(0);
   });
-
   it('lands twelve rapid strikes from changing directions, speeds up, finishes once and removes the lock', () => {
     const combat = new CompanionCombat(),
       particles: CompanionParticle[] = [];
@@ -92,19 +97,14 @@ describe('composed dash skills and shared defense', () => {
     let impulses = 0,
       peakWaves = 0;
     const flights: number[] = [],
-      starts: { x: number; y: number }[] = [];
+      starts: {
+        x: number;
+        y: number;
+      }[] = [];
     const seen = new Set<number>();
     const arrivals = new Set<CompanionParticle>();
     for (let now = 0; now < 6000; now += 16) {
-      combat.step(
-        0.016,
-        now,
-        [caster, target],
-        particles,
-        () => 0.5,
-        false,
-        viewport,
-      );
+      combat.step(0.016, now, [caster, target], particles, () => 0.5, viewport);
       const dash = combat.dashes.active[0];
       if (dash?.phase === 'flight' && !seen.has(dash.index)) {
         seen.add(dash.index);
@@ -132,7 +132,6 @@ describe('composed dash skills and shared defense', () => {
     expect(combat.dashes.active).toHaveLength(0);
     expect(combat.waves).toHaveLength(0);
   });
-
   it('grants only friendly shields, including self, and removes preexisting hurt feedback', () => {
     const combat = new CompanionCombat(),
       particles: CompanionParticle[] = [];
@@ -148,7 +147,6 @@ describe('composed dash skills and shared defense', () => {
     expect(combat.request('shield', leaf, fire, 8500)).toBe(true);
     expect(combat.isProtected(fire.kind, 8500)).toBe(true);
   });
-
   for (const action of [
     'laser',
     'water',
@@ -180,7 +178,6 @@ describe('composed dash skills and shared defense', () => {
           [caster, target],
           particles,
           () => 0.5,
-          false,
           viewport,
         );
         expect(combat.feedback(target.kind, now)).not.toBe('hurt');
@@ -190,7 +187,6 @@ describe('composed dash skills and shared defense', () => {
       expect(combat.shields.active[0]!.impactAt).toBeGreaterThanOrEqual(0);
     });
   }
-
   it('blocks the full-screen wave while shielded, then allows later hits once protection expires', () => {
     const combat = new CompanionCombat(),
       particles: CompanionParticle[] = [];
@@ -198,55 +194,22 @@ describe('composed dash skills and shared defense', () => {
       target = { ...leaf };
     combat.request('nova', caster, target, 0);
     combat.shields.grant(target, target, 3500);
-    combat.step(
-      0.016,
-      3700,
-      [caster, target],
-      particles,
-      () => 0.5,
-      false,
-      viewport,
-    );
-    combat.step(
-      0.016,
-      4200,
-      [caster, target],
-      particles,
-      () => 0.5,
-      false,
-      viewport,
-    );
+    combat.step(0.016, 3700, [caster, target], particles, () => 0.5, viewport);
+    combat.step(0.016, 4200, [caster, target], particles, () => 0.5, viewport);
     expect(combat.feedback(target.kind, 4200)).not.toBe('hurt');
     expect(combat.takeImpulse(target.kind)).toBeUndefined();
-    combat.step(
-      0.016,
-      6200,
-      [caster, target],
-      particles,
-      () => 0.5,
-      false,
-      viewport,
-    );
+    combat.step(0.016, 6200, [caster, target], particles, () => 0.5, viewport);
     expect(combat.isProtected(target.kind, 6200)).toBe(false);
     expect(combat.request('laser', caster, target, 6200)).toBe(true);
-    combat.step(
-      0.016,
-      6800,
-      [caster, target],
-      particles,
-      () => 0.5,
-      false,
-      viewport,
-    );
+    combat.step(0.016, 6800, [caster, target], particles, () => 0.5, viewport);
     expect(combat.feedback(target.kind, 6800)).toBe('hurt');
   });
-
   it('lets independently thinking fighters cast overlapping ultimates and clears every new state on peace', () => {
     const combat = new CompanionCombat(),
       actors = [{ ...leaf }, { ...fire }, { ...star }];
     const brains = actors.map((a) => new CombatFighter(a.kind, 0, () => 0.7));
     for (const [i, brain] of brains.entries())
-      brain.decide(actors[i]!, actors, combat, 9000, false);
+      brain.decide(actors[i]!, actors, combat, 9000);
     expect(combat.auras.some((a) => a.kind === 'starstorm')).toBe(true);
     expect(combat.dashes.active.some((a) => a.combo)).toBe(true);
     expect(combat.isCasting('sprout', 9000)).toBe(true);

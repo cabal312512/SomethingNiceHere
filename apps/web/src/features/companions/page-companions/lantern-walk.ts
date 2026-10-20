@@ -1,7 +1,6 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { PageActor } from './world';
-
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, p: number) => a + (b - a) * clamp(p);
 /** Brief airborne strides separated by a real landing pause, rather than a continuous sine wave. */
@@ -33,7 +32,6 @@ const timing = {
   exit: 15000,
   end: 17000,
 };
-
 /** Two unequal hopping rhythms, with two deliberate waits; user interaction releases survivors. */
 export class LanternWalk implements AuthoredPageEvent {
   stage = 'waiting';
@@ -114,11 +112,7 @@ export class LanternWalk implements AuthoredPageEvent {
     const pose = (a: PageActor, x: number, wait: boolean) => {
       if (!a.visible || f.held === a.body) return;
       const phase = (a === lamp ? lampStride : mossStride).lift,
-        hop =
-          phase *
-          (f.reduced ? 0.3 : 1) *
-          a.size *
-          (a === moss ? 0.24 : wait ? 0.32 : 0.65),
+        hop = phase * 1 * a.size * (a === moss ? 0.24 : wait ? 0.32 : 0.65),
         floor = Math.min(
           f.height - 6 - a.body.circle,
           f.height - a.size * 0.58,

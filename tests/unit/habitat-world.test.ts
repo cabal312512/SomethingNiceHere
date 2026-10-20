@@ -1,3 +1,4 @@
+import { objectHealth } from '../../packages/contracts/src/entity-attributes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HabitatWorld,
@@ -81,7 +82,9 @@ describe('companion scene physics', () => {
     throwAtWall('house');
     let state = world.capture()!;
     expect(state.objects.find((o) => o.id === 'house')!.hp).toBeGreaterThan(0);
-    expect(state.objects.find((o) => o.id === 'house')!.hp).toBeLessThan(240);
+    expect(state.objects.find((o) => o.id === 'house')!.hp).toBeLessThan(
+      objectHealth.house,
+    );
     for (
       let i = 0;
       i < 38 && world.capture()!.objects.some((o) => o.id === 'house');
@@ -116,7 +119,7 @@ describe('companion scene physics', () => {
     world.move(400, 150);
     expect(
       world.capture()!.objects.find((o) => o.id === 'house')!.hp,
-    ).toBeLessThan(240);
+    ).toBeLessThan(objectHealth.house);
     world.up(true);
     advance(500);
     const machine = world.capture()!.machine!;
@@ -212,7 +215,7 @@ describe('companion scene physics', () => {
     world.move(420, 100);
     advance(160);
     expect(paths).toHaveBeenCalled();
-    expect(world.capture()!.members[0]!.hp).toBe(100000);
+    expect(world.capture()!.members[0]!.hp).toBe(companionCatalog.sprout.hp);
   });
   it('gives ordinary companions distinct autonomous and interactive gestures without damaging the scene', () => {
     for (const [kind, expression] of [
@@ -286,7 +289,7 @@ describe('companion scene physics', () => {
     expect(entities.some((e) => e.id === normal.id)).toBe(false);
     for (let i = 0; i < 12; i++) throwAtWall(core.id);
     expect(world.capture()!.members.find((m) => m.id === core.id)!.hp).toBe(
-      100000,
+      companionCatalog.sprout.hp,
     );
     expect(entities.some((e) => e.id === core.id)).toBe(true);
   });

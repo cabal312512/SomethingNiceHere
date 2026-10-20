@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { uiCopy, originLabel } from '../../lib/ui-copy';
 import { Icon } from '../../components/Icon';
 import type { DiscoveryState, ExperienceProps } from './use-discovery';
-
 export function EmptyState({ state }: { state: DiscoveryState }) {
   return (
     <div className="experience-empty" role="status">
@@ -19,7 +18,6 @@ export function EmptyState({ state }: { state: DiscoveryState }) {
     </div>
   );
 }
-
 export function CompactFilters({
   state,
   time = false,
@@ -84,7 +82,6 @@ export function CompactFilters({
     </div>
   );
 }
-
 export function ItemFacts({ state }: { state: DiscoveryState }) {
   const { item, t } = state;
   if (!item) return null;
@@ -100,7 +97,6 @@ export function ItemFacts({ state }: { state: DiscoveryState }) {
     </div>
   );
 }
-
 function FocusTimer({ state }: { state: DiscoveryState }) {
   const total = (state.item?.minutes ?? 10) * 60;
   const [remaining, setRemaining] = useState(total);
@@ -137,7 +133,6 @@ function FocusTimer({ state }: { state: DiscoveryState }) {
     </div>
   );
 }
-
 export function BorrowActions({
   state,
   timer = false,
@@ -147,7 +142,6 @@ export function BorrowActions({
 }) {
   const { t, item, busy, step, feedback, receipt, setReceipt, setStep, stats } =
     state;
-  const reduced = useReducedMotion();
   return (
     <div className="experience-actions" data-step={step}>
       {timer && item && (step === 'borrowed' || step === 'receipt') && (
@@ -156,7 +150,7 @@ export function BorrowActions({
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={step}
-          initial={{ opacity: 0, y: reduced ? 0 : 7 }}
+          initial={{ opacity: 0, y: 7 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
@@ -261,7 +255,6 @@ export function BorrowActions({
     </div>
   );
 }
-
 export function SourceNote({
   state,
   onReport,
@@ -322,7 +315,6 @@ export function SourceNote({
     </div>
   );
 }
-
 function SourceDetails({
   id,
   state,

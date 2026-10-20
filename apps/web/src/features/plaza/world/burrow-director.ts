@@ -55,7 +55,7 @@ export class BurrowDirector {
     h: number,
     color: string,
     material: Material = 'wood',
-    hp = 200,
+    hp = 1600,
   ) {
     return this.host.add(
       { id, prop, w, h, color, material, hp, expression: 'idle', tone: 0 },
@@ -101,7 +101,7 @@ export class BurrowDirector {
         tall * u,
         color,
         material,
-        120,
+        960,
       );
       this.host.unlock(item);
     }
@@ -142,7 +142,7 @@ export class BurrowDirector {
       146 * u,
       '#b7b7c9',
       'wood',
-      140,
+      1120,
     );
     this.prop(
       'wall-picture',
@@ -154,7 +154,7 @@ export class BurrowDirector {
       116 * u,
       '#c9b7d7',
       'wood',
-      120,
+      960,
     );
     const wallShelf = this.prop(
       'wall-shelf',
@@ -176,7 +176,7 @@ export class BurrowDirector {
         (n === 1 ? 46 : 41) * u,
         ['#d9bc9c', '#b9d9ed', '#d3c1e0'][n]!,
         n === 1 ? 'ceramic' : 'wood',
-        100,
+        800,
       );
       item.body.group = 120;
       item.support = {
@@ -194,7 +194,7 @@ export class BurrowDirector {
       18 * u,
       '#a5c9bc',
       'ceramic',
-      130,
+      1040,
     );
     plate.support = {
       id: table.id,
@@ -211,7 +211,7 @@ export class BurrowDirector {
       48 * u,
       '#aad5d0',
       'ceramic',
-      100,
+      800,
     );
     glass.support = {
       id: table.id,
@@ -257,7 +257,7 @@ export class BurrowDirector {
         tall * u,
         color,
         kind === 'seeds' ? 'cloth' : kind === 'jar' ? 'ceramic' : 'wood',
-        100,
+        800,
       );
       item.support = {
         id: shelf.id,
@@ -286,7 +286,7 @@ export class BurrowDirector {
         (n % 2 ? 35 : 29) * u,
         ['#e9bba9', '#c7dcb2', '#d7bde9', '#f0d6a8'][n]!,
         'cloth',
-        80,
+        640,
       );
       mushroom.variant = n;
       mushroom.support = {
@@ -344,7 +344,7 @@ export class BurrowDirector {
           tall * u,
           color,
           kind === 'book' ? 'cloth' : 'ceramic',
-          100,
+          800,
         );
         item.body.group = 120;
         item.support = {
@@ -373,7 +373,7 @@ export class BurrowDirector {
       57 * u,
       '#c9c19b',
       'cloth',
-      140,
+      1120,
     );
     this.prop(
       'pot',
@@ -384,7 +384,7 @@ export class BurrowDirector {
       87 * u,
       '#cda088',
       'ceramic',
-      130,
+      1040,
     );
     const lamp = this.prop(
       'pendant',
@@ -395,7 +395,7 @@ export class BurrowDirector {
       69 * u,
       '#8fa99b',
       'ceramic',
-      250,
+      2000,
     );
     lamp.joint = {
       kind: 'pendant',
@@ -415,7 +415,7 @@ export class BurrowDirector {
       18,
       '#c6a578',
       'wood',
-      390,
+      3120,
     );
     hatch.joint = {
       kind: 'hatch',
@@ -448,7 +448,7 @@ export class BurrowDirector {
       43 * u,
       '#dfb49c',
       'cloth',
-      90,
+      720,
     );
     mushroom.support = {
       id: lantern.id,
@@ -705,7 +705,11 @@ export class BurrowDirector {
     this.host.changed();
   }
   damaged(item: CoreItem) {
-    if (item.joint?.kind === 'pendant' && !item.joint.detached && item.hp < 145)
+    if (
+      item.joint?.kind === 'pendant' &&
+      !item.joint.detached &&
+      item.hp < (this.host.vitality.get(item.id)?.maxHp ?? item.hp) * 0.58
+    )
       this.detach(item);
   }
   impact(

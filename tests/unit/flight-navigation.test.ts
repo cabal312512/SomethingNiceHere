@@ -4,7 +4,6 @@ import { sweepCombatTravel } from '../../apps/web/src/features/companions/combat
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import { outsideScenes } from '../../apps/web/src/features/companions/page-companions/obstacles';
 import { WorkshopCompanionRoster } from '../../apps/web/src/features/game/workshop-companion-roster';
-
 describe('flight around isolated scene frames', () => {
   it('routes to the far side of a frame instead of stopping at its first edge', () => {
     const cards = new PageCardGeometry(),
@@ -70,7 +69,7 @@ describe('flight around isolated scene frames', () => {
   });
   it('holds an untouched idle calculator at its arrival height across both physics substeps', () => {
     for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
-      const w = new PageCompanionWorld(false, () => 0.4, 'home');
+      const w = new PageCompanionWorld(() => 0.4, 'home');
       w.resize(1200, 800, []);
       w.spawnCalculator();
       const calc = w.actors.find((a) => a.kind === 'calculator')!,
@@ -88,7 +87,7 @@ describe('flight around isolated scene frames', () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 2 ** 32;
     };
-    const w = new PageCompanionWorld(false, random, 'workshop'),
+    const w = new PageCompanionWorld(random, 'workshop'),
       roster = new WorkshopCompanionRoster();
     const frame = { x: 300, y: 180, width: 420, height: 430, blocked: true };
     w.resize(1200, 800, [frame]);
@@ -113,7 +112,7 @@ describe('flight around isolated scene frames', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(120);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(80);
     w.dispose();
-    const home = new PageCompanionWorld(false, () => 0.6, 'home');
+    const home = new PageCompanionWorld(() => 0.6, 'home');
     home.resize(1200, 800, [frame]);
     home.enterHome({ x: 40, y: 40 });
     const leaf = home.actors.find((a) => a.kind === 'sprout')!;

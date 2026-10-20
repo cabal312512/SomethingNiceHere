@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
 import type { Locale } from '@snh/contracts';
 import { localePath } from '@snh/shared';
 import { Icon } from '../../components/Icon';
@@ -15,7 +14,6 @@ import { ContactIcon, SettingsGear } from './SettingsArt';
 import { Statements, type Statement } from './Statements';
 import { settingsCopy } from './copy';
 import './settings.css';
-
 export function SettingsArea({
   locale,
   canvasTitle,
@@ -28,8 +26,7 @@ export function SettingsArea({
   onOverlayChange: (open: boolean) => void;
 }) {
   const t = settingsCopy[locale],
-    music = useBackgroundMusic(),
-    reduced = useReducedMotion();
+    music = useBackgroundMusic();
   const [view, setView] = useState<'closed' | 'settings' | 'contact'>('closed');
   const [statement, setStatement] = useState<Statement | null>(null);
   const companionsBlocked = usePageCompanionsBlocked();
@@ -40,7 +37,7 @@ export function SettingsArea({
     if (busy.current) return;
     busy.current = true;
     try {
-      await changeGlassScene(() => setView(next), !!reduced, 'cards');
+      await changeGlassScene(() => setView(next), 'cards');
       if (next === 'closed') entrance.current?.focus({ preventScroll: true });
       else
         panel.current

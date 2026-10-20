@@ -358,11 +358,3 @@
     min-height: 40px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .glass-choice,
-  .choice-option,
-  :is(.patch-moods, .gallery-tabs) > button,
-  .choice-custom .tag-add-trigger {
-    transition: none;
-  }
-}

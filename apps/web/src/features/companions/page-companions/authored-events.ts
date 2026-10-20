@@ -12,7 +12,6 @@ import type { PagePoint } from './obstacles';
 import { CometFlight } from '../comet-behavior';
 import { emitCometTrail } from '../comet-effects';
 import type { Combatant } from '../combat/model';
-
 export type Frame = {
   time: number;
   dt: number;
@@ -20,7 +19,6 @@ export type Frame = {
   width: number;
   height: number;
   layoutVersion: number;
-  reduced: boolean;
   landing: PageSurface;
   actors: readonly PageActor[];
   held?: Body;
@@ -54,7 +52,6 @@ const ease = (n: number) => {
 const mix = (a: number, b: number, p: number) => a + (b - a) * ease(p);
 const actor = (f: Frame, kind: CompanionKind) =>
   f.actors.find((a) => a.kind === kind)!;
-
 /** Authored movement stays here; reusable flight and particle capabilities stay shared. */
 export interface AuthoredPageEvent {
   readonly stage: string;
@@ -74,12 +71,10 @@ export interface AuthoredPageEvent {
   paint(
     ctx: CanvasRenderingContext2D,
     time: number,
-    reduced: boolean,
     foreground?: CanvasRenderingContext2D,
   ): void;
   dispose?(): void;
 }
-
 const chaseCloudFaces = [
   'straining',
   'straining',
@@ -88,7 +83,6 @@ const chaseCloudFaces = [
   'surprised',
   'dizzy',
 ] as const;
-
 export class EndlessChase implements AuthoredPageEvent {
   stage = 'arriving';
   readonly offscreen = new Set<CompanionKind>();
@@ -127,10 +121,10 @@ export class EndlessChase implements AuthoredPageEvent {
     const star = actor(f, 'comet'),
       leaf = actor(f, 'sprout');
     const scale = f.width < 700 ? 0.55 : 1;
-    this.travel += f.dt * (f.reduced ? 0.18 : 1);
+    this.travel += f.dt * 1;
     const p = this.travel;
     this.stage = f.time < 3200 ? 'arriving' : 'chasing';
-    this.cometDash = !f.reduced && Math.sin(p * 0.8) > 0.7;
+    this.cometDash = Math.sin(p * 0.8) > 0.7;
     for (const [i, a] of f.actors.entries()) {
       const delay = i * 700;
       a.visible = f.time >= delay;
@@ -165,7 +159,6 @@ export class EndlessChase implements AuthoredPageEvent {
               : undefined,
           },
           f.particles,
-          f.reduced,
           f.random,
         );
         b.x = clamp(b.x + b.vx * f.dt, a.size * 0.55, f.width - a.size * 0.55);
@@ -201,7 +194,7 @@ export class EndlessChase implements AuthoredPageEvent {
             ? 1050
             : 220) *
         scale *
-        (f.reduced ? 0.35 : 1);
+        1;
       const desired = Math.min(speed, distance * 2.5);
       const response =
         1 - Math.exp(-f.dt * (a === star ? 5 : a === leaf ? 7 : 2.5));
@@ -222,7 +215,6 @@ export class EndlessChase implements AuthoredPageEvent {
           f.time,
           f.dt * 1000,
           true,
-          f.reduced,
         );
       a.expression =
         a.kind === 'cloud'
@@ -241,7 +233,6 @@ export class EndlessChase implements AuthoredPageEvent {
   }
   paint() {}
 }
-
 const tugTiming = {
   arrival: 900,
   grab: 1100,
@@ -254,7 +245,6 @@ const tugTiming = {
   exit: 12250,
   end: 14050,
 } as const;
-
 /** Event-only snatch, violent orbit and elastic recoil; dragging still pauses the script. */
 export class BrothersTug implements AuthoredPageEvent {
   private interruptedAt?: number;
@@ -405,7 +395,7 @@ export class BrothersTug implements AuthoredPageEvent {
           bx,
           ground,
           '#d9c3ff',
-          f.reduced ? 3 : 18,
+          18,
           1.6,
           f.random,
         );
@@ -413,7 +403,7 @@ export class BrothersTug implements AuthoredPageEvent {
       const settle = ease((t - 6300) / (timing.settle - 6300));
       const whirl = Math.max(0, (t - timing.whirl) / 1000);
       const turn = -Math.PI / 2 + whirl * 12 + Math.sin(whirl * 7) * 0.26;
-      const motion = f.reduced ? 0.12 : 1;
+      const motion = 1;
       // Cross-fade fast loops, repeated cross-screen dashes and figure eights.
       // Each path is continuous; the switches do not teleport the carrier.
       let flightX = Math.sin(turn) * w * 0.26,
@@ -503,9 +493,7 @@ export class BrothersTug implements AuthoredPageEvent {
       const progress = clamp((t - timing.pull) / (timing.snap - timing.pull));
       const pull = ease(progress),
         settle = (t - timing.pull) / 700,
-        yank = f.reduced
-          ? 0
-          : Math.sin(progress * Math.PI * 12) * Math.sin(progress * Math.PI),
+        yank = Math.sin(progress * Math.PI * 12) * Math.sin(progress * Math.PI),
         stretch = pull + yank * 0.055;
       for (const [a, x, y] of [
         [star, cx + size * 1.8 + w * 0.26 * stretch, cy - yank * size * 0.15],
@@ -539,7 +527,7 @@ export class BrothersTug implements AuthoredPageEvent {
       this.control = pebble;
       this.leaf = leaf;
       this.strength = 1 + pull * 1.1;
-      if (!f.reduced && f.time > this.nextCharge) {
+      if (f.time > this.nextCharge) {
         this.nextCharge = f.time + mix(450, 140, pull);
         for (const [a, color] of [
           [leaf, '#a0ffe0'],
@@ -562,7 +550,7 @@ export class BrothersTug implements AuthoredPageEvent {
       this.recoilFrom = new Map(
         [star, leaf, pebble].map((a) => [a.kind, { x: a.body.x, y: a.body.y }]),
       );
-      const count = f.reduced ? 5 : 42;
+      const count = 42;
       for (const [a, color] of [
         [star, '#d5bdff'],
         [pebble, '#b6ffe1'],
@@ -600,7 +588,7 @@ export class BrothersTug implements AuthoredPageEvent {
     this.stage = t < timing.end ? 'celebrating' : 'finished';
     this.finished = t >= timing.end;
   }
-  paint(ctx: CanvasRenderingContext2D, time: number, reduced: boolean) {
+  paint(ctx: CanvasRenderingContext2D, time: number) {
     if (!this.control || !this.leaf || this.strength <= 0) return;
     const b = this.control.body,
       leaf = this.leaf,
@@ -610,9 +598,8 @@ export class BrothersTug implements AuthoredPageEvent {
       { ...b, w: this.control.size * scale, h: this.control.size * scale },
       time,
       Math.min(1, this.strength),
-      reduced,
     );
-    if (!reduced) {
+    {
       this.orbit.until = time + 700;
       paintSproutOrbit(
         ctx,

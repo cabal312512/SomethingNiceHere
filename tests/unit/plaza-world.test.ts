@@ -1,3 +1,5 @@
+import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
+import { habitatV2Health } from '../../packages/contracts/src/companions';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CoreWorld,
@@ -10,7 +12,6 @@ import {
 } from '../../apps/web/src/features/companions/cloud-behavior';
 import type { CoreScene } from '../../apps/web/src/features/plaza/world/scenes';
 import { Physics } from '../../apps/web/src/features/game/core/physics.js';
-
 describe('homepage physical scenes', () => {
   let clock = 0,
     next: FrameRequestCallback | undefined,
@@ -29,7 +30,6 @@ describe('homepage physical scenes', () => {
       { getContext: () => null } as unknown as HTMLCanvasElement,
       () => {},
       'zh',
-      false,
       snapshot,
       scene,
       () => 0.55,
@@ -83,6 +83,32 @@ describe('homepage physical scenes', () => {
     world?.dispose();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+  it('migrates old in-memory scene health once without retaining the old 100000 HP or rescaling current snapshots', () => {
+    world = make('meadow');
+    const old = world.capture();
+    delete old.vitalityVersion;
+    for (const saved of old.items) {
+      delete saved.maxHp;
+      saved.hp = saved.actor
+        ? habitatV2Health[saved.actor] / (saved.actor === 'sprout' ? 1 : 2)
+        : saved.hp / 8;
+    }
+    world.dispose();
+    world = make('meadow', old);
+    const current = world.capture();
+    expect(current.items.find((i) => i.actor === 'sprout')!.hp).toBe(
+      companionAttributes.sprout.hp,
+    );
+    expect(current.items.find((i) => i.actor === 'cloud')!.hp).toBe(
+      companionAttributes.cloud.hp / 2,
+    );
+    expect(current.items.find((i) => i.id === 'house')!.hp).toBe(2320);
+    world.dispose();
+    world = make('meadow', current);
+    expect(world.capture().items.map((i) => [i.id, i.hp, i.maxHp])).toEqual(
+      current.items.map((i) => [i.id, i.hp, i.maxHp]),
+    );
   });
   it('preserves the meadow cloud authored size without stacking the global species scale', () => {
     world = make('meadow');
@@ -290,8 +316,8 @@ describe('homepage physical scenes', () => {
     };
     advance(21000);
     expect(flashes.length).toBeGreaterThanOrEqual(2);
-    expect(hatch.hp).toBe(390);
-    expect(guest.hp).toBe(1000);
+    expect(hatch.hp).toBe(3120);
+    expect(guest.hp).toBe(companionAttributes.pebble.hp);
     expect(
       initial.some((p) => {
         const body = world.items.get(p.id)!.body;
@@ -413,6 +439,17 @@ describe('homepage physical scenes', () => {
     expect(item(cloud.id).cloud!.mode).toBe('float');
     expect(world.capture().activity).toBe('done');
   });
+  it('rebases current scene snapshots by saved maximum HP when companion balance changes', () => {
+    world = make('meadow');
+    const saved = world.capture(),
+      cloud = saved.items.find((i) => i.actor === 'cloud')!;
+    cloud.maxHp = 6800;
+    cloud.hp = 3400;
+    world.dispose();
+    world = make('meadow', saved);
+    expect(item('actor-cloud').hp).toBe(12000);
+    expect(item('actor-cloud').maxHp).toBe(24000);
+  });
   it('materializes sprout into the picnic, then knocks the place settings off without damaging them', () => {
     world = make('meadow');
     const initial = world.capture();
@@ -431,7 +468,7 @@ describe('homepage physical scenes', () => {
     expect(item('mug').support?.id).toBe('table');
     advance(5000);
     expect(world.capture().cues).toContain(17);
-    expect(item('actor-sprout').expression).toBe('shy');
+    expect(item('actor-sprout').expression).toBe('embarrassed');
     expect(item('plate').support?.id).toBe('table');
     for (const id of ['basket', 'mug']) {
       expect(item(id).support).toBeUndefined();
@@ -783,7 +820,7 @@ describe('homepage physical scenes', () => {
       world.capture().items.filter((i) => i.fragment?.source === 'house'),
     ).toHaveLength(6);
     for (let i = 0; i < 12; i++) hit('actor-sprout');
-    expect(item('actor-sprout').hp).toBe(100000);
+    expect(item('actor-sprout').hp).toBe(companionAttributes.sprout.hp);
   });
   it('explodes the sun without sun fragments and applies an outward impulse', () => {
     world = make('beach');
@@ -848,7 +885,6 @@ describe('homepage physical scenes', () => {
     expect(world.capture().activity).toBe('done');
   });
 });
-
 it('cloud sleep does not expire by itself; interaction enables slow flight again', () => {
   const state = cloudMotion(300, 100, true);
   chooseCloudMotion(state, 999999, 1000, 600, () => 0.5);

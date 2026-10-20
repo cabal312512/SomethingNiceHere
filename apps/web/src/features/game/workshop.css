@@ -796,11 +796,3 @@
     top: calc(50% + var(--gravity-y) * 30px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .workshop * {
-    scroll-behavior: auto;
-  }
-  .workshop-actor {
-    will-change: auto;
-  }
-}

@@ -14,13 +14,15 @@ import {
 import { paintCometDashes, paintDashImpact } from './combat/dash-paint';
 import { paintVerdantShields } from './combat/defense-paint';
 import { paintFlameBreath } from './combat/flame-paint';
+import { paintCalculatorDeathWave } from './combat/death-wave-paint';
+import { paintEntityBuffs } from '../entities/buff-paint';
+import { combatId } from './combat/model';
 import {
   paintCalculatorWeapons,
   paintPrismShields,
   paintPrismBeam,
   paintReplicaTransitions,
 } from './combat/calculator-paint';
-
 import {
   tau,
   clamp,
@@ -38,7 +40,6 @@ export function paintCompanionLaser(
   now: number,
   width: number,
   height: number,
-  reduced: boolean,
 ) {
   const age = now - shot.start;
   if (age < 0 || age >= shot.duration) return;
@@ -84,21 +85,20 @@ export function paintCompanionLaser(
       ctx.lineTo(length, 0);
       ctx.stroke();
     }
-    if (!reduced)
-      for (let n = 0; n < 16; n++) {
-        const x = (age * 2.8 + n * 79) % Math.max(1, length);
-        const side = n % 2 ? -1 : 1;
-        ctx.globalAlpha = fade * 0.55;
-        ctx.strokeStyle = n % 3 ? '#e4ddff' : '#fff0ae';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(x, side * 5);
-        ctx.lineTo(x + 16, side * 3);
-        ctx.stroke();
-      }
+    for (let n = 0; n < 16; n++) {
+      const x = (age * 2.8 + n * 79) % Math.max(1, length);
+      const side = n % 2 ? -1 : 1;
+      ctx.globalAlpha = fade * 0.55;
+      ctx.strokeStyle = n % 3 ? '#e4ddff' : '#fff0ae';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, side * 5);
+      ctx.lineTo(x + 16, side * 3);
+      ctx.stroke();
+    }
   }
   ctx.translate(shot.size * 0.47, 0);
-  if (!reduced && age < laserTiming.charge)
+  if (age < laserTiming.charge)
     for (let n = 0; n < 6; n++) {
       const a = (n * tau) / 6 + age * 0.004,
         radius = 5 + (1 - charge) * (18 + n * 2);
@@ -189,7 +189,6 @@ function seeker(
   ctx: CanvasRenderingContext2D,
   shot: CombatMissile,
   now: number,
-  reduced: boolean,
 ) {
   if (!shot.storm) ribbon(ctx, shot.trail, '#91f6d3', 8, 0.13);
   ribbon(ctx, shot.trail, '#9ef9e3', shot.storm ? 1.4 : 2.4, 0.75);
@@ -217,7 +216,7 @@ function seeker(
   ctx.beginPath();
   ctx.ellipse(0, 0, r * 1.8, r * 0.75, now * 0.003, 0, tau);
   ctx.stroke();
-  if (!reduced && !shot.storm) {
+  if (!shot.storm) {
     ctx.globalAlpha = 0.4;
     ctx.strokeStyle = '#fff4c0';
     ctx.lineWidth = 0.75;
@@ -235,7 +234,7 @@ function seeker(
   ctx.fill();
   ctx.stroke();
   dot(ctx, -r * 0.15, -r * 0.25, r * 0.19, '#fffef0');
-  if (!reduced && !shot.storm)
+  if (!shot.storm)
     for (let n = 0; n < 3; n++) {
       const a = now * 0.006 + (n * tau) / 3;
       ctx.save();
@@ -251,7 +250,6 @@ function smallImpact(
   ctx: CanvasRenderingContext2D,
   blast: CombatBlast,
   p: number,
-  reduced: boolean,
 ) {
   const radius = blast.radius * (0.2 + (1 - (1 - p) ** 3));
   ctx.save();
@@ -274,7 +272,7 @@ function smallImpact(
       );
       ctx.stroke();
     }
-    for (let n = 0; n < (reduced ? 4 : 9); n++) {
+    for (let n = 0; n < 9; n++) {
       const a = n * 2.399,
         travel = radius * (0.65 + (n % 3) * 0.16);
       ctx.save();
@@ -300,7 +298,7 @@ function smallImpact(
     ctx.beginPath();
     ctx.ellipse(0, 0, radius, radius * 0.62, -0.5, 0, tau);
     ctx.stroke();
-    for (let n = 0; n < (reduced ? 3 : 7); n++) {
+    for (let n = 0; n < 7; n++) {
       const a = n * 2.399,
         d = radius * (0.55 + (n % 3) * 0.2);
       ctx.save();
@@ -321,7 +319,7 @@ function smallImpact(
       ctx.restore();
     }
   } else {
-    for (let n = 0; n < (reduced ? 4 : 10); n++) {
+    for (let n = 0; n < 10; n++) {
       const a = n * 2.399,
         travel = radius * (0.35 + p * 0.7);
       ctx.save();
@@ -346,12 +344,11 @@ export function paintSproutMagicCircle(
   ctx: CanvasRenderingContext2D,
   aura: StarstormAura,
   now: number,
-  reduced: boolean,
 ) {
   const age = now - aura.start,
     fade = Math.min(clamp(age / 280), clamp((aura.end - now) / 350));
   const radius = aura.size * 1.05;
-  const pulse = reduced ? 0.8 : 0.7 + Math.sin(age * 0.0055) * 0.17;
+  const pulse = 0.7 + Math.sin(age * 0.0055) * 0.17;
   ctx.save();
   ctx.translate(aura.x, aura.y);
   const expand = 0.85 + clamp(age / 300) * 0.15;
@@ -362,7 +359,7 @@ export function paintSproutMagicCircle(
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, tau);
   ctx.stroke();
-  ctx.rotate(reduced ? 0 : age * 0.00028);
+  ctx.rotate(age * 0.00028);
   for (const [r, color, width] of [
     [1, '#c5ffe8', 1.5],
     [0.89, '#96e9d5', 0.7],
@@ -403,8 +400,7 @@ export function paintSproutMagicCircle(
     ctx.save();
     ctx.translate(Math.cos(a) * radius * 1.025, Math.sin(a) * radius * 1.025);
     ctx.rotate(a);
-    ctx.globalAlpha =
-      fade * (0.65 + (reduced ? 0.15 : Math.sin(age * 0.006 + n) * 0.25));
+    ctx.globalAlpha = fade * (0.65 + Math.sin(age * 0.006 + n) * 0.25);
     ctx.fillStyle = '#fff0b8';
     ctx.strokeStyle = '#edfff0';
     ctx.lineWidth = 0.65;
@@ -443,7 +439,6 @@ function nova(
   now: number,
   width: number,
   height: number,
-  reduced: boolean,
 ) {
   if (aura.detonated) return;
   const age = now - aura.start,
@@ -451,7 +446,7 @@ function nova(
   const progress = clamp((age - novaTiming.charge) / novaTiming.spin);
   const angle = aura.angle;
   const radius = aura.size * (0.8 + charge * 0.17);
-  const fade = clamp(age / (reduced ? 300 : 220));
+  const fade = clamp(age / 220);
   ctx.save();
   ctx.translate(aura.x, aura.y);
   if (age >= novaTiming.charge)
@@ -527,7 +522,6 @@ function shockwave(
   now: number,
   width: number,
   height: number,
-  reduced: boolean,
 ) {
   const p = clamp((now - wave.start) / wave.duration);
   const radius = Math.max(1, wave.radius * (1 - (1 - p) ** 3));
@@ -566,26 +560,25 @@ function shockwave(
     ctx.arc(0, 0, radius * r, 0, tau);
     ctx.stroke();
   }
-  if (!reduced)
-    for (let n = 0; n < 36; n++) {
-      const a = n * 2.399,
-        x = Math.cos(a) * radius,
-        y = Math.sin(a) * radius;
-      if (
-        x + wave.x < -8 ||
-        x + wave.x > width + 8 ||
-        y + wave.y < -8 ||
-        y + wave.y > height + 8
-      )
-        continue;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.globalAlpha = fade * 0.95;
-      ctx.fillStyle = n % 2 ? '#fff0c2' : '#e8dfff';
-      star(ctx, 3.5 + (1 - p) * 2.5, a);
-      ctx.fill();
-      ctx.restore();
-    }
+  for (let n = 0; n < 36; n++) {
+    const a = n * 2.399,
+      x = Math.cos(a) * radius,
+      y = Math.sin(a) * radius;
+    if (
+      x + wave.x < -8 ||
+      x + wave.x > width + 8 ||
+      y + wave.y < -8 ||
+      y + wave.y > height + 8
+    )
+      continue;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = fade * 0.95;
+    ctx.fillStyle = n % 2 ? '#fff0c2' : '#e8dfff';
+    star(ctx, 3.5 + (1 - p) * 2.5, a);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 export function paintCompanionCombat(
@@ -594,20 +587,22 @@ export function paintCompanionCombat(
   now: number,
   width: number,
   height: number,
-  reduced = false,
   foreground = ctx,
+  options: {
+    waves?: boolean;
+    buffs?: boolean;
+  } = {},
 ) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  paintCometDashes(ctx, combat.dashes, now, reduced, foreground);
+  paintCometDashes(ctx, combat.dashes, now, foreground);
   for (const aura of combat.auras) {
-    if (aura.kind === 'starstorm')
-      paintSproutMagicCircle(ctx, aura, now, reduced);
-    else nova(ctx, aura, now, width, height, reduced);
+    if (aura.kind === 'starstorm') paintSproutMagicCircle(ctx, aura, now);
+    else nova(ctx, aura, now, width, height);
   }
-  for (const wave of combat.waves)
-    shockwave(ctx, wave, now, width, height, reduced);
+  if (options.waves !== false)
+    paintCombatWaves(ctx, combat.waves, now, width, height);
   for (const shot of combat.attacks) {
     if (now < shot.start) continue;
     if (shot.kind === 'laser') {
@@ -617,23 +612,22 @@ export function paintCompanionCombat(
         now,
         width,
         height,
-        reduced,
       );
       for (const leg of shot.segments?.slice(1) ?? [])
         paintPrismBeam(ctx, leg, shot.size, now);
-    } else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now, reduced);
-    else if (shot.kind === 'seeker') seeker(ctx, shot, now, reduced);
+    } else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now);
+    else if (shot.kind === 'seeker') seeker(ctx, shot, now);
     else water(ctx, shot, now);
   }
   for (const blast of combat.blasts) {
     const p = clamp((now - blast.start) / combatImpactDuration(blast.kind));
     if (p >= 1) continue;
     if (blast.kind === 'dash') {
-      paintDashImpact(ctx, blast, p, reduced);
+      paintDashImpact(ctx, blast, p);
       continue;
     }
     if (blast.kind !== 'seeker') {
-      smallImpact(ctx, blast, p, reduced);
+      smallImpact(ctx, blast, p);
       continue;
     }
     const r = blast.radius * (0.15 + (1 - (1 - p) ** 3));
@@ -672,7 +666,7 @@ export function paintCompanionCombat(
       );
       ctx.stroke();
     }
-    for (let n = 0; n < (reduced ? 5 : 18); n++) {
+    for (let n = 0; n < 18; n++) {
       const a = n * 2.399 + p * 0.2,
         radius = r * (0.75 + (n % 3) * 0.17);
       ctx.globalAlpha = (1 - p) * 0.9;
@@ -693,13 +687,13 @@ export function paintCompanionCombat(
     }
     ctx.restore();
   }
-  paintVerdantShields(ctx, combat.shields, now, reduced);
+  paintVerdantShields(ctx, combat.shields, now);
   for (const aura of combat.auras)
     if (aura.kind === 'nova' && !aura.detonated)
       for (const ray of aura.segments ?? [])
         for (const leg of ray.slice(1))
           paintPrismBeam(ctx, leg, aura.size, now);
-  paintPrismShields(ctx, combat.prisms, now, reduced);
+  paintPrismShields(ctx, combat.prisms, now);
   paintCalculatorWeapons(
     ctx,
     combat.calculators,
@@ -707,9 +701,27 @@ export function paintCompanionCombat(
     now,
     width,
     height,
-    reduced,
     foreground,
   );
-  paintReplicaTransitions(ctx, combat.replicas, now, reduced);
+  paintReplicaTransitions(ctx, combat.replicas, now);
+  if (options.buffs !== false && !combat.buffs.empty)
+    paintEntityBuffs(
+      ctx,
+      combat.buffs,
+      combat.targets.map((a) => ({ ...a, id: combatId(a) })),
+      now,
+    );
   ctx.restore();
+}
+export function paintCombatWaves(
+  ctx: CanvasRenderingContext2D,
+  waves: readonly CombatWave[],
+  now: number,
+  width: number,
+  height: number,
+) {
+  for (const wave of waves)
+    if (wave.kind === 'calculator-death')
+      paintCalculatorDeathWave(ctx, wave, now, width, height);
+    else shockwave(ctx, wave, now, width, height);
 }

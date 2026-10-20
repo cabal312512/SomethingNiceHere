@@ -24,6 +24,7 @@ export const pageEventCasts = {
 
 /** Extra residents belong to the page layer, never to an authored performance's cast. */
 const encounterCasts = {
+  'companion-battle': [...pageEventCasts['companion-battle'], 'calculator'],
   'bring-a-friend': [...pageEventCasts['bring-a-friend'], 'calculator'],
   'endless-chase': [...pageEventCasts['endless-chase'], 'calculator'],
   'brothers-tug': [...pageEventCasts['brothers-tug'], 'calculator'],

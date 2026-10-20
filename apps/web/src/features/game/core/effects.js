@@ -1,7 +1,6 @@
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math, config } from './config.js';
 import { compactLivingParticles } from '../../../lib/particle-buffer';
-
 const { rand, pick, clamp } = math;
 class Effects {
   constructor(maxParticles = config.maxParticles) {
@@ -12,7 +11,6 @@ class Effects {
     this.lines = [];
     this.smears = [];
     this.low = false;
-    this.reduced = false;
     this.shake = 0;
   }
   burst(x, y, color, kind = 'candy', count = 15, power = 1) {
@@ -64,7 +62,7 @@ class Effects {
     if (this.lines.length > 20) this.lines.shift();
   }
   kick(n) {
-    if (!this.reduced) this.shake = Math.min(3, Math.max(n * 0.4, this.shake));
+    this.shake = Math.min(3, Math.max(n * 0.4, this.shake));
   }
   update(dt, h) {
     const drag = Math.exp(-1.4 * dt);
@@ -182,9 +180,7 @@ class Effects {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-
     ctx.restore();
   }
 }
-
 export { Effects };

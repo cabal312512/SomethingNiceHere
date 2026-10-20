@@ -807,13 +807,3 @@
     padding-block: 5px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .workspace-card {
-    animation: none;
-  }
-  .workspace-card,
-  .workspace-return,
-  .workspace-return svg {
-    transition: none;
-  }
-}

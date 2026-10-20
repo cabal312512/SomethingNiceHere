@@ -115,56 +115,54 @@
   transform-box: fill-box;
   transform-origin: center;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .canvas-entry-water-ring {
-    animation: canvas-entry-water-ripple 3.8s ease-in-out infinite;
-  }
-  .canvas-entry-note {
-    animation: canvas-entry-paper-drift 6.4s ease-in-out infinite;
-  }
-  .canvas-entry-leaf {
-    animation: canvas-entry-leaf-sway 5.2s ease-in-out infinite;
-  }
-  .canvas-entry-paint,
-  .canvas-entry-paint-edge {
-    animation: canvas-entry-draw 8s linear infinite;
-  }
-  .canvas-entry-brush {
-    animation: canvas-entry-brush-paint 8s linear infinite;
-  }
-  .canvas-entry-pigment {
-    animation: canvas-entry-pigment-bob 4.8s ease-in-out infinite;
-  }
-  .canvas-entry-pigment.pigment-two {
-    animation-delay: -0.9s;
-  }
-  .canvas-entry-pigment.pigment-three {
-    animation-delay: -1.8s;
-  }
-  .canvas-entry-spark {
-    animation: canvas-entry-spark 4s ease-in-out infinite;
-  }
-  .canvas-entry-spark.spark-two {
-    animation-delay: -1.4s;
-  }
-  .canvas-entry-spark.spark-three {
-    animation-delay: -2.5s;
-  }
-  .canvas-entry-splash {
-    animation: canvas-entry-splash 8s ease-out infinite;
-  }
-  .canvas-entry-splash.splash-two {
-    animation-delay: 0.1s;
-  }
-  .canvas-entry-splash.splash-three {
-    animation-delay: 0.2s;
-  }
-  .canvas-entry:is(:hover, :focus-within) .canvas-entry-note {
-    animation-name: canvas-entry-paper-lift;
-  }
-  .canvas-entry:is(:hover, :focus-within) .canvas-entry-spark {
-    animation-duration: 2.2s;
-  }
+.canvas-entry-water-ring {
+  animation: canvas-entry-water-ripple 3.8s ease-in-out infinite;
+}
+.canvas-entry-note {
+  animation: canvas-entry-paper-drift 6.4s ease-in-out infinite;
+}
+.canvas-entry-leaf {
+  animation: canvas-entry-leaf-sway 5.2s ease-in-out infinite;
+}
+.canvas-entry-paint,
+.canvas-entry-paint-edge {
+  animation: canvas-entry-draw 8s linear infinite;
+}
+.canvas-entry-brush {
+  animation: canvas-entry-brush-paint 8s linear infinite;
+}
+.canvas-entry-pigment {
+  animation: canvas-entry-pigment-bob 4.8s ease-in-out infinite;
+}
+.canvas-entry-pigment.pigment-two {
+  animation-delay: -0.9s;
+}
+.canvas-entry-pigment.pigment-three {
+  animation-delay: -1.8s;
+}
+.canvas-entry-spark {
+  animation: canvas-entry-spark 4s ease-in-out infinite;
+}
+.canvas-entry-spark.spark-two {
+  animation-delay: -1.4s;
+}
+.canvas-entry-spark.spark-three {
+  animation-delay: -2.5s;
+}
+.canvas-entry-splash {
+  animation: canvas-entry-splash 8s ease-out infinite;
+}
+.canvas-entry-splash.splash-two {
+  animation-delay: 0.1s;
+}
+.canvas-entry-splash.splash-three {
+  animation-delay: 0.2s;
+}
+.canvas-entry:is(:hover, :focus-within) .canvas-entry-note {
+  animation-name: canvas-entry-paper-lift;
+}
+.canvas-entry:is(:hover, :focus-within) .canvas-entry-spark {
+  animation-duration: 2.2s;
 }
 @keyframes canvas-entry-water-ripple {
   0%,
@@ -363,13 +361,5 @@
   }
   .canvas-entry-scene {
     inset: 28px -7% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .canvas-entry *,
-  .canvas-entry *::before,
-  .canvas-entry *::after {
-    animation: none !important;
-    transition: none !important;
   }
 }

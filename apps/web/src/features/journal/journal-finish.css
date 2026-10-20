@@ -163,18 +163,16 @@
   border-radius: 1px;
   rotate: 45deg;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .j-charge-radiance > i {
-    animation: j-charge-radiate var(--mote-duration) ease-out var(--mote-delay)
-      infinite;
-  }
-  .j-charge.is-high .j-charge-sparkles > i {
-    animation: j-charge-stream var(--spark-duration) ease-out var(--spark-delay)
-      infinite;
-  }
-  .j-charge.is-high .j-charge-aura {
-    animation: j-charge-sweep 4s ease-in-out infinite;
-  }
+.j-charge-radiance > i {
+  animation: j-charge-radiate var(--mote-duration) ease-out var(--mote-delay)
+    infinite;
+}
+.j-charge.is-high .j-charge-sparkles > i {
+  animation: j-charge-stream var(--spark-duration) ease-out var(--spark-delay)
+    infinite;
+}
+.j-charge.is-high .j-charge-aura {
+  animation: j-charge-sweep 4s ease-in-out infinite;
 }
 @keyframes j-charge-radiate {
   0% {
@@ -490,34 +488,32 @@
   width: 2px;
   height: 2px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .j-charge-fluid > i {
-    animation: j-charge-bubble 5s ease-in-out infinite;
-  }
-  .j-charge-fluid > i:nth-child(2) {
-    animation-delay: -2s;
-  }
-  .j-charge-fluid > i:nth-child(3) {
-    animation-delay: -3.5s;
-  }
-  .j-charge.is-charging .j-charge-body {
-    box-shadow:
-      inset 1px 1px 1px #ffffffb3,
-      0 0 10px #e6ffc445,
-      0 3px 7px #4f8c8120;
-  }
-  .j-charge.is-charging .j-charge-particles i {
-    animation: j-charge-particle 0.7s ease-out;
-  }
-  .j-charge.is-charging .j-charge-particles i:nth-child(2) {
-    animation-name: j-charge-particle-two;
-  }
-  .j-charge.is-charging .j-charge-particles i:nth-child(3) {
-    animation-name: j-charge-particle-three;
-  }
-  .j-capsule-result.has-memory .j-memory-ticket {
-    animation: j-ticket-reveal 0.4s ease-out;
-  }
+.j-charge-fluid > i {
+  animation: j-charge-bubble 5s ease-in-out infinite;
+}
+.j-charge-fluid > i:nth-child(2) {
+  animation-delay: -2s;
+}
+.j-charge-fluid > i:nth-child(3) {
+  animation-delay: -3.5s;
+}
+.j-charge.is-charging .j-charge-body {
+  box-shadow:
+    inset 1px 1px 1px #ffffffb3,
+    0 0 10px #e6ffc445,
+    0 3px 7px #4f8c8120;
+}
+.j-charge.is-charging .j-charge-particles i {
+  animation: j-charge-particle 0.7s ease-out;
+}
+.j-charge.is-charging .j-charge-particles i:nth-child(2) {
+  animation-name: j-charge-particle-two;
+}
+.j-charge.is-charging .j-charge-particles i:nth-child(3) {
+  animation-name: j-charge-particle-three;
+}
+.j-capsule-result.has-memory .j-memory-ticket {
+  animation: j-ticket-reveal 0.4s ease-out;
 }
 @keyframes j-charge-bubble {
   0%,

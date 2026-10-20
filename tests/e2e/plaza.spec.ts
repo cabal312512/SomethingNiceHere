@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash, createDecipheriv } from 'node:crypto';
-
 for (const size of [
   { width: 1440, height: 1000 },
   { width: 1366, height: 768 },
@@ -15,7 +14,7 @@ for (const size of [
     page,
   }) => {
     await page.setViewportSize(size);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.emulateMedia({});
     await page.goto('/?place=plaza');
     await expect(page.locator('.plaza-card')).toHaveCount(7);
     await expect(page.locator('.plaza-little')).toHaveCount(4);
@@ -88,7 +87,6 @@ for (const size of [
     await expect(page.locator('.plaza-grid')).toBeVisible();
   });
 }
-
 async function register(page: Page, suffix: string) {
   const session = await (await page.request.get('/api/session')).json();
   const challenge = await (
@@ -131,7 +129,6 @@ async function register(page: Page, suffix: string) {
   expect(result.status()).toBe(201);
   await page.goto('/?place=relay');
 }
-
 test('square status distinguishes personal invitations, writing, guests and failures; start opens the editor directly', async ({
   page,
 }) => {
@@ -327,7 +324,6 @@ test('square status distinguishes personal invitations, writing, guests and fail
     '有一棒交给你',
   );
 });
-
 test('two registered people pass one story through the real UI, including a pocket return', async ({
   page,
   browser,
@@ -497,7 +493,6 @@ test('two registered people pass one story through the real UI, including a pock
     await context.close();
   }
 });
-
 test('locale switching and pocket return preserve the square', async ({
   page,
 }) => {
@@ -519,7 +514,6 @@ test('locale switching and pocket return preserve the square', async ({
     .click();
   await expect(page.locator('.plaza-grid')).toBeVisible();
 });
-
 test('owner can change relay settings and approve a submitted opening', async ({
   page,
   browser,

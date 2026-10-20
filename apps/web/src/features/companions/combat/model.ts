@@ -32,10 +32,18 @@ export type Combatant = CombatPoint & {
   trueSight?: boolean;
   contact?: CompanionContact;
 };
-export const combatId = (actor: Combatant): CombatId => actor.id ?? actor.kind;
-export const canHit = (team: number, target: Combatant) =>
+/** Passive targets join hit queries without acquiring a companion brain or a fake species. */
+export type CombatObject = Omit<Combatant, 'id' | 'kind'> & {
+  id: CombatId;
+  kind?: never;
+  neutral: true;
+};
+export type CombatTarget = Combatant | CombatObject;
+export const combatId = (actor: CombatTarget): CombatId =>
+  (actor.id ?? actor.kind)!;
+export const canHit = (team: number, target: CombatTarget) =>
   !target.intangible && (target.neutral || target.team !== team);
-export const canAcquire = (self: Combatant, target: Combatant) =>
+export const canAcquire = (self: Combatant, target: CombatTarget) =>
   combatId(self) !== combatId(target) &&
   target.targetable !== false &&
   !target.neutral &&
@@ -108,6 +116,7 @@ export type NovaAura = AuraBase & {
 };
 export type CombatAura = StarstormAura | NovaAura;
 export type CombatWave = CombatPoint & {
+  kind?: 'nova' | 'calculator-death';
   owner: CombatId;
   team: number;
   start: number;
@@ -131,6 +140,7 @@ export const combatKnockback = {
   strike: 22,
   finish: 32,
   wave: 28,
+  deathWave: 42,
   seeker: 24,
   flame: 18,
   limit: 34,

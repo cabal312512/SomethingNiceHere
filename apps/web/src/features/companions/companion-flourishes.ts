@@ -1,7 +1,6 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { CompanionParticle, EffectSample } from './companion-effects';
-import { emitCloudFlight } from './cloud-flight-effects';
-
+import { CloudFlightEffects } from './cloud-flight-effects';
 export type CompanionFlourish = {
   kind:
     | 'water-ribbon'
@@ -33,7 +32,6 @@ type Detail = {
   angle?: number;
 };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-
 /** A separate, short light-particle event, selected by the random scheduler. */
 export function emitCompanionFlourish(
   particles: CompanionParticle[],
@@ -230,33 +228,22 @@ export function emitCompanionFlourish(
       break;
   }
 }
-
 export { paintCompanionFlourish } from './companion-flourish-paint';
-
 /** Each body gets independent occasional events; original accents are untouched.
  * Weak keys also discard the schedule when a scene or companion is removed. */
 export class CompanionFlourishes {
   private next = new WeakMap<object, number>();
-  private flight = new WeakMap<object, number>();
+  private readonly flight = new CloudFlightEffects();
   update(
     particles: CompanionParticle[],
     identity: object,
     kind: CompanionKind,
     sample: EffectSample,
     time: number,
-    reduced = false,
     random: () => number = Math.random,
   ) {
-    if (reduced) return;
-    if (
-      kind === 'cloud' &&
-      sample.flying &&
-      sample.expression !== 'sleepy' &&
-      time >= (this.flight.get(identity) ?? 0)
-    ) {
-      emitCloudFlight(particles, sample, time);
-      this.flight.set(identity, time + 180);
-    }
+    if (kind === 'cloud')
+      this.flight.update(particles, identity, sample, time, random);
     const next = this.next.get(identity);
     if (next === undefined) {
       this.next.set(identity, time + 2200 + random() * 5000);

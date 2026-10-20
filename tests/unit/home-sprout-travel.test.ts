@@ -4,11 +4,10 @@ import {
   HomeSproutTravel,
   type HomeSproutPort,
 } from '../../apps/web/src/features/plaza/world/home-sprout-travel';
-
 const core = { x: 30, y: 110, width: 700, height: 560, blocked: true };
 const game = { x: 800, y: 390, width: 350, height: 180, blocked: true };
 function create() {
-  const world = new PageCompanionWorld(false, () => 0.1, 'home');
+  const world = new PageCompanionWorld(() => 0.1, 'home');
   world.resize(1280, 900, [
     core,
     game,
@@ -37,7 +36,6 @@ const overlapping = (x: number, y: number, radius: number, r: typeof core) =>
   x - radius < r.x + r.width &&
   y + radius > r.y &&
   y - radius < r.y + r.height;
-
 describe('homepage sprout ownership and boundaries', () => {
   it('does not leave during the performance, waits afterwards and can return on a later random decision', () => {
     const { world, port, travel } = create();

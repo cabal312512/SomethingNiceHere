@@ -168,23 +168,21 @@
   background: #fff6dc;
   border-radius: 50%;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .journal-entry-mini-paper {
-    animation: journal-entry-extra-paper 7s ease-in-out -3s infinite;
-  }
-  .journal-entry-sticker {
-    animation: journal-entry-extra-paper 5s ease-in-out -1s infinite;
-  }
-  .journal-entry-blocks > span {
-    animation: journal-entry-toy 5s ease-in-out infinite;
-    transform-origin: 50% 100%;
-  }
-  .journal-entry-blocks > span + span {
-    animation-delay: -2s;
-  }
-  .journal-entry-confetti {
-    animation: journal-entry-bob 6s ease-in-out -2s infinite;
-  }
+.journal-entry-mini-paper {
+  animation: journal-entry-extra-paper 7s ease-in-out -3s infinite;
+}
+.journal-entry-sticker {
+  animation: journal-entry-extra-paper 5s ease-in-out -1s infinite;
+}
+.journal-entry-blocks > span {
+  animation: journal-entry-toy 5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.journal-entry-blocks > span + span {
+  animation-delay: -2s;
+}
+.journal-entry-confetti {
+  animation: journal-entry-bob 6s ease-in-out -2s infinite;
 }
 @keyframes journal-entry-extra-paper {
   0%,
@@ -421,17 +419,15 @@
     translate: 2px 0;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .journal-entry-orbit .j-face-body {
-    animation: journal-entry-bob 5s ease-in-out infinite;
-    transform-origin: 50px 48px;
-  }
-  .journal-entry-sheet {
-    animation: journal-entry-paper 6s ease-in-out -1s infinite;
-  }
-  .journal-entry-spark {
-    animation: journal-entry-bob 4s ease-in-out -2s infinite;
-  }
+.journal-entry-orbit .j-face-body {
+  animation: journal-entry-bob 5s ease-in-out infinite;
+  transform-origin: 50px 48px;
+}
+.journal-entry-sheet {
+  animation: journal-entry-paper 6s ease-in-out -1s infinite;
+}
+.journal-entry-spark {
+  animation: journal-entry-bob 4s ease-in-out -2s infinite;
 }
 @keyframes journal-entry-bob {
   0%,

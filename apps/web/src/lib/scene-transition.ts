@@ -1,11 +1,8 @@
 import { flushSync } from 'react-dom';
-
 let queue: Promise<void> = Promise.resolve();
-
 /** The same glass dissolve is used for room navigation and in-place cards. */
 export function changeGlassScene(
   update: () => void,
-  reduced = false,
   scope: 'scene' | 'cards' = 'scene',
 ) {
   const perform = async () => {
@@ -15,7 +12,7 @@ export function changeGlassScene(
     const fallback =
       scope === 'cards' ? 'scene-card-fallback' : 'scene-fallback';
     try {
-      if (!reduced && typeof document.startViewTransition === 'function') {
+      if (typeof document.startViewTransition === 'function') {
         root.classList.add(switching);
         const transition = document.startViewTransition(() =>
           flushSync(update),
@@ -24,9 +21,9 @@ export function changeGlassScene(
         await transition.updateCallbackDone;
         await transition.finished.catch(() => {});
       } else {
-        if (!reduced) root.classList.add(fallback);
+        root.classList.add(fallback);
         flushSync(update);
-        if (!reduced) await new Promise((resolve) => setTimeout(resolve, 320));
+        await new Promise((resolve) => setTimeout(resolve, 320));
       }
     } finally {
       root.classList.remove(fallback, switching);

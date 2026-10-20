@@ -6,7 +6,6 @@ import type { CompanionKind } from '@snh/contracts/companions';
 import type { CompanionExpression } from './companion-expressions';
 import type { SproutExcursion } from './sprout-behavior';
 export { CompanionFlourishes } from './companion-flourishes';
-
 export type EffectSample = {
   x: number;
   y: number;
@@ -24,7 +23,6 @@ export function paintSproutDash(
   sample: EffectSample,
   state: SproutExcursion,
   time: number,
-  reduced = false,
 ) {
   if (sample.expression === 'sleepy') return;
   if (state.kind !== 'dash' || time < state.start || time >= state.end) return;
@@ -42,7 +40,7 @@ export function paintSproutDash(
   ctx.lineCap = 'round';
   if (progress < 0.32) {
     const t = progress / 0.32;
-    for (let n = 0; n < (reduced ? 3 : 7); n++) {
+    for (let n = 0; n < 7; n++) {
       const phase = (t * 1.45 + n / 7) % 1,
         a = (n * Math.PI * 2) / 7 + 0.22,
         radius = w * (1.65 - phase * 0.92),
@@ -95,7 +93,7 @@ export function paintSproutDash(
     grad.addColorStop(0, '#69dfc400');
     grad.addColorStop(0.5, '#85e5ce52');
     grad.addColorStop(1, '#d9fff0bf');
-    ctx.globalAlpha = alpha * (reduced ? 0.45 : 0.9);
+    ctx.globalAlpha = alpha * 0.9;
     ctx.fillStyle = grad;
     // Two open water ribbons, with narrow tails and softly rounded leading edges.
     for (const side of [-1, 1]) {
@@ -125,7 +123,7 @@ export function paintSproutDash(
       );
       ctx.fill();
     }
-    if (!reduced) {
+    {
       ctx.strokeStyle = grad;
       ctx.lineWidth = Math.max(0.9, w * 0.027);
       for (const side of [-1, 1]) {
@@ -144,7 +142,7 @@ export function paintSproutDash(
   ctx.restore();
   // A single expanding launch ripple stays at the take-off point and fades quickly.
   const sinceLaunch = time - (state.start + (state.end - state.start) * 0.32);
-  if (!reduced && sinceLaunch >= 0 && sinceLaunch < 240) {
+  if (sinceLaunch >= 0 && sinceLaunch < 240) {
     const t = sinceLaunch / 240;
     ctx.save();
     ctx.translate(state.originX ?? sample.x, state.originY ?? sample.y);
@@ -172,13 +170,12 @@ export function paintSproutControl(
   sample: EffectSample,
   time: number,
   strength = 1,
-  reduced = false,
 ) {
   if (strength <= 0) return;
   const rx = Math.max(15, sample.w * 0.75),
     ry = Math.max(11, sample.h * 0.68),
-    turn = reduced ? 0 : time * 0.0023,
-    count = reduced ? 7 : 19;
+    turn = time * 0.0023,
+    count = 19;
   ctx.save();
   ctx.translate(sample.x, sample.y);
   ctx.rotate(sample.angle ?? -0.22);
@@ -214,11 +211,20 @@ export function paintSproutControl(
 }
 export function paintCompanionLink(
   ctx: CanvasRenderingContext2D,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
+  from: {
+    x: number;
+    y: number;
+  },
+  to: {
+    x: number;
+    y: number;
+  },
   time: number,
   color = '#b9ffe6',
-  points?: readonly { x: number; y: number }[],
+  points?: readonly {
+    x: number;
+    y: number;
+  }[],
 ) {
   const sway = Math.sin(time * 0.004) * 3;
   ctx.save();
@@ -257,7 +263,6 @@ export function paintCompanionArrival(
   ctx: CanvasRenderingContext2D,
   sample: EffectSample,
   progress: number,
-  reduced = false,
 ) {
   if (progress <= 0 || progress >= 1) return;
   const t = Math.max(0, Math.min(1, progress)),
@@ -274,7 +279,7 @@ export function paintCompanionArrival(
   ctx.beginPath();
   ctx.arc(0, 0, sample.w * 0.9, 0, Math.PI * 2);
   ctx.fill();
-  for (let n = 0; n < (reduced ? 12 : 38); n++) {
+  for (let n = 0; n < 38; n++) {
     const angle = n * 2.39996 + t * (n % 2 ? 2.6 : -1.8),
       r = radius * (0.4 + (n % 7) / 10),
       x = Math.cos(angle) * r,
@@ -316,7 +321,6 @@ export function paintCompanionArrival(
 export function emitSunExplosion(
   particles: CompanionParticle[],
   sample: EffectSample,
-  reduced: boolean,
   random: () => number = Math.random,
 ) {
   const { x, y, w } = sample;
@@ -325,15 +329,15 @@ export function emitSunExplosion(
     y,
     vx: 0,
     vy: 0,
-    life: reduced ? 350 : 700,
-    max: reduced ? 350 : 700,
+    life: 700,
+    max: 700,
     color: '#ffe0a2',
     size: w * 2.4,
     star: false,
     gravity: 0,
     flare: true,
   });
-  for (let i = 0; i < (reduced ? 1 : 3); i++)
+  for (let i = 0; i < 3; i++)
     particles.push({
       x,
       y,
@@ -351,7 +355,7 @@ export function emitSunExplosion(
       opacity: 0.85,
       gravity: 0,
     });
-  const count = reduced ? 18 : 78;
+  const count = 78;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + (random() - 0.5) * 0.3,
       speed = (100 + random() * 320) * (w / 90);
@@ -377,7 +381,6 @@ export function emitBalloonPop(
   particles: CompanionParticle[],
   sample: EffectSample,
   color: string,
-  reduced = false,
   random: () => number = Math.random,
 ) {
   const still = {
@@ -410,21 +413,12 @@ export function emitBalloonPop(
       opacity: 0.85,
     },
   );
-  emitCompanionBurst(
-    particles,
-    sample.x,
-    sample.y,
-    color,
-    reduced ? 8 : 24,
-    1.2,
-    random,
-  );
+  emitCompanionBurst(particles, sample.x, sample.y, color, 24, 1.2, random);
 }
 export function emitObjectImpact(
   particles: CompanionParticle[],
   sample: EffectSample,
   strength = 1,
-  reduced = false,
   random: () => number = Math.random,
 ) {
   const unit = Math.max(0.6, sample.w / 90),
@@ -462,7 +456,7 @@ export function emitObjectImpact(
       opacity: 0.95,
     },
   );
-  for (let n = 0, count = reduced ? 5 : 13; n < count; n++) {
+  for (let n = 0, count = 13; n < count; n++) {
     const angle =
       Math.PI + (n / (count - 1)) * Math.PI + (random() - 0.5) * 0.2;
     const speed = (60 + random() * 95) * unit * strength;
@@ -509,7 +503,10 @@ export function emitCompanionBurst(
   }
   if (particles.length > 300) particles.splice(0, particles.length - 300);
 }
-export type SproutOrbitState = { next: number; until: number };
+export type SproutOrbitState = {
+  next: number;
+  until: number;
+};
 /** A shared sustained lift: control particles on the passenger, orbit and stars on the caster. */
 export function paintSproutLift(
   ctx: CanvasRenderingContext2D,
@@ -517,10 +514,9 @@ export function paintSproutLift(
   passenger: EffectSample,
   time: number,
   orbit: SproutOrbitState,
-  reduced: boolean,
 ) {
-  paintSproutControl(ctx, passenger, time, 0.9, reduced);
-  if (!reduced) {
+  paintSproutControl(ctx, passenger, time, 0.9);
+  {
     orbit.until = time + 700;
     paintSproutOrbit(ctx, caster, time, orbit);
   }
@@ -586,12 +582,10 @@ export function emitCompanionAccent(
   kind: CompanionKind,
   sample: EffectSample,
   scale: number,
-  reduced = false,
   random: () => number = Math.random,
 ) {
   // Calculator interaction is silent; its materialisation has a separate cue.
   if (kind === 'calculator') return;
-  if (reduced) return;
   const b = sample,
     palettes = {
       pudding: ['#efd39b', '#fff0bc'],
@@ -742,7 +736,10 @@ export function emitSproutTrail(
 /** Short, open streaks stay behind the body; no blur or full-screen flash. */
 export function emitCompanionDash(
   particles: CompanionParticle[],
-  sample: EffectSample & { vx: number; vy: number },
+  sample: EffectSample & {
+    vx: number;
+    vy: number;
+  },
   time: number,
   elapsed: number,
   random: () => number = Math.random,

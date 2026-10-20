@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import type { PageEventId } from '../../apps/web/src/features/companions/page-companions/event-selection';
-
 const make = (event: PageEventId) => {
-  const w = new PageCompanionWorld(false, () => 0.5, 'shared', event);
+  const w = new PageCompanionWorld(() => 0.5, 'shared', event);
   w.resize(1200, 900, [
     { x: 100, y: 300, width: 420, height: 400 },
     { x: 650, y: 240, width: 450, height: 500 },
@@ -14,6 +13,52 @@ const advance = (w: PageCompanionWorld, ms: number) => {
   for (let t = 0; t < ms; t += 16) w.step(0.016);
 };
 describe('quiet shared page events', () => {
+  for (const elapsed of [2000, 7600, 8120, 10000]) {
+    it(`preserves only an already arrived plum when the arrival is interrupted at ${elapsed}ms`, () => {
+      const w = make('bring-a-friend');
+      advance(w, elapsed);
+      const fire = w.actors.find((a) => a.kind === 'ember')!;
+      w.grab('ember', { x: fire.body.x, y: fire.body.y });
+      w.release(true);
+      expect(w.actors.find((a) => a.kind === 'plum')!.visible).toBe(
+        elapsed >= 10000,
+      );
+      advance(w, 20000);
+      expect(w.actors.find((a) => a.kind === 'plum')!.visible).toBe(
+        elapsed >= 10000,
+      );
+      w.dispose();
+    });
+  }
+  for (const kind of ['ember', 'plum'] as const) {
+    for (const heldFor of [64, 1100]) {
+      it(`keeps dragged ${kind} at its released position after a ${heldFor}ms hold`, () => {
+        const w = make('quiet-pair');
+        advance(w, 1000);
+        const actor = w.actors.find((a) => a.kind === kind)!;
+        const originalX = actor.body.x;
+        const drop = { x: originalX < 600 ? 1050 : 150, y: 100 };
+        w.grab(kind, { x: actor.body.x, y: actor.body.y });
+        w.move(drop, 0.016);
+        advance(w, heldFor);
+        expect(actor.body.x).toBeCloseTo(drop.x);
+        w.release(true);
+        w.step(0.016);
+        expect(Math.abs(actor.body.x - drop.x)).toBeLessThan(4);
+        expect(Math.abs(actor.body.x - originalX)).toBeGreaterThan(200);
+        if (heldFor < 850) {
+          expect(w.eventStage).toBe('surprised');
+          expect(w.actors.every((a) => a.expression === 'surprised')).toBe(
+            true,
+          );
+        }
+        advance(w, 1000);
+        expect(w.phase).toBe('roam');
+        expect(w.eventStage).toBe('released');
+        w.dispose();
+      });
+    }
+  }
   for (const event of [
     'lantern-walk',
     'quiet-pair',
@@ -118,7 +163,7 @@ describe('quiet shared page events', () => {
     w.dispose();
   });
   it('reseats a quiet pair when late cards finish laying out', () => {
-    const w = new PageCompanionWorld(false, () => 0.5, 'shared', 'quiet-pair');
+    const w = new PageCompanionWorld(() => 0.5, 'shared', 'quiet-pair');
     w.resize(1200, 900, []);
     w.step(0.016);
     w.resize(1200, 900, [{ x: 100, y: 300, width: 800, height: 500 }]);

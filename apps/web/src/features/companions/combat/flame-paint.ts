@@ -1,17 +1,14 @@
 import type { CombatRay } from './model';
 import { clamp, dot } from './paint-primitives';
-
 const curls = Array.from({ length: 13 }, (_, n) => Math.sin(n * 4.17));
 const motes = Array.from({ length: 56 }, (_, n) => {
   const spread = Math.sin(n * 13.7) * 0.57;
   return { spread, slope: Math.tan(spread), phase: n * 0.618 };
 });
-
 export function paintFlameBreath(
   ctx: CanvasRenderingContext2D,
   shot: CombatRay,
   now: number,
-  reduced: boolean,
 ) {
   const age = now - shot.start,
     fade = Math.min(clamp(age / 120), clamp((shot.duration - age) / 220));
@@ -47,7 +44,7 @@ export function paintFlameBreath(
   ctx.fill();
   ctx.restore();
   // Expanding curls are offset in time, giving a continuous volume of moving hot air.
-  for (let n = 0; n < (reduced ? 5 : 13); n++) {
+  for (let n = 0; n < 13; n++) {
     const p = (age * 0.0021 + n * 0.618) % 1;
     const side = curls[n]!,
       r = shot.size * (0.11 + p * 0.42);
@@ -80,7 +77,7 @@ export function paintFlameBreath(
     ctx.stroke();
     ctx.restore();
   }
-  const count = reduced ? 20 : 56;
+  const count = 56;
   for (let n = 0; n < count; n++) {
     const mote = motes[n]!;
     const p = (age * 0.0028 + mote.phase) % 1;
@@ -123,8 +120,8 @@ export function paintFlameBreath(
     ctx.restore();
   }
   // Narrow curling tongues give the breath a hot core, without a solid cone.
-  for (let n = 0; n < (reduced ? 3 : 7); n++) {
-    const side = n - (reduced ? 1 : 3),
+  for (let n = 0; n < 7; n++) {
+    const side = n - 3,
       length = shot.range * (0.62 + Math.sin(age * 0.019 + n * 2.2) * 0.11),
       tip = side * shot.range * 0.12,
       thick = shot.size * (0.14 + (n % 2) * 0.05);

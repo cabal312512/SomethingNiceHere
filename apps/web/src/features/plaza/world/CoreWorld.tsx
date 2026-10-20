@@ -7,7 +7,6 @@ import {
 } from 'react';
 import type { Locale } from '@snh/contracts';
 import { companionCatalog } from '@snh/contracts/companions';
-import { useReducedMotion } from 'motion/react';
 import { CompanionArt } from '../../companions/CompanionArt';
 import { HabitatArt } from '../../companions/HabitatArt';
 import {
@@ -26,7 +25,6 @@ import { initialPlazaScene } from './scene-visits';
 import { fragmentColors } from './fragment-colors';
 import './core-world.css';
 import '../../companions/companion-chat.css';
-
 const labels: Record<Locale, string> = {
   zh: '互动场景。抓取伙伴和景物可移动，拨动风车叶片可旋转。也可用 Tab 选择物件、方向键或回车互动。',
   en: 'Interactive scene. Drag companions and scenery, or turn the windmill sails. Tab selects an object; arrows or Enter interact.',
@@ -45,7 +43,6 @@ const resetLabels: Record<Locale, string> = {
   ja: '現在の場面をリセット',
   ko: '현재 장면 초기화',
 };
-
 export function CoreWorld({
   locale,
   memory,
@@ -61,7 +58,6 @@ export function CoreWorld({
     canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null),
     pointer = useRef<number | null>(null);
-  const reduced = useReducedMotion();
   const [round, setRound] = useState(0);
   const paused = useRef(suspended);
   paused.current = suspended;
@@ -80,7 +76,6 @@ export function CoreWorld({
       canvas.current,
       (items, height, scene) => setView({ items, height, scene }),
       localeRef.current,
-      !!reduced,
       memory.current.snapshot,
       memory.current.selectedScene ?? initialPlazaScene(),
     );
@@ -96,7 +91,7 @@ export function CoreWorld({
       world.current = null;
       if (engineRef) engineRef.current = null;
     };
-  }, [memory, reduced, round, engineRef]);
+  }, [memory, round, engineRef]);
   useEffect(() => {
     world.current?.setLocale(locale);
   }, [locale]);

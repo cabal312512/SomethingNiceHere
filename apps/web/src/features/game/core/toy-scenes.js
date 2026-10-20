@@ -1,3 +1,4 @@
+import { objectHealth } from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 const { Body } = Physics;
 import { math } from './config.js';
@@ -23,8 +24,8 @@ export function buildCastle(game) {
   ) => {
     const e = game.addRigid(body, material, {
       color,
-      hp: 2.6,
-      maxHp: 2.6,
+      hp: objectHealth.balloon,
+      maxHp: objectHealth.balloon,
       detail: 'castle',
       face: false,
       buildDetail: { role, variant },
@@ -273,8 +274,8 @@ export function buildCarnival(game) {
   const add = (body, color, role, mat = 'candy', variant = 0) => {
     const e = game.addRigid(body, mat, {
       color,
-      hp: 3.5,
-      maxHp: 3.5,
+      hp: objectHealth.clayToy,
+      maxHp: objectHealth.clayToy,
       detail: 'carnival',
       face: false,
       buildDetail: { role, variant },

@@ -12,7 +12,6 @@ import {
 } from '../../companions/companion-effects';
 import { laserTiming } from '../../companions/companion-combat';
 import { paintCompanionLaser } from '../../companions/companion-combat-paint';
-
 type SkyHost = Pick<
   SceneHost,
   | 'height'
@@ -32,13 +31,17 @@ type SkyHost = Pick<
   | 'random'
 > & {
   readonly particles: CompanionParticle[];
-  readonly reduced: boolean;
   held(item: CoreItem): boolean;
   destroy(item: CoreItem): void;
   remove(item: CoreItem): void;
   cancel(): void;
 };
-type Tether = { balloon: string; load: string; offset: number; length: number };
+type Tether = {
+  balloon: string;
+  load: string;
+  offset: number;
+  length: number;
+};
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 const smooth = (v: number) => {
@@ -57,7 +60,6 @@ export function skyLayout(height: number) {
   const h = Math.min(280, height * 0.4);
   return { x: 650, y: height * 0.59, w: 440, h };
 }
-
 /** The sky owns its short performance and physical suspension, never a second physics world. */
 export class SkyDirector {
   private highlight = new HomeTourHighlight();
@@ -109,7 +111,7 @@ export class SkyDirector {
         prop: 'sky-screen',
         w: layout.w,
         h: layout.h,
-        hp: 145,
+        hp: 1160,
         material: 'ceramic',
         color: '#c9ecf7',
       },
@@ -129,7 +131,7 @@ export class SkyDirector {
           prop: 'sky-balloon',
           w: size,
           h: size * 1.2,
-          hp: 38,
+          hp: 304,
           material: 'cloth',
           color: colors[i]!,
         },
@@ -148,7 +150,7 @@ export class SkyDirector {
           prop: 'sky-balloon',
           w: 54,
           h: 65,
-          hp: 38,
+          hp: 304,
           material: 'cloth',
           color,
         },
@@ -162,7 +164,7 @@ export class SkyDirector {
           w: i ? 50 : 42,
           h: i ? 44 : 52,
           variant: i,
-          hp: 65,
+          hp: 520,
           material: 'cloth',
           color: i ? '#f7d797' : '#b8e8df',
         },
@@ -185,7 +187,7 @@ export class SkyDirector {
           prop: 'cloud',
           w,
           h: tall,
-          hp: 100,
+          hp: 800,
           material: 'cloud',
           color: '#e9f8ff',
           expression: 'idle',
@@ -464,7 +466,6 @@ export class SkyDirector {
           t,
           h.dt * 1000,
           t < attack || t > exit,
-          h.reduced,
         );
         if (t >= attack && t < attack + skyTiming.laser) {
           const target = panel?.body ?? { x: layout.x, y: layout.y };
@@ -487,7 +488,6 @@ export class SkyDirector {
               h.particles,
               { ...panel.body, w: panel.w, h: panel.h },
               2.2,
-              h.reduced,
               h.random,
             );
             h.destroy(panel);
@@ -526,8 +526,7 @@ export class SkyDirector {
       ctx.stroke();
     }
     ctx.restore();
-    if (this.beam)
-      paintCompanionLaser(ctx, this.beam, h.time, 1000, h.height, h.reduced);
+    if (this.beam) paintCompanionLaser(ctx, this.beam, h.time, 1000, h.height);
   }
   dispose() {
     this.highlight.clear();

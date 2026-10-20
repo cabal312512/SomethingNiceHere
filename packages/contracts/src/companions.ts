@@ -1,3 +1,8 @@
+import {
+  companionAttributes,
+  objectHealth,
+  sceneProtection,
+} from './entity-attributes';
 import { z } from 'zod';
 import { journalDaySchema } from './journal';
 
@@ -18,6 +23,16 @@ export const companionKinds = [
   'calculator',
 ] as const;
 export type CompanionKind = (typeof companionKinds)[number];
+/** Derived view retained for callers displaying base defense; never a second tuning table. */
+export const companionDefense: Readonly<Record<CompanionKind, number>> =
+  Object.freeze(
+    Object.fromEntries(
+      Object.entries(companionAttributes).map(([kind, value]) => [
+        kind,
+        value.defense,
+      ]),
+    ) as Record<CompanionKind, number>,
+  );
 /** Speech is a species rule, including authored lines and interaction reactions. */
 export function companionCanSpeak(kind: CompanionKind) {
   return kind !== 'calculator';
@@ -45,7 +60,7 @@ export const companionCatalog = {
     weight: 2,
     personality: '好奇 · 自由',
     description: '两片叶子的水滴。会飞、会悬浮，也会落下来弹跳。',
-    hp: 100000,
+    hp: companionAttributes.sprout.hp,
     rare: true,
   },
   pudding: {
@@ -55,7 +70,7 @@ export const companionCatalog = {
     weight: 15,
     personality: '慢性子 · 黏人',
     description: '软软的一小团，喜欢挨着你。',
-    hp: 680,
+    hp: companionAttributes.pudding.hp,
     rare: false,
   },
   ember: {
@@ -65,7 +80,7 @@ export const companionCatalog = {
     weight: 12,
     personality: '热情 · 坐不住',
     description: '一开心就蹦得很高，头顶的火苗会跟着晃。',
-    hp: 820,
+    hp: companionAttributes.ember.hp,
     rare: false,
   },
   cloud: {
@@ -75,7 +90,7 @@ export const companionCatalog = {
     weight: 12,
     personality: '温和 · 爱发呆',
     description: '飞得最慢的小云。睡着会冒出 zzz，碰一下或被撞到就醒。',
-    hp: 600,
+    hp: companionAttributes.cloud.hp,
     rare: false,
   },
   pebble: {
@@ -85,7 +100,7 @@ export const companionCatalog = {
     weight: 14,
     personality: '哥哥 · 稳重',
     description: '圆圆的石头哥哥，总想站得稳一点。',
-    hp: 1000,
+    hp: companionAttributes.pebble.hp,
     rare: false,
   },
   tide: {
@@ -95,7 +110,7 @@ export const companionCatalog = {
     weight: 14,
     personality: '弟弟 · 调皮',
     description: '和团团长得很像，头发却总朝另一边翘。',
-    hp: 950,
+    hp: companionAttributes.tide.hp,
     rare: false,
   },
   moss: {
@@ -105,7 +120,7 @@ export const companionCatalog = {
     weight: 13,
     personality: '安静 · 爱晒太阳',
     description: '戴着斑点小帽子，喜欢晒太阳，走累了就歇一会儿。',
-    hp: 740,
+    hp: companionAttributes.moss.hp,
     rare: false,
   },
   plum: {
@@ -115,7 +130,7 @@ export const companionCatalog = {
     weight: 11,
     personality: '害羞 · 爱整洁',
     description: '被点到时会脸红，头上的叶结也会缩一下。',
-    hp: 650,
+    hp: companionAttributes.plum.hp,
     rare: false,
   },
   comet: {
@@ -125,7 +140,7 @@ export const companionCatalog = {
     weight: 5,
     personality: '机灵 · 爱冒险',
     description: '灵活的小星星。会绕飞、急转、突然加速和粒子传送。',
-    hp: 780,
+    hp: companionAttributes.comet.hp,
     rare: false,
   },
   lantern: {
@@ -135,7 +150,7 @@ export const companionCatalog = {
     weight: 3,
     personality: '开朗 · 夜猫子',
     description: '肚子里亮着一盏小灯，落地时会闪一下。',
-    hp: 860,
+    hp: companionAttributes.lantern.hp,
     rare: false,
   },
   calculator: {
@@ -146,7 +161,7 @@ export const companionCatalog = {
     personality: '严肃 · 悬停',
     description:
       '不会说话的小计算器，只用屏幕里的眼神回应。靠蓝色推进光悬浮，不会自行游走。',
-    hp: 1100,
+    hp: companionAttributes.calculator.hp,
     rare: false,
   },
 } as const;
@@ -164,6 +179,50 @@ export const legacyCompanionHP: Record<CompanionKind, number> = {
   lantern: 16000,
   calculator: 18000,
 };
+/** Historical snapshots used only for one-time persistence migration. */
+export const habitatV2Health: Record<CompanionKind, number> = {
+  sprout: 100000,
+  pudding: 680,
+  ember: 820,
+  cloud: 600,
+  pebble: 1000,
+  tide: 950,
+  moss: 740,
+  plum: 650,
+  comet: 780,
+  lantern: 860,
+  calculator: 1100,
+};
+/** Frozen v3 balance, only for preserving remaining HP when loading older saves. */
+const habitatV3Health: Record<CompanionKind, number> = {
+  sprout: 3200,
+  pudding: 2600,
+  ember: 3000,
+  cloud: 6800,
+  pebble: 3800,
+  tide: 3600,
+  moss: 2800,
+  plum: 2500,
+  comet: 3000,
+  lantern: 2900,
+  calculator: 4800,
+};
+export const habitatVitalityVersion = 4;
+function habitatMaxHP(kind: CompanionKind, version?: number) {
+  return version === habitatVitalityVersion
+    ? companionAttributes[kind].hp
+    : version === 3
+      ? habitatV3Health[kind]
+      : version === 2
+        ? habitatV2Health[kind]
+        : legacyCompanionHP[kind];
+}
+const oldObjectHealth = {
+  house: 240,
+  tree: 220,
+  flower: 180,
+  machine: 440,
+} as const;
 export const sproutTints = [
   { main: '#53ddc4', shade: '#258aa6' },
   { main: '#65d7de', shade: '#408eae' },
@@ -180,7 +239,16 @@ export const companionSchema = z
   .object({
     id: z.string().uuid(),
     kind: z.enum(companionKinds),
-    hp: z.number().int().min(0).max(100000),
+    hp: z
+      .number()
+      .int()
+      .min(0)
+      .max(
+        Math.max(
+          ...Object.values(legacyCompanionHP),
+          ...Object.values(companionAttributes).map((stats) => stats.hp),
+        ),
+      ),
     ...pose,
   })
   .strict();
@@ -191,7 +259,19 @@ export const habitatObjectSchema = z
     kind: z.enum(['house', 'tree', 'flower', 'piece']),
     source: z.enum(['house', 'tree', 'flower', 'machine']),
     part: z.number().int().min(0).max(7),
-    hp: z.number().int().min(0).max(240),
+    hp: z
+      .number()
+      .int()
+      .min(0)
+      .max(
+        Math.max(
+          objectHealth.house,
+          objectHealth.tree,
+          objectHealth.flower,
+          objectHealth.machine,
+          ...Object.values(oldObjectHealth),
+        ),
+      ),
     ...pose,
   })
   .strict();
@@ -200,11 +280,20 @@ export const habitatStateSchema = z
   .object({
     generation: z.string().uuid(),
     draws: z.number().int().min(0).max(5),
-    vitalityVersion: z.literal(2).optional(),
+    vitalityVersion: z
+      .union([z.literal(2), z.literal(3), z.literal(4)])
+      .optional(),
     members: z.array(companionSchema).max(5),
     objects: z.array(habitatObjectSchema).max(24),
     machine: z
-      .object({ hp: z.number().int().min(0).max(440), ...pose })
+      .object({
+        hp: z
+          .number()
+          .int()
+          .min(0)
+          .max(Math.max(objectHealth.machine, oldObjectHealth.machine)),
+        ...pose,
+      })
       .strict()
       .optional(),
   })
@@ -216,13 +305,25 @@ export const habitatStateSchema = z
         new Set(v.members.map((m) => m.kind)).size === v.members.length) &&
       new Set(v.members.map((m) => m.id)).size === v.members.length &&
       new Set(v.objects.map((o) => o.id)).size === v.objects.length &&
+      (v.machine?.hp ?? 0) <=
+        ((v.vitalityVersion ?? 0) >= 3
+          ? objectHealth.machine
+          : oldObjectHealth.machine) &&
+      v.objects.every((o) =>
+        o.kind === 'piece'
+          ? o.hp === 0
+          : o.hp <=
+            ((v.vitalityVersion ?? 0) >= 3
+              ? objectHealth[o.source]
+              : oldObjectHealth[o.source]),
+      ) &&
       v.members.every(
         (m) =>
-          m.hp <=
-            (v.vitalityVersion === 2
-              ? companionCatalog[m.kind].hp
-              : legacyCompanionHP[m.kind]) &&
-          (m.kind !== 'sprout' || m.hp === companionCatalog.sprout.hp),
+          m.hp <= habitatMaxHP(m.kind, v.vitalityVersion) &&
+          (!(sceneProtection.habitat as readonly CompanionKind[]).includes(
+            m.kind,
+          ) ||
+            m.hp === habitatMaxHP(m.kind, v.vitalityVersion)),
       ),
     { message: 'INVALID_HABITAT' },
   );
@@ -275,16 +376,16 @@ export function emptyHabitat(): HabitatState {
   return {
     generation: crypto.randomUUID(),
     draws: 0,
-    vitalityVersion: 2,
+    vitalityVersion: habitatVitalityVersion,
     members: [],
-    machine: { hp: 440, x: 240, y: 280, angle: 0 },
+    machine: { hp: objectHealth.machine, x: 240, y: 280, angle: 0 },
     objects: [
       {
         id: 'house',
         kind: 'house',
         source: 'house',
         part: 0,
-        hp: 240,
+        hp: objectHealth.house,
         x: 465,
         y: 900,
         angle: 0,
@@ -294,7 +395,7 @@ export function emptyHabitat(): HabitatState {
         kind: 'tree',
         source: 'tree',
         part: 0,
-        hp: 220,
+        hp: objectHealth.tree,
         x: 795,
         y: 875,
         angle: 0,
@@ -304,7 +405,7 @@ export function emptyHabitat(): HabitatState {
         kind: 'flower',
         source: 'flower',
         part: 0,
-        hp: 180,
+        hp: objectHealth.flower,
         x: 610,
         y: 930,
         angle: 0,
@@ -323,26 +424,34 @@ export function normalizeHabitatState(value: HabitatState): HabitatState {
     return true;
   });
   state.draws = state.members.length;
-  if (state.vitalityVersion !== 2) {
-    state.members = state.members.map((m) =>
-      m.kind === 'sprout'
-        ? m
-        : {
-            ...m,
-            hp:
-              m.hp === 0
-                ? 0
-                : Math.max(
-                    1,
-                    Math.round(
-                      (m.hp / legacyCompanionHP[m.kind]) *
-                        companionCatalog[m.kind].hp,
-                    ),
-                  ),
-          },
-    );
-    state.vitalityVersion = 2;
+  if (state.vitalityVersion !== habitatVitalityVersion) {
+    const migrate = (hp: number, from: number, to: number) =>
+      hp === 0 ? 0 : Math.min(to, Math.max(1, Math.round((hp / from) * to)));
+    state.members = state.members.map((m) => ({
+      ...m,
+      hp: migrate(
+        m.hp,
+        habitatMaxHP(m.kind, state.vitalityVersion),
+        companionAttributes[m.kind].hp,
+      ),
+    }));
+    if ((state.vitalityVersion ?? 0) < 3) {
+      state.objects = state.objects.map((o) => ({
+        ...o,
+        hp:
+          o.kind === 'piece'
+            ? 0
+            : migrate(o.hp, oldObjectHealth[o.source], objectHealth[o.source]),
+      }));
+      if (state.machine)
+        state.machine.hp = migrate(
+          state.machine.hp,
+          oldObjectHealth.machine,
+          objectHealth.machine,
+        );
+    }
+    state.vitalityVersion = habitatVitalityVersion;
   }
-  state.machine ??= { hp: 440, x: 240, y: 280, angle: 0 };
+  state.machine ??= { hp: objectHealth.machine, x: 240, y: 280, angle: 0 };
   return state;
 }

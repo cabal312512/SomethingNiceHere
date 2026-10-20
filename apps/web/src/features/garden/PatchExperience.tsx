@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel } from '../../lib/choices';
 import { uiCopy } from '../../lib/ui-copy';
@@ -7,13 +7,11 @@ import { Icon } from '../../components/Icon';
 import { ContentTitle } from '../../components/ContentTitle';
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
-
 function PatchBoard({
   state,
   onReport,
 }: Pick<ExperienceProps, 'state' | 'onReport'>) {
   const [opened, setOpened] = useState(false);
-  const reduced = useReducedMotion();
   const { item, v } = state;
   if (!item) return <EmptyState state={state} />;
   return (
@@ -59,7 +57,7 @@ function PatchBoard({
               className="patch-wrapper"
               key="wrapped"
               initial={{ opacity: 1 }}
-              exit={{ opacity: 0, rotateY: reduced ? 0 : -60, scale: 0.9 }}
+              exit={{ opacity: 0, rotateY: -60, scale: 0.9 }}
               transition={{ duration: 0.3 }}
             >
               <button
@@ -92,8 +90,8 @@ function PatchBoard({
               className="patch-recipe"
               initial={{
                 opacity: 0,
-                rotateY: reduced ? 0 : 12,
-                y: reduced ? 0 : 12,
+                rotateY: 12,
+                y: 12,
               }}
               animate={{ opacity: 1, rotateY: 0, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -136,7 +134,6 @@ function PatchBoard({
     </div>
   );
 }
-
 export function PatchExperience({
   state,
   onCompose,

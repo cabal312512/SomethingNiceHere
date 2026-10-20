@@ -15,7 +15,6 @@ import {
 import { outsideScenes } from '../../apps/web/src/features/companions/page-companions/obstacles';
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import { CompanionFlourishes } from '../../apps/web/src/features/companions/companion-flourishes';
-
 describe('frontend responsibility boundaries', () => {
   it('turns a roaming cloud away from a scene card and a screen edge without waking sleepers', () => {
     for (const obstacle of [true, false]) {
@@ -42,12 +41,7 @@ describe('frontend responsibility boundaries', () => {
     }
   });
   it('lets the chasing cloud show different reactions while the chase remains endless', () => {
-    const world = new PageCompanionWorld(
-      false,
-      () => 0.6,
-      'shared',
-      'endless-chase',
-    );
+    const world = new PageCompanionWorld(() => 0.6, 'shared', 'endless-chase');
     world.resize(1200, 800, []);
     const faces = new Set<string>();
     for (let n = 0; n < 1100; n++) {
@@ -60,12 +54,12 @@ describe('frontend responsibility boundaries', () => {
     expect(world.phase).toBe('intro');
     world.dispose();
   });
-  it('keeps cloud wind crisp and short rather than stacking a long history of overlapping strokes', () => {
+  it('keeps cloud spray bounded and clears it after flight stops', () => {
     const scheduler = new CompanionFlourishes(),
       particles: CompanionParticle[] = [],
       identity = {};
     let peak = 0;
-    for (let t = 0; t < 1600; t += 16) {
+    for (let t = 0; t < 1900; t += 16) {
       scheduler.update(
         particles,
         identity,
@@ -81,7 +75,6 @@ describe('frontend responsibility boundaries', () => {
           expression: 'content',
         },
         t,
-        false,
         () => 0.9,
       );
       advanceCompanionParticles(particles, 16);
@@ -89,10 +82,10 @@ describe('frontend responsibility boundaries', () => {
         (p) => p.flourish?.kind === 'cloud-flight' && p.life > 0,
       );
       peak = Math.max(peak, wind.length);
-      if (t > 1400) expect(wind).toHaveLength(0);
+      if (t > 1600) expect(wind).toHaveLength(0);
     }
     expect(peak).toBeGreaterThan(0);
-    expect(peak).toBeLessThanOrEqual(4);
+    expect(peak).toBeLessThanOrEqual(48);
   });
   it('shields the threatened unprotected instance when two allies share the same species', () => {
     const actor = (
@@ -113,7 +106,6 @@ describe('frontend responsibility boundaries', () => {
       [first, second, leaf, enemy],
       combat,
       10,
-      false,
     );
     expect(combat.shields.active.map((s) => s.target)).toEqual([
       'star-one',

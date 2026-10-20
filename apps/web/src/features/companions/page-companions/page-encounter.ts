@@ -4,6 +4,8 @@ import {
   type CompanionKind,
 } from '@snh/contracts/companions';
 import { CombatSession } from '../combat/session';
+import { CombatAftermath } from '../combat/aftermath';
+import { paintEntityBuffs } from '../../entities/buff-paint';
 import { CombatVitality } from '../combat/vitality';
 import { type Combatant, type CombatPoint } from '../combat/model';
 import { paintCompanionCombat } from '../companion-combat-paint';
@@ -20,7 +22,6 @@ import { clearCalculatorWeapon } from '../calculator-weapon';
 import type { PageActor } from './world';
 import { canCompanionAttack } from '../combat/battle-attributes';
 import { GroundCompanionMotion } from '../ground-behavior';
-
 export const pageEncounterTiming = {
   interval: 120000,
   chance: 0.05,
@@ -31,7 +32,6 @@ export type EncounterFrame = {
   dt: number;
   width: number;
   height: number;
-  reduced: boolean;
   actors: readonly PageActor[];
   held?: object;
   particles: CompanionParticle[];
@@ -47,11 +47,12 @@ export type EncounterFrame = {
     kind?: CompanionKind,
   ): CombatPoint;
 };
-
 /** Ambient encounters own only battle lifetime; existing page adapters retain actor identity. */
 export class PageEncounter {
   readonly vitality = new CombatVitality();
   private session = new CombatSession(this.vitality);
+  private readonly aftermath = new CombatAftermath();
+  private buffActors: readonly PageActor[] = [];
   private nextCheck = Infinity;
   private armed = false;
   private controlled = new Set<PageActor>();
@@ -84,8 +85,9 @@ export class PageEncounter {
     this.armed = true;
     this.nextCheck = now + pageEncounterTiming.interval;
   }
-  private end() {
-    this.session.stop();
+  private end(now = 0, fade = false) {
+    if (fade) this.aftermath.retain(this.session, now);
+    else this.session.stop();
     this.session = new CombatSession(this.vitality);
     this.fighting = false;
     for (const a of this.controlled) this.groundMotion.reset(a.body);
@@ -96,6 +98,15 @@ export class PageEncounter {
     this.orbit.until = 0;
   }
   private retire(actor: PageActor, f: EncounterFrame) {
+    if (actor.kind === 'calculator')
+      this.combat.detonateCalculator(
+        this.sample(actor),
+        f.time,
+        f.actors.filter((a) => a.visible).map((a) => this.sample(a)),
+        f,
+        f.particles,
+        f.random,
+      );
     actor.visible = false;
     actor.hitUntil = 0;
     clearCalculatorWeapon(actor.body);
@@ -104,17 +115,20 @@ export class PageEncounter {
       actor.body.x,
       actor.body.y,
       companionCatalog[actor.kind].color,
-      f.reduced ? 8 : 28,
+      28,
       1.7,
       f.random,
     );
-    this.combat.retireEntity(actor.kind);
+    if (actor.kind !== 'calculator') this.combat.retireEntity(actor.kind);
   }
   get combat() {
     return this.session.combat;
   }
   get battling() {
     return this.fighting;
+  }
+  get foregroundActive() {
+    return this.fighting || this.aftermath.active;
   }
   controls(actor: PageActor) {
     return this.controlled.has(actor);
@@ -143,23 +157,24 @@ export class PageEncounter {
     calc.reactionUntil = 0;
     this.arrivalFlash = false;
     this.peaceful = false;
-    emitCalculatorArrival(
-      f.particles,
-      { ...point, w: calc.size, h: calc.size },
-      f.reduced,
-    );
+    emitCalculatorArrival(f.particles, {
+      ...point,
+      w: calc.size,
+      h: calc.size,
+    });
     return true;
   }
   /** Scene handoffs revive the cohort without reviving a defeated intruder. */
   resetCohort(actors: readonly PageActor[]) {
     this.end();
+    this.aftermath.clear();
     for (const a of actors)
       if (a.kind !== 'calculator') this.vitality.forget(a.kind);
   }
   interrupt(f: EncounterFrame) {
     if (!this.fighting) return false;
     this.peaceful = true;
-    this.end();
+    this.end(f.time, true);
     for (const a of f.actors) {
       if (!a.visible) continue;
       clearCalculatorWeapon(a.body);
@@ -174,6 +189,29 @@ export class PageEncounter {
   }
   step(f: EncounterFrame) {
     if (!this.armed) return;
+    this.buffActors = f.actors;
+    if (!this.fighting && !this.aftermath.active) this.vitality.step(f.time);
+    if (this.aftermath.active) {
+      const living = f.actors.filter(
+        (a) => a.visible && this.vitality.alive(a.kind),
+      );
+      const impulses = this.aftermath.step(
+        living.map((a) => this.sample(a)),
+        f.time,
+        f.particles,
+        f.random,
+      );
+      for (const a of living) {
+        const impulse = impulses.get(a.kind);
+        if (impulse && a.body !== f.held) {
+          a.body.vx += impulse.x;
+          a.body.vy += impulse.y;
+          a.expression = 'hurt';
+          a.reactionUntil = f.time + 420;
+          a.hitUntil = f.time + 150;
+        }
+      }
+    }
     this.controlled.clear();
     if (f.time >= this.nextCheck) {
       this.nextCheck = f.time + pageEncounterTiming.interval;
@@ -184,7 +222,7 @@ export class PageEncounter {
       if (a.visible && !this.vitality.alive(a.kind)) this.retire(a, f);
     const calc = f.actors.find((a) => a.kind === 'calculator');
     if (!calc?.visible) {
-      if (this.fighting) this.end();
+      if (this.fighting || this.combat.waves.length) this.end(f.time, true);
       return;
     }
     if (f.time < (calc.appearAt ?? 0)) return;
@@ -193,7 +231,6 @@ export class PageEncounter {
       emitCalculatorArrivalPulse(
         f.particles,
         { ...calc.body, w: calc.size, h: calc.size },
-        f.reduced,
         f.random,
       );
     }
@@ -203,7 +240,7 @@ export class PageEncounter {
     );
     if (present.length < 2) {
       if (this.fighting) {
-        this.end();
+        this.end(f.time, true);
         for (const a of present) {
           a.hitUntil = 0;
           a.body.vx = a.body.vy = 0;
@@ -226,18 +263,7 @@ export class PageEncounter {
         !defaultFlyingCompanions.includes(a.kind)
       )
         this.groundActors.add(a.kind);
-    const samples: Combatant[] = present.map((a) => ({
-      id: a.kind,
-      kind: a.kind,
-      visualKey: a.body,
-      x: a.body.x,
-      y: a.body.y,
-      vx: a.body.vx,
-      vy: a.body.vy,
-      size: a.size,
-      contact: a.contact,
-      team: a.kind === 'calculator' ? 1 : 0,
-    }));
+    const samples = present.map((a) => this.sample(a));
     this.vitality.statuses.grantInvulnerability('sprout', 'page-encounter');
     this.session.step(
       samples,
@@ -246,7 +272,6 @@ export class PageEncounter {
       {
         width: f.width,
         height: f.height,
-        reduced: f.reduced,
         project: f.project,
         navigate: f.navigate,
         held: present.find((a) => a.body === f.held)?.kind,
@@ -271,7 +296,6 @@ export class PageEncounter {
             f.dt,
             f.width,
             f.supports?.(a) ?? false,
-            f.reduced,
             f.random,
           );
           const impulse = this.combat.takeImpulse(a.kind);
@@ -307,23 +331,45 @@ export class PageEncounter {
       this.caster = this.passenger = undefined;
       this.lifted.clear();
     }
-    if (!calc.visible) this.end();
+    if (!calc.visible) this.end(f.time, true);
+  }
+  private sample(a: PageActor): Combatant {
+    return {
+      id: a.kind,
+      kind: a.kind,
+      visualKey: a.body,
+      x: a.body.x,
+      y: a.body.y,
+      vx: a.body.vx,
+      vy: a.body.vy,
+      size: a.size,
+      contact: a.contact,
+      team: a.kind === 'calculator' ? 1 : 0,
+    };
   }
   paint(
     ctx: CanvasRenderingContext2D,
-    f: { time: number; width: number; height: number; reduced: boolean },
+    f: {
+      time: number;
+      width: number;
+      height: number;
+    },
     front?: CanvasRenderingContext2D,
   ) {
-    if (this.fighting)
-      paintCompanionCombat(
+    this.aftermath.paint(ctx, f.time, f.width, f.height, front);
+    if (!this.vitality.buffs.empty)
+      paintEntityBuffs(
         ctx,
-        this.combat,
+        this.vitality.buffs,
+        this.buffActors
+          .filter((a) => a.visible)
+          .map((a) => ({ id: a.kind, x: a.body.x, y: a.body.y, size: a.size })),
         f.time,
-        f.width,
-        f.height,
-        f.reduced,
-        front,
       );
+    if (this.fighting)
+      paintCompanionCombat(ctx, this.combat, f.time, f.width, f.height, front, {
+        buffs: false,
+      });
     if (this.caster && this.passenger)
       paintSproutLift(
         ctx,
@@ -335,11 +381,12 @@ export class PageEncounter {
         },
         f.time,
         this.orbit,
-        f.reduced,
       );
   }
   dispose() {
+    this.aftermath.clear();
     this.session.stop();
+    this.buffActors = [];
     this.vitality.clear();
     for (const a of this.controlled) this.groundMotion.reset(a.body);
     this.controlled.clear();

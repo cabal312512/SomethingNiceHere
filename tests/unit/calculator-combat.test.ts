@@ -14,7 +14,6 @@ import {
 import { PrismShields } from '../../apps/web/src/features/companions/combat/prism-shields';
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import { turnCalculatorWeapon } from '../../apps/web/src/features/companions/calculator-weapon';
-
 const actor = (
   kind: Combatant['kind'],
   x: number,
@@ -96,7 +95,7 @@ describe('calculator combat policies', () => {
     const calc = { ...actor('calculator', 600, 1), visualKey: {} };
     const star = actor('comet', 100, 0);
     combat.request('electric-burst', calc, star, 0);
-    combat.step(1 / 60, 0, [calc, star], [], () => 0.9, false, bounds);
+    combat.step(1 / 60, 0, [calc, star], [], () => 0.9, bounds);
     const flash = combat.calculators.units.get('calculator')!.bolts.flashes[0]!;
     expect(flash.source).toEqual({ x: flash.x, y: flash.y });
     expect(Math.hypot(flash.x - calc.x, flash.y - calc.y)).toBeCloseTo(
@@ -134,7 +133,6 @@ describe('calculator combat policies', () => {
         [star, shield, friend, neutral],
         [],
         () => 0.5,
-        false,
         bounds,
       );
       const ray = c.attacks[0]!;
@@ -148,7 +146,7 @@ describe('calculator combat policies', () => {
       expect(c.feedback('pudding', 600)).not.toBe('hurt');
       expect(c.feedback('tide', 600)).toBe('hurt');
       star.team = 1;
-      c.step(0.016, 1100, [star, shield, friend], [], () => 0.5, false, bounds);
+      c.step(0.016, 1100, [star, shield, friend], [], () => 0.5, bounds);
       expect(ray.segments).toHaveLength(1);
       expect(c.feedback('comet', 1100)).not.toBe('hurt');
     });
@@ -163,7 +161,7 @@ describe('calculator combat policies', () => {
       },
       body = actor('calculator', 600, 1);
     c.request('laser', star, ghost, 0);
-    c.step(0.016, 600, [star, ghost, body], [], () => 0.5, false, bounds);
+    c.step(0.016, 600, [star, ghost, body], [], () => 0.5, bounds);
     expect(c.feedback('echo', 600)).not.toBe('hurt');
     expect(c.feedback('calculator', 600)).toBe('hurt');
   });
@@ -177,7 +175,7 @@ describe('calculator combat policies', () => {
       let pushed = false,
         locked = false;
       for (let now = 0; now < 4400; now += 16) {
-        c.step(0.016, now, [calc, star], [], () => 0.5, false, bounds);
+        c.step(0.016, now, [calc, star], [], () => 0.5, bounds);
         const u = c.calculators.units.get('calculator')!;
         for (const flash of u.bolts.flashes) starts.add(flash.start);
         pushed ||= !!c.takeImpulse('comet');
@@ -201,7 +199,7 @@ describe('calculator combat policies', () => {
     c.request('electric-burst', shooter, shield, 0);
     let reflected = false;
     for (let now = 0; now < 1500; now += 16) {
-      c.step(0.016, now, [shooter, shield], [], () => 0.5, false, bounds);
+      c.step(0.016, now, [shooter, shield], [], () => 0.5, bounds);
       reflected ||= c.calculators.units
         .get('hostile')!
         .bolts.bolts.some((b) => b.owner === 'echo' && b.team === 1);
@@ -251,12 +249,7 @@ describe('calculator combat policies', () => {
   it('keeps the nonlethal ambush bounded during long combat and cleans every skill on interaction', () => {
     let seed = 42;
     const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-    const w = new PageCompanionWorld(
-      false,
-      random,
-      'shared',
-      'calculator-ambush',
-    );
+    const w = new PageCompanionWorld(random, 'shared', 'calculator-ambush');
     w.resize(1200, 800, []);
     for (let n = 0; n < 4200; n++) {
       w.step(1 / 60);

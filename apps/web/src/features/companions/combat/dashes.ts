@@ -279,6 +279,17 @@ export class CometDashes {
   private remove(dash: DashStrike) {
     this.active.splice(this.active.indexOf(dash), 1);
   }
+  retire(id: CombatId) {
+    for (let n = this.active.length - 1; n >= 0; n--)
+      if (this.active[n]!.owner === id || this.active[n]!.target === id)
+        this.active.splice(n, 1);
+  }
+  cease(now: number) {
+    for (const dash of this.active) {
+      dash.phase = 'finish';
+      dash.phaseAt = now;
+    }
+  }
   clear() {
     this.active.length = this.traces.length = 0;
   }

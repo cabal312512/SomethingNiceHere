@@ -1,7 +1,6 @@
 import type { CompanionExpression } from './CompanionArt';
 import type { CompanionParticle } from './companion-effects';
 import { emitCometBlink, emitCometTrail } from './comet-effects';
-
 export type FlightBody = {
   x: number;
   y: number;
@@ -16,11 +15,23 @@ export type FlightSpace = {
   width: number;
   height: number;
   floor: number;
-  project?: (point: { x: number; y: number }) => { x: number; y: number };
+  project?: (point: { x: number; y: number }) => {
+    x: number;
+    y: number;
+  };
   navigate?: (
-    from: { x: number; y: number },
-    goal: { x: number; y: number },
-  ) => { x: number; y: number };
+    from: {
+      x: number;
+      y: number;
+    },
+    goal: {
+      x: number;
+      y: number;
+    },
+  ) => {
+    x: number;
+    y: number;
+  };
   active?: boolean;
   /** Optional activity multiplier. Defaults preserve the ordinary shared flight. */
   tempo?: number;
@@ -37,7 +48,6 @@ type Flight = {
   blinked: boolean;
 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-
 /** Star's quick, frequent flight choices are shared by every companion surface. */
 export class CometFlight {
   private flights = new WeakMap<object, Flight>();
@@ -48,13 +58,12 @@ export class CometFlight {
     dt: number,
     space: FlightSpace,
     particles: CompanionParticle[],
-    reduced = false,
     random: () => number = Math.random,
   ): CompanionExpression {
-    const tempo = reduced ? 1 : clamp(space.tempo ?? 1, 1, 3);
+    const tempo = clamp(space.tempo ?? 1, 1, 3);
     let flight = this.flights.get(body);
     if (!flight || time >= flight.end) {
-      const choice = reduced ? 0.95 : random();
+      const choice = random();
       const mode =
         choice < 0.2 + (tempo - 1) * 0.07
           ? 'blink'
@@ -104,7 +113,7 @@ export class CometFlight {
       body.vx = body.vy = 0;
       body.sync?.();
       flight.blinked = true;
-      emitCometBlink(particles, from, { x, y }, size, reduced);
+      emitCometBlink(particles, from, { x, y }, size);
     }
     if (flight.mode === 'loop') {
       const radius = Math.min(space.width * 0.15, space.height * 0.2);
@@ -120,10 +129,8 @@ export class CometFlight {
     if (space.navigate && flight.mode !== 'blink')
       ({ x, y } = space.navigate(body, { x, y }));
     const fast = flight.mode === 'dash',
-      gain = reduced ? 2 : (fast ? 15 : 5.5) * tempo,
-      cap = reduced
-        ? 90
-        : Math.min(1400, space.width * (fast ? 1.6 : 0.9)) * tempo;
+      gain = (fast ? 15 : 5.5) * tempo,
+      cap = Math.min(1400, space.width * (fast ? 1.6 : 0.9)) * tempo;
     const blend = 1 - Math.exp(-dt * (fast ? 9 : 4) * tempo);
     body.wake();
     body.vx += (clamp((x - body.x) * gain, -cap, cap) - body.vx) * blend;
@@ -135,7 +142,6 @@ export class CometFlight {
       time,
       dt * 1000,
       fast,
-      reduced,
     );
     return flight.mode === 'blink'
       ? 'twinkle'

@@ -15,13 +15,7 @@ import {
   takePocketSnapshot,
   type PocketSnapshot,
 } from '../features/pocket/pocket-resource';
-import {
-  motion,
-  MotionConfig,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-} from 'motion/react';
+import { motion, MotionConfig, useMotionValue, useSpring } from 'motion/react';
 import type { Kind, Locale } from '@snh/contracts';
 import { localePath } from '@snh/shared';
 import { copy, kinds } from '../lib/i18n';
@@ -62,14 +56,17 @@ const icons = {
   patch: 'patch',
   letter: 'letter',
 } as const;
-type ReturnView = { search: string; hash: string; state: unknown };
+type ReturnView = {
+  search: string;
+  hash: string;
+  state: unknown;
+};
 type Place =
   'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
 export default function Site({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const settings = useSiteControls();
   const pageCompanionsBlocked = usePageCompanionsBlocked();
-  const reduced = useReducedMotion();
   const [entered, setEntered] = useState(false);
   const [place, setPlace] = useState<Place>('plaza');
   const coreMemory = useRef<CoreMemory>({ generation: 0 });
@@ -189,7 +186,7 @@ export default function Site({ locale }: { locale: Locale }) {
     sceneLock.current = true;
     setChangingRoom(true);
     try {
-      await changeGlassScene(update, !!reduced);
+      await changeGlassScene(update);
     } finally {
       sceneLock.current = false;
       setChangingRoom(false);
@@ -200,7 +197,6 @@ export default function Site({ locale }: { locale: Locale }) {
     void loadPocket().catch(() => {});
     void warmPocket().catch(() => {});
   }
-
   function applyNavigate(
     enter: boolean,
     corner: Kind | null = null,
@@ -398,7 +394,7 @@ export default function Site({ locale }: { locale: Locale }) {
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [pocketOpen, changingRoom, active, reduced]);
+  }, [pocketOpen, changingRoom, active]);
   useEffect(() => registerGardenTools((corner) => navigate(true, corner)), []);
   function compose(kind: Kind) {
     if (!settings.modules[kind].enabled) {
@@ -423,7 +419,6 @@ export default function Site({ locale }: { locale: Locale }) {
     <BackgroundMusicProvider>
       <SiteSettingsContext.Provider value={settings}>
         <MotionConfig
-          reducedMotion="user"
           transition={{ type: 'spring', stiffness: 110, damping: 25 }}
         >
           <div
@@ -431,7 +426,7 @@ export default function Site({ locale }: { locale: Locale }) {
             data-ready={ready}
             className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''}`}
             onPointerMove={(event) => {
-              if (reduced || entered || event.pointerType !== 'mouse') return;
+              if (entered || event.pointerType !== 'mouse') return;
               pointerX.set((event.clientX / window.innerWidth - 0.5) * -16);
               pointerY.set((event.clientY / window.innerHeight - 0.5) * -10);
             }}
@@ -449,7 +444,7 @@ export default function Site({ locale }: { locale: Locale }) {
                 height="1024"
                 fetchPriority="high"
                 style={{ x: skyX, y: skyY }}
-                animate={{ scale: entered && !reduced ? 1.035 : 1 }}
+                animate={{ scale: entered ? 1.035 : 1 }}
                 transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
               />
               <div className="atmosphere" />
@@ -562,7 +557,7 @@ export default function Site({ locale }: { locale: Locale }) {
                       <motion.button
                         className="enter-button"
                         aria-label={t.enter}
-                        whileTap={reduced ? {} : { scale: 0.96 }}
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => openPlace('plaza')}
                       >
                         <span className="portal-orbit" aria-hidden="true" />

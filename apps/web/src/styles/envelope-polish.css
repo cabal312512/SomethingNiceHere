@@ -247,10 +247,3 @@
     --envelope-width: 230px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .letter-scene.is-open .letter-envelope {
-    animation: none;
-    visibility: hidden;
-  }
-}

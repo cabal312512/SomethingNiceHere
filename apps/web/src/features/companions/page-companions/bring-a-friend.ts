@@ -15,6 +15,7 @@ export class BringAFriend implements AuthoredPageEvent {
   completionPhase: 'roam' | 'interrupted' = 'roam';
   private frame?: Frame;
   private released = new Map<CompanionKind, PagePoint>();
+  private plumArrived = false;
   get cometDash() {
     const t = this.frame?.time ?? 0;
     return (t >= 6650 && t < 8750) || (t >= 10400 && t < 13400);
@@ -23,7 +24,10 @@ export class BringAFriend implements AuthoredPageEvent {
     if (this.finished || !this.frame) return;
     const f = this.frame;
     for (const actor of f.actors) {
-      actor.visible = true;
+      if (!actor.visible || (actor.kind === 'plum' && !this.plumArrived)) {
+        actor.visible = false;
+        continue;
+      }
       actor.body.x = clamp(actor.body.x, actor.size, f.width - actor.size);
       actor.body.y = clamp(actor.body.y, actor.size, f.height - actor.size);
       actor.body.vx = actor.body.vy = 0;
@@ -155,19 +159,19 @@ export class BringAFriend implements AuthoredPageEvent {
           t < 14400 ? 'wink' : 'happy',
         );
     }
-    if (t >= 16000 || (f.reduced && t >= 1800)) {
-      if (f.reduced) {
-        f.pose(leaf, cx - 12, hover, 'happy');
-        f.pose(star, cx - 60, hover, 'happy');
-        f.pose(ember, cx - gap, ground, 'happy');
-        f.pose(plum, cx + gap, ground, 'happy');
-        plum.visible = true;
-      }
+    if (
+      plum.visible &&
+      plum.body.x + plum.body.circle > 0 &&
+      plum.body.x - plum.body.circle < f.width &&
+      plum.body.y + plum.body.circle > 0 &&
+      plum.body.y - plum.body.circle < f.height
+    )
+      this.plumArrived = true;
+    if (t >= 16000) {
       this.finished = true;
       this.stage = 'complete';
     }
   }
-
   paint() {}
   dispose() {
     this.released.clear();

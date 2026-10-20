@@ -1,6 +1,5 @@
 import type { VerdantShields } from './shields';
 import { tau, clamp, dot, drop } from './paint-primitives';
-
 function leaf(ctx: CanvasRenderingContext2D, size: number) {
   ctx.beginPath();
   ctx.moveTo(-size, 0);
@@ -20,12 +19,10 @@ function leaf(ctx: CanvasRenderingContext2D, size: number) {
   ctx.quadraticCurveTo(0, -size * 0.15, size * 0.65, 0);
   ctx.stroke();
 }
-
 export function paintVerdantShields(
   ctx: CanvasRenderingContext2D,
   shields: VerdantShields,
   now: number,
-  reduced: boolean,
 ) {
   for (const shield of shields.active) {
     const age = now - shield.start;
@@ -56,7 +53,7 @@ export function paintVerdantShields(
     ctx.strokeStyle = '#b9ffe1';
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#8affd2';
-    ctx.shadowBlur = reduced ? 0 : 9;
+    ctx.shadowBlur = 9;
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.save();
@@ -99,8 +96,8 @@ export function paintVerdantShields(
     );
     ctx.stroke();
     // Slow flowing latitude arcs follow the spherical surface, rather than a flat grid.
-    for (let n = 0; n < (reduced ? 2 : 5); n++) {
-      const latitude = ((n / 5 + (reduced ? 0.1 : age * 0.00012)) % 1) * 2 - 1;
+    for (let n = 0; n < 5; n++) {
+      const latitude = ((n / 5 + age * 0.00012) % 1) * 2 - 1;
       const breadth = Math.sqrt(Math.max(0, 1 - latitude * latitude)) * radius;
       ctx.globalAlpha = fade * (0.12 + Math.abs(latitude) * 0.25);
       ctx.strokeStyle = n % 2 ? '#e1fff4' : '#70e7ba';
@@ -135,9 +132,8 @@ export function paintVerdantShields(
     ctx.arc(0, 0, radius * 0.94, 0.17, 0.9);
     ctx.stroke();
     ctx.restore();
-    for (let n = 0; n < (reduced ? 4 : 10); n++) {
-      const angle =
-        n * 2.399 + (reduced ? 0 : age * (n % 2 ? 0.001 : -0.00075));
+    for (let n = 0; n < 10; n++) {
+      const angle = n * 2.399 + age * (n % 2 ? 0.001 : -0.00075);
       const orbit = radius * (1.12 + (n % 3) * 0.05),
         x = Math.cos(angle) * orbit,
         y = Math.sin(angle) * orbit * 0.9;
@@ -157,6 +153,22 @@ export function paintVerdantShields(
       ctx.restore();
     }
     const hitAge = now - shield.impactAt;
+    // Small rising mint glints signal regeneration without hiding the spherical surface.
+    ctx.strokeStyle = '#dcffec';
+    ctx.lineWidth = 1.3;
+    for (let n = 0; n < 3; n++) {
+      const cycle = ((age + n * 360) % 1100) / 1100;
+      const x = (n - 1) * radius * 0.52;
+      const y = radius * (0.55 - cycle * 1.45);
+      const r = 1.8 + Math.sin(cycle * Math.PI) * 1.2;
+      ctx.globalAlpha = fade * Math.sin(cycle * Math.PI) * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y);
+      ctx.lineTo(x + r, y);
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x, y + r);
+      ctx.stroke();
+    }
     if (hitAge >= 0 && hitAge < 380) {
       const p = hitAge / 380;
       ctx.save();
@@ -193,7 +205,7 @@ export function paintVerdantShields(
     ctx.beginPath();
     ctx.ellipse(0, 20 - p * 18, 29 + p * 8, 9, -0.1, 0, tau);
     ctx.stroke();
-    for (let n = 0; n < (reduced ? 3 : 9); n++) {
+    for (let n = 0; n < 9; n++) {
       const t = (p * 1.5 + n / 9) % 1;
       const x = dx * t,
         y = dy * t - Math.sin(t * Math.PI) * 34;

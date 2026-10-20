@@ -6,7 +6,6 @@ import {
 import { CompanionRain } from '../../apps/web/src/features/settings/companion-rain';
 import { paintCompanionParticles } from '../../apps/web/src/features/companions/companion-effects';
 import { fragmentHidesCracks } from '../../apps/web/src/features/game/core/detail-visibility.js';
-
 const track: MusicTrack = {
   src: '/test-track.wav',
   title: 'Test',
@@ -28,7 +27,6 @@ const settle = async () => {
   await Promise.resolve();
   await Promise.resolve();
 };
-
 describe('background music lifecycle', () => {
   it('stores controls without constructing an audio element when no track is configured', () => {
     const create = vi.fn(),
@@ -109,10 +107,9 @@ describe('background music lifecycle', () => {
     expect(controller.getSnapshot().volume).toBe(1);
   });
 });
-
 describe('statement companion physics', () => {
   it('keeps one shared star ribbon with continuous history across rendered frames', () => {
-    const rain = new CompanionRain(false, () => 0.3);
+    const rain = new CompanionRain(() => 0.3);
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
     const particles = rain.particles;
     let history: object | undefined;
@@ -136,7 +133,7 @@ describe('statement companion physics', () => {
     expect(particles.filter((p) => p.portal)).toHaveLength(0);
   });
   function create() {
-    const rain = new CompanionRain(true, () => 0.5);
+    const rain = new CompanionRain(() => 0.5);
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
     return rain;
   }
@@ -198,7 +195,7 @@ describe('statement companion physics', () => {
     expect(rain.time).toBe(3000);
   });
   it('gathers all ten on one beat, alternates jumping and accents, and preserves a held grip', () => {
-    const rain = new CompanionRain(false, () => 0.5);
+    const rain = new CompanionRain(() => 0.5);
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
     for (let i = 0; i < 330; i++) rain.step(1 / 60);
     const held = rain.actors[0]!;
@@ -243,7 +240,6 @@ describe('statement companion physics', () => {
     expect(b.vy).toBe(0);
   });
 });
-
 describe('small game debris', () => {
   it('hides cracks on small fragments regardless of pixel density, retaining larger and unbroken objects', () => {
     const context = (scale: number) => ({

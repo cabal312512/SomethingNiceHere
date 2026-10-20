@@ -49,7 +49,6 @@ import {
 } from '../companion-effects';
 import { PageEncounter, type EncounterFrame } from './page-encounter';
 import type { CompanionContact } from '../companion-contact';
-
 export const workshopPageCast = [
   'sprout',
   'cloud',
@@ -81,15 +80,23 @@ export type PageActor = {
 };
 type Grip = {
   body: Body;
-  target: { x: number; y: number };
-  local: { x: number; y: number };
-  velocity: { x: number; y: number };
+  target: {
+    x: number;
+    y: number;
+  };
+  local: {
+    x: number;
+    y: number;
+  };
+  velocity: {
+    x: number;
+    y: number;
+  };
   movedAt: number;
 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // Preserve the flying cohort's body collision group. Card support is a separate policy.
 const cardFlightGroup = 913;
-
 /** Shared page actors, interaction and rendering; authored scripts own only direction. */
 export class PageCompanionWorld {
   readonly physics = new Physics.World(1, 1);
@@ -139,8 +146,7 @@ export class PageCompanionWorld {
     ctx: CanvasRenderingContext2D,
     foreground?: CanvasRenderingContext2D,
   ) {
-    if (this.phase === 'intro')
-      this.script?.paint(ctx, this.time, this.reduced, foreground);
+    if (this.phase === 'intro') this.script?.paint(ctx, this.time, foreground);
     else
       this.encounter?.paint(
         ctx,
@@ -148,7 +154,6 @@ export class PageCompanionWorld {
           time: this.time,
           width: this.width,
           height: this.height,
-          reduced: this.reduced,
         },
         foreground,
       );
@@ -168,7 +173,6 @@ export class PageCompanionWorld {
   }
   phase: 'intro' | 'roam' | 'interrupted' = 'intro';
   constructor(
-    readonly reduced = false,
     private random: () => number = Math.random,
     mode: 'shared' | 'workshop' | 'home' = 'shared',
     readonly event: PageEventId = 'bring-a-friend',
@@ -301,28 +305,14 @@ export class PageCompanionWorld {
     actor.appearAt = this.time + 500;
     actor.expression = 'happy';
     actor.reactionUntil = this.time + 1000;
-    emitCompanionTransfer(
-      this.particles,
-      from,
-      to,
-      actor.size,
-      'leaf',
-      this.reduced,
-    );
+    emitCompanionTransfer(this.particles, from, to, actor.size, 'leaf');
   }
   returnHome(to: PagePoint) {
     const actor = this.actors[0]!;
     this.release(true);
     actor.visible = false;
     this.physics.remove(actor.body);
-    emitCompanionTransfer(
-      this.particles,
-      actor.body,
-      to,
-      actor.size,
-      'leaf',
-      this.reduced,
-    );
+    emitCompanionTransfer(this.particles, actor.body, to, actor.size, 'leaf');
   }
   private safe(point: PagePoint, size: number, kind?: CompanionKind) {
     // The gacha retains its own physics world. Only this authored foreground
@@ -406,7 +396,11 @@ export class PageCompanionWorld {
   }
   configureWorkshop(
     roster: WorkshopCompanionRoster,
-    transfers?: { kind: CompanionKind; from: PagePoint; to?: PagePoint }[],
+    transfers?: {
+      kind: CompanionKind;
+      from: PagePoint;
+      to?: PagePoint;
+    }[],
     locateInside?: (kind: CompanionKind) => PagePoint | undefined,
   ) {
     this.release(true);
@@ -462,7 +456,6 @@ export class PageCompanionWorld {
           : actor.kind === 'cloud'
             ? 'cloud'
             : 'leaf',
-        this.reduced,
       );
       if (transfer.to)
         this.transferFollowers.push({
@@ -581,7 +574,6 @@ export class PageCompanionWorld {
             active: this.workshop,
           },
           this.particles,
-          this.reduced,
           this.random,
         );
         b.vy -= this.physics.gravity * dt;
@@ -685,13 +677,7 @@ export class PageCompanionWorld {
             actor.size,
             actor.kind,
           ),
-          speed = this.reduced
-            ? 60
-            : plan.mode === 'hover'
-              ? 120
-              : this.workshop
-                ? 480
-                : 430;
+          speed = plan.mode === 'hover' ? 120 : this.workshop ? 480 : 430;
         b.wake();
         b.vx +=
           (clamp((x - b.x) * 3, -speed, speed) - b.vx) * Math.min(1, dt * 3);
@@ -710,7 +696,7 @@ export class PageCompanionWorld {
             y: b.y,
             phase: this.time,
           };
-          if (Math.abs(b.vy) < 25 && !this.reduced) b.vy = -160;
+          if (Math.abs(b.vy) < 25) b.vy = -160;
         }
         const speed = clamp((actor.plan.x - b.x) * 1.5, -100, 100);
         b.vx += (speed - b.vx) * Math.min(1, dt * 3);
@@ -726,7 +712,6 @@ export class PageCompanionWorld {
           dt,
           this.width,
           this.cards.supports(b),
-          this.reduced,
           this.random,
         );
       }
@@ -773,7 +758,6 @@ export class PageCompanionWorld {
         width: this.width,
         height: this.height,
         layoutVersion: this.cards.version,
-        reduced: this.reduced,
         landing: this.landing,
         actors: this.performanceActors,
         held: this.grip?.body,
@@ -889,10 +873,9 @@ export class PageCompanionWorld {
         actor.kind,
         sample,
         this.time,
-        this.reduced,
         this.random,
       );
-      if (actor.kind === 'sprout' && !this.reduced)
+      if (actor.kind === 'sprout')
         emitSproutTrail(
           this.particles,
           { ...sample, vx: b.vx, vy: b.vy },
@@ -914,13 +897,18 @@ export class PageCompanionWorld {
           this.encounter?.combat.dashes.has(actor.kind) ??
             this.script?.cometDash ??
             false,
-          this.reduced,
         );
     }
     if (this.particles.length > 180)
       this.particles.splice(0, this.particles.length - 180);
   }
-  grab(kind: CompanionKind, point: { x: number; y: number }) {
+  grab(
+    kind: CompanionKind,
+    point: {
+      x: number;
+      y: number;
+    },
+  ) {
     const actor = this.actors.find((i) => i.kind === kind);
     if (!actor?.visible) return;
     if (this.phase !== 'intro')
@@ -950,11 +938,16 @@ export class PageCompanionWorld {
       kind,
       { ...b, w: actor.size, h: actor.size },
       1,
-      this.reduced,
       this.random,
     );
   }
-  move(point: { x: number; y: number }, dt: number) {
+  move(
+    point: {
+      x: number;
+      y: number;
+    },
+    dt: number,
+  ) {
     if (!this.grip) return;
     this.grip.velocity = {
       x: clamp((point.x - this.grip.target.x) / Math.max(0.016, dt), -900, 900),
@@ -986,7 +979,6 @@ export class PageCompanionWorld {
       dt,
       width: this.width,
       height: this.height,
-      reduced: this.reduced,
       actors: this.actors,
       held: this.grip?.body,
       particles: this.particles,
@@ -998,7 +990,12 @@ export class PageCompanionWorld {
         this.navigate(identity, from, goal, size, kind),
     };
   }
-  spawnCalculator() {
+  spawnCalculator(interruptPerformance = false) {
+    if (interruptPerformance && this.encounter && this.phase === 'intro') {
+      if (this.script?.stage === 'arriving') return false;
+      this.script?.interact?.(this.time);
+      this.finishPerformance('interrupted');
+    }
     return this.encounter?.spawn(this.encounterFrame(0)) ?? false;
   }
 }

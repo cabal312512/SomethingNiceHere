@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { companionDefense } from '../../packages/contracts/src/companions';
 import {
   battleAttributes,
-  collisionDamage,
+  impactDamage,
 } from '../../apps/web/src/features/companions/combat/battle-attributes';
 import { CombatVitality } from '../../apps/web/src/features/companions/combat/vitality';
 import {
@@ -12,7 +13,6 @@ import { CombatSession } from '../../apps/web/src/features/companions/combat/ses
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import { WorkshopCompanionRoster } from '../../apps/web/src/features/game/workshop-companion-roster';
 import { outsideScenes } from '../../apps/web/src/features/companions/page-companions/obstacles';
-
 const actor = (
   kind: Combatant['kind'],
   x: number,
@@ -47,9 +47,7 @@ describe('optional encounter vitality', () => {
     expect(a.alive('sprout')).toBe(false);
     a.forget('sprout');
     expect(a.ensure('sprout', 'sprout').hp).toBe(battleAttributes.sprout.hp);
-    expect(
-      collisionDamage(500, { threshold: 210, factor: 0.085, min: 10, max: 76 }),
-    ).toBeCloseTo(24.65);
+    expect(impactDamage(500, 'companion')).toBeCloseTo(145);
   });
   it('settles flame by elapsed time, and shields block both health loss and impulses', () => {
     const run = (fps: number) => {
@@ -93,7 +91,7 @@ describe('optional encounter vitality', () => {
       ),
     ).toBe(true);
     expect(life.get('calculator')!.hp).toBe(
-      battleAttributes.calculator.hp - 400,
+      battleAttributes.calculator.hp - 400 * companionDefense.calculator,
     );
     combat.stop();
   });
@@ -105,7 +103,7 @@ describe('optional encounter vitality', () => {
         actors,
         now,
         0.016,
-        { width: 1200, height: 800, reduced: false, project: (p) => p },
+        { width: 1200, height: 800, project: (p) => p },
         [],
         () => 0.7,
       );
@@ -115,10 +113,29 @@ describe('optional encounter vitality', () => {
     s.stop();
   });
 });
-
 describe('ambient page encounter lifecycle', () => {
+  it('hands the three-way performance over to a manually summoned intruder without a second battle controller', () => {
+    const w = new PageCompanionWorld(() => 0.3, 'shared', 'companion-battle');
+    w.resize(1200, 800, []);
+    expect(w.spawnCalculator(true)).toBe(false);
+    advance(w, 2600);
+    expect(w.phase).toBe('intro');
+    expect(w.actors.find((a) => a.kind === 'calculator')!.visible).toBe(false);
+    expect(w.spawnCalculator(true)).toBe(true);
+    expect(w.phase).toBe('interrupted');
+    expect(w.spawnCalculator(true)).toBe(false);
+    advance(w, 1800);
+    expect(w.encounter!.battling).toBe(true);
+    expect(
+      w.encounter!.vitality.statuses.isInvulnerable('sprout', w.time),
+    ).toBe(true);
+    expect(
+      w.encounter!.controls(w.actors.find((a) => a.kind === 'ember')!),
+    ).toBe(true);
+    w.dispose();
+  });
   const create = (random = () => 0.1, mode: 'home' | 'workshop' = 'home') => {
-    const w = new PageCompanionWorld(false, random, mode);
+    const w = new PageCompanionWorld(random, mode);
     w.resize(1200, 800, []);
     return w;
   };
@@ -155,6 +172,9 @@ describe('ambient page encounter lifecycle', () => {
     expect(health.statuses.isInvulnerable('sprout', w.time)).toBe(true);
     health.apply('sprout', { kind: 'collision', amount: 1e6 }, w.time);
     expect(health.get('sprout')!.hp).toBe(battleAttributes.sprout.hp);
+    // This case exercises death cleanup; explicitly remove any independently selected defensive skill.
+    w.encounter!.combat.prisms.clear();
+    w.encounter!.combat.shields.clear();
     health.apply('calculator', { kind: 'seeker', amount: 1e6 }, w.time);
     w.step(0.016);
     expect(w.actors.find((a) => a.kind === 'calculator')!.visible).toBe(false);
@@ -163,6 +183,42 @@ describe('ambient page encounter lifecycle', () => {
     expect(w.spawnCalculator()).toBe(true);
     w.dispose();
     expect(health.get('calculator')).toBeUndefined();
+  });
+  it('finishes the lethal death wave after the intruder dies without restarting the battle', () => {
+    const w = create(() => 0.3, 'workshop');
+    const roster = new WorkshopCompanionRoster();
+    roster.setScene('clay');
+    w.configureWorkshop(roster);
+    w.spawnCalculator();
+    advance(w, 1200);
+    const cloud = w.actors.find((a) => a.kind === 'cloud')!;
+    const calc = w.actors.find((a) => a.kind === 'calculator')!;
+    cloud.visible = true;
+    Object.assign(cloud.body, { x: 700, y: 300, vx: 0, vy: 0 });
+    Object.assign(calc.body, { x: 300, y: 300, vx: 0, vy: 0 });
+    const health = w.encounter!.vitality;
+    const life = health.ensure('cloud', 'cloud');
+    health.apply(
+      'cloud',
+      {
+        kind: 'collision',
+        amount: (life.maxHp - 500) / companionDefense.cloud,
+      },
+      w.time,
+    );
+    w.encounter!.combat.prisms.clear();
+    w.encounter!.combat.shields.clear();
+    health.apply('calculator', { kind: 'collision', amount: 1e6 }, w.time);
+    w.step(0.016);
+    expect(w.encounter!.battling).toBe(false);
+    expect(calc.visible).toBe(false);
+    expect(cloud.visible).toBe(true);
+    advance(w, 1800);
+    expect(cloud.visible).toBe(false);
+    expect(health.get('cloud')!.hp).toBe(0);
+    expect(health.get('sprout')!.hp).toBe(battleAttributes.sprout.hp);
+    expect(w.encounter!.battling).toBe(false);
+    w.dispose();
   });
   it('lets the cloud flee without attacking, isolates scene cards, and revives the cohort after handoff', () => {
     let seed = 59;

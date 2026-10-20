@@ -1,3 +1,4 @@
+import { objectHealth } from '../../packages/contracts/src/entity-attributes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -169,7 +170,7 @@ describe('private mood journal', () => {
     expect(saved.state.objects.filter((o) => o.kind === 'piece')).toHaveLength(
       0,
     );
-    expect(saved.state.machine!.hp).toBe(440);
+    expect(saved.state.machine!.hp).toBe(objectHealth.machine);
     const snapshot = await repo.backup!.snapshot();
     await repo.backup!.restore(snapshot);
     expect((await repo.habitats.read(a.id, day))!.state).toEqual(saved.state);
@@ -200,7 +201,7 @@ describe('private mood journal', () => {
       {
         id: crypto.randomUUID(),
         kind: 'sprout',
-        hp: companionCatalog.sprout.hp,
+        hp: legacyCompanionHP.sprout,
         x: 650,
         y: 800,
         angle: 0,

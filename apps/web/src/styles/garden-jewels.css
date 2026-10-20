@@ -120,12 +120,6 @@
   outline: 2px solid #77d3c5;
   outline-offset: 4px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .tag-submit-button,
-  .tag-submit-button svg {
-    transition: none;
-  }
-}
 .tag-submitted {
   display: flex;
   align-items: center;
@@ -518,13 +512,11 @@
     0 0 12px #77ffac,
     0 0 20px #70efb875;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .corner-open:is(:hover, :focus-visible) .clock-orb-dust {
-    opacity: 1;
-  }
-  .corner-open:is(:hover, :focus-visible) .clock-dust-orbit i {
-    animation-play-state: running;
-  }
+.corner-open:is(:hover, :focus-visible) .clock-orb-dust {
+  opacity: 1;
+}
+.corner-open:is(:hover, :focus-visible) .clock-dust-orbit i {
+  animation-play-state: running;
 }
 .is-resting .clock-orb-dust {
   display: none;
@@ -597,7 +589,7 @@
     opacity 0.55s;
   opacity: 0.82;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .corner-found .corner-open:is(:hover, :focus-visible) .lens-back {
     transform: translate(-10px, 4px) rotate(-28deg);
   }
@@ -732,7 +724,7 @@
   display: none;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .corner-open:is(:hover, :focus-visible) .patch-inlay::after {
     opacity: 1;
   }
@@ -900,23 +892,5 @@
   }
   .corner:not(.is-resting) .corner-label {
     gap: 8px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .clock-dust-orbit i {
-    animation: none;
-  }
-  .clock-orb-track {
-    animation: none;
-  }
-  .language-menu {
-    animation: none;
-  }
-  .header-tool,
-  .header-tool *,
-  .corner-open *,
-  .corner-open *::before,
-  .corner-open *::after {
-    transition: none !important;
   }
 }

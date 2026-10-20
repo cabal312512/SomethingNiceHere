@@ -1638,8 +1638,3 @@
     display: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .waiting-orb.is-waiting {
-    animation: none;
-  }
-}

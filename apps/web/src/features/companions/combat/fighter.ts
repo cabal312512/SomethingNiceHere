@@ -11,14 +11,14 @@ import {
   type Combatant,
   type CombatKind,
   type CombatPoint,
+  type CombatObject,
 } from './model';
-
 export type BattleSpace = {
   width: number;
   height: number;
-  reduced: boolean;
   held?: string;
   externallyMoved?: ReadonlySet<string>;
+  objects?: readonly CombatObject[];
   navigate?(
     identity: object,
     from: CombatPoint,
@@ -35,7 +35,6 @@ const profiles = {
   calculator: { speed: 490, response: 5, think: 180 },
   cloud: { speed: 135, response: 2.2, think: 650 },
 } as const;
-
 /** One brain per fighter: shared abilities, independent decisions and movement memory. */
 export class CombatFighter {
   private get profile() {
@@ -61,7 +60,10 @@ export class CombatFighter {
   private nextCometUltimate: 'nova' | 'crossfire';
   private impulse: CombatPoint = { x: 0, y: 0 };
   private evasion?: SproutEvasion;
-  private departure?: { goal: CombatPoint; until: number };
+  private departure?: {
+    goal: CombatPoint;
+    until: number;
+  };
   constructor(
     readonly kind: CombatKind,
     now: number,
@@ -206,7 +208,7 @@ export class CombatFighter {
     const speed =
       profile.speed *
       scale *
-      (space.reduced ? 0.16 : 1) *
+      1 *
       (cast ? 0.2 : this.mode === 'casting' ? 0.65 : 1);
     const edge = viewportContact(self, aim, space);
     if (
@@ -246,7 +248,6 @@ export class CombatFighter {
     actors: readonly Combatant[],
     combat: CompanionCombat,
     now: number,
-    reduced: boolean,
   ) {
     if (!canCompanionAttack(this.kind)) return;
     if (now < this.nextThink) return;
@@ -261,7 +262,7 @@ export class CombatFighter {
       if (
         !self.decoyOf &&
         now >= this.nextMajor &&
-        combat.request('replicas', self, self, now, this.random, reduced)
+        combat.request('replicas', self, self, now, this.random)
       ) {
         this.nextMajor = now + 21000 + this.random() * 5000;
         return;
@@ -276,7 +277,7 @@ export class CombatFighter {
     if (now >= this.nextMajor && this.kind !== 'ember') {
       const action =
         this.kind === 'sprout' ? 'starstorm' : this.nextCometUltimate;
-      if (combat.request(action, self, target, now, this.random, reduced)) {
+      if (combat.request(action, self, target, now, this.random)) {
         this.nextMajor = now + 11500 + this.random() * 6500;
         if (this.kind === 'comet')
           this.nextCometUltimate = action === 'nova' ? 'crossfire' : 'nova';
@@ -313,19 +314,19 @@ export class CombatFighter {
         return;
       if (
         this.random() < 0.32 &&
-        combat.request('seeker', self, target, now, this.random, reduced)
+        combat.request('seeker', self, target, now, this.random)
       )
         return;
-      combat.request('water', self, target, now, this.random, reduced);
+      combat.request('water', self, target, now, this.random);
     } else if (this.kind === 'comet') {
       if (this.random() < 0.25 && combat.request('dash', self, target, now))
         return;
-      combat.request('laser', self, target, now, this.random, reduced);
+      combat.request('laser', self, target, now, this.random);
     } else if (
       Math.hypot(target.x - self.x, target.y - self.y) <
       self.size * 5.5
     )
-      combat.request('flame', self, target, now, this.random, reduced);
+      combat.request('flame', self, target, now, this.random);
   }
   angle(self: Combatant, combat: CompanionCombat, now: number) {
     const cast = combat.shields.casting(combatId(self), now);

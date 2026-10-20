@@ -1,11 +1,17 @@
+import { EntityDamage } from '../entities/damage';
+import { paintEntityBuffs } from '../entities/buff-paint';
+import {
+  companionAttributes,
+  objectHealth,
+  impactDamage,
+  sceneProtection,
+} from '@snh/contracts/entity-attributes';
 import type { HabitatEntity, HabitatItem as Item } from './habitat-types';
 export type { HabitatEntity } from './habitat-types';
 import { HabitatCompanionMotion } from './habitat-motion';
-
 import { calculatorReaction } from './calculator-reaction';
 import { hoverCalculator } from './calculator-behavior';
 import { syncCalculatorWeapon } from './calculator-weapon';
-
 import {
   emitCompanionAccent,
   emitCompanionBurst,
@@ -27,7 +33,6 @@ import {
   type HabitatState,
   type HabitatObject,
 } from '@snh/contracts/companions';
-
 import type { Locale } from '@snh/contracts';
 import {
   CompanionChatter,
@@ -43,6 +48,7 @@ import {
 import { cloudMotion, wakeCloud } from './cloud-behavior';
 export class HabitatWorld {
   private world: InstanceType<typeof Physics.World>;
+  readonly vitality = new EntityDamage();
   private items = new Map<string, Item>();
   private bodies = new Map<Body, Item>();
   private frame = 0;
@@ -54,15 +60,17 @@ export class HabitatWorld {
   private bubbles = new Map<string, BubbleBinding>();
   private speechObstacles: ActorBox[] = [];
   private chatter = new CompanionChatter();
-  private bowl: { x: number; y: number; vx: number; vy: number }[] = Array.from(
-    { length: 5 },
-    (_, i) => ({
-      x: [29, 56, 79, 39, 65][i]!,
-      y: [63, 65, 60, 36, 34][i]!,
-      vx: 0,
-      vy: 0,
-    }),
-  );
+  private bowl: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  }[] = Array.from({ length: 5 }, (_, i) => ({
+    x: [29, 56, 79, 39, 65][i]!,
+    y: [63, 65, 60, 36, 34][i]!,
+    vx: 0,
+    vy: 0,
+  }));
   private state: HabitatState | null = null;
   private width = 300;
   private height = 300;
@@ -72,7 +80,10 @@ export class HabitatWorld {
   private saveAt = 0;
   private pendingMachineExplosion = false;
   private lastMachineOrigin = { x: 90, y: 120 };
-  private sequence: { member: Companion; due: number }[] = [];
+  private sequence: {
+    member: Companion;
+    due: number;
+  }[] = [];
   private held: {
     item: Item;
     dx: number;
@@ -92,7 +103,6 @@ export class HabitatWorld {
     private changed: () => void,
     private selected: (id: string) => void,
     private hatching: (value: boolean) => void,
-    private reduced = false,
     private machineBroken: () => void = () => {},
     private locale: Locale = 'zh',
     private random: () => number = () => Math.random(),
@@ -335,10 +345,50 @@ export class HabitatWorld {
       inertia: body.invInertia,
     };
     this.items.set(item.id, item);
+    const target =
+      item.member ??
+      item.object ??
+      (item.type === 'machine'
+        ? {
+            get hp() {
+              return item.health ?? objectHealth.machine;
+            },
+            set hp(value: number) {
+              item.health = value;
+            },
+          }
+        : undefined);
+    if (target && item.object?.kind !== 'piece') {
+      const stats = item.member
+        ? companionAttributes[item.member.kind]
+        : undefined;
+      const maxHp =
+        stats?.hp ??
+        (item.object ? objectHealth[item.object.source] : objectHealth.machine);
+      this.vitality.bind(item.id, target, {
+        maxHp: maxHp,
+        defense: stats?.defense ?? 1,
+        kind: item.member?.kind,
+        integral: true,
+      });
+      if (
+        item.member &&
+        (sceneProtection.habitat as readonly string[]).includes(
+          item.member.kind,
+        )
+      )
+        this.vitality.statuses.grantInvulnerability(item.id, 'habitat-scene');
+    }
     this.bodies.set(body, item);
     return item;
   }
-  private addMember(member: Companion, at?: { x: number; y: number }) {
+  private addMember(
+    member: Companion,
+    at?: {
+      x: number;
+      y: number;
+    },
+  ) {
     const s = this.scale,
       core = member.kind === 'sprout',
       w = companionSize(member.kind, 38) * s,
@@ -420,6 +470,7 @@ export class HabitatWorld {
   private remove(item: Item) {
     this.world.remove(item.body);
     this.bodies.delete(item.body);
+    this.vitality.forget(item.id);
     this.items.delete(item.id);
   }
   hatch(members: Companion[], simultaneous = false) {
@@ -500,7 +551,15 @@ export class HabitatWorld {
       this.random,
     );
   }
-  private impact(a: Body, b: Body, speed: number, p: { x: number; y: number }) {
+  private impact(
+    a: Body,
+    b: Body,
+    speed: number,
+    p: {
+      x: number;
+      y: number;
+    },
+  ) {
     const ia = this.bodies.get(a),
       ib = this.bodies.get(b);
     for (const item of [ia, ib]) {
@@ -519,10 +578,18 @@ export class HabitatWorld {
         ((!!ia && ia.thrownUntil > this.time) ||
           (!!ib && ib.thrownUntil > this.time));
       if (!forceful) continue;
-      this.damage(item, speed, p);
+      this.damage(item, speed, p, item === ia ? b : a);
     }
   }
-  private damage(item: Item, speed: number, p: { x: number; y: number }) {
+  private damage(
+    item: Item,
+    speed: number,
+    p: {
+      x: number;
+      y: number;
+    },
+    source?: Body,
+  ) {
     if (this.time - item.lastHit < 350 || !this.items.has(item.id)) return;
     item.lastHit = this.time;
     this.speak(item, 'hurt');
@@ -536,40 +603,21 @@ export class HabitatWorld {
       item.emoteUntil = this.time + 1100;
       if (item.member!.kind === 'sprout')
         this.splash(item.body.x, item.body.y, item.w);
-      if (item.member!.kind !== 'sprout') {
-        item.member!.hp = Math.max(
-          0,
-          item.member!.hp -
-            Math.min(35, Math.ceil((speed / this.scale - 210) * 0.07)),
-        );
-        if (!item.member!.hp) this.pendingDeaths.add(item);
-      }
     }
-    if (item.type === 'object' && item.object!.kind !== 'piece') {
-      item.object!.hp = Math.max(
-        0,
-        item.object!.hp -
-          Math.min(
-            28,
-            Math.max(7, Math.ceil((speed / this.scale - 200) * 0.06)),
-          ),
-      );
-      item.node?.classList.add('is-hit');
-      if (item.object!.hp === 0) this.pendingBreaks.add(item);
-      setTimeout(() => item.node?.classList.remove('is-hit'), 230);
-    }
+    const amount = impactDamage(
+      speed,
+      item.member ? 'companion' : item.type === 'machine' ? 'brick' : 'wood',
+      {
+        scale: this.scale,
+        sourceMass: source?.mass,
+        targetMass: item.body.mass,
+      },
+    );
+    this.vitality.apply(item.id, { kind: 'collision', amount }, this.time);
+    if (item.member && item.member.hp <= 0) this.pendingDeaths.add(item);
+    if (item.object && item.object.hp <= 0) this.pendingBreaks.add(item);
     if (item.type === 'machine') {
-      item.health = Math.max(
-        0,
-        (item.health ?? 440) -
-          Math.min(
-            32,
-            Math.max(9, Math.ceil((speed / this.scale - 200) * 0.06)),
-          ),
-      );
-      this.state!.machine!.hp = item.health;
-      item.node?.classList.add('is-hit');
-      setTimeout(() => item.node?.classList.remove('is-hit'), 220);
+      this.state!.machine!.hp = item.health ?? objectHealth.machine;
       if (item.health === 0) this.pendingMachineExplosion = true;
     }
     this.spark(p.x, p.y, item.color, 5);
@@ -699,7 +747,10 @@ export class HabitatWorld {
     });
     const machine = this.items.get('machine');
     if (machine)
-      result.machine = { hp: machine.health ?? 440, ...pose(machine) };
+      result.machine = {
+        hp: machine.health ?? objectHealth.machine,
+        ...pose(machine),
+      };
     return result;
   }
   private paint(item: Item) {
@@ -784,7 +835,6 @@ export class HabitatWorld {
       item.member!.kind,
       { x: item.body.x, y: item.body.y, w: item.w, h: item.h },
       this.scale,
-      this.reduced,
       this.random,
     );
   }
@@ -794,6 +844,18 @@ export class HabitatWorld {
     this.last = now;
     if (!document.hidden) {
       this.time += elapsed;
+      this.vitality.step(this.time);
+      for (const id of this.vitality.takeChanges()) {
+        const item = this.items.get(id);
+        if (!item) continue;
+        if (item.member && item.member.hp <= 0) this.pendingDeaths.add(item);
+        if (item.object && item.object.hp <= 0) this.pendingBreaks.add(item);
+        if (item.type === 'machine') {
+          this.state!.machine!.hp = item.health ?? 0;
+          if (item.health === 0) this.pendingMachineExplosion = true;
+        }
+        this.dirty();
+      }
       const held = this.held;
       if (held && performance.now() - held.time > 55) {
         held.item.body.vx = held.item.body.vy = 0;
@@ -808,7 +870,6 @@ export class HabitatWorld {
         height: this.height,
         scale: this.scale,
         gravity: this.world.gravity,
-        reduced: this.reduced,
         random: this.random,
         particles: this.particles,
         items: this.items,
@@ -896,31 +957,27 @@ export class HabitatWorld {
           vy: item.body.vy,
         },
         this.time,
-        this.reduced,
         this.random,
       );
     }
     this.particles = paintCompanionParticles(ctx, this.particles, dt);
-    if (!this.reduced)
-      for (const item of this.items.values()) {
-        if (item.type !== 'companion' || item.member?.kind !== 'sprout')
-          continue;
-        item.orbit ??= { next: 0, until: 0 };
-        if (item.excursion)
-          paintSproutDash(
-            ctx,
-            {
-              x: item.body.x,
-              y: item.body.y,
-              w: item.w,
-              h: item.h,
-              expression: item.expression,
-            },
-            item.excursion,
-            this.time,
-            this.reduced,
-          );
-        paintSproutOrbit(
+    if (!this.vitality.buffs.empty)
+      paintEntityBuffs(
+        ctx,
+        this.vitality.buffs,
+        [...this.items.values()].map((i) => ({
+          id: i.id,
+          x: i.body.x,
+          y: i.body.y,
+          size: Math.max(i.w, i.h),
+        })),
+        this.time,
+      );
+    for (const item of this.items.values()) {
+      if (item.type !== 'companion' || item.member?.kind !== 'sprout') continue;
+      item.orbit ??= { next: 0, until: 0 };
+      if (item.excursion)
+        paintSproutDash(
           ctx,
           {
             x: item.body.x,
@@ -929,11 +986,23 @@ export class HabitatWorld {
             h: item.h,
             expression: item.expression,
           },
+          item.excursion,
           this.time,
-          item.orbit,
-          this.random,
         );
-      }
+      paintSproutOrbit(
+        ctx,
+        {
+          x: item.body.x,
+          y: item.body.y,
+          w: item.w,
+          h: item.h,
+          expression: item.expression,
+        },
+        this.time,
+        item.orbit,
+        this.random,
+      );
+    }
   }
   private paintBowl(dt: number) {
     const machine = this.items.get('machine'),
@@ -1244,6 +1313,7 @@ export class HabitatWorld {
     );
   }
   dispose() {
+    this.vitality.clear();
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.resize.disconnect();

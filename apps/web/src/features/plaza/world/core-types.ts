@@ -16,6 +16,7 @@ export type CoreEntity = {
   color: string;
   material: Material;
   hp: number;
+  maxHp?: number;
   expression: CompanionExpression;
   tone: number;
   variant?: number;
@@ -78,6 +79,7 @@ export type CoreItem = CoreEntity & {
   };
 };
 export type CoreSnapshot = {
+  vitalityVersion?: 3;
   scene: CoreScene;
   pond?: PondSnapshot;
   height: number;

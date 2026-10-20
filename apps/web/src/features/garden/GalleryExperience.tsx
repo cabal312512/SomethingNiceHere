@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon, type IconName } from '../../components/Icon';
 import { ContentTitle } from '../../components/ContentTitle';
 import { GlassChoice } from '../../components/GlassChoice';
@@ -8,7 +8,6 @@ import { useTags } from '../../lib/use-tags';
 import { uiCopy } from '../../lib/ui-copy';
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
-
 const categoryIcons: Record<string, IconName> = {
   pretty: 'leaf',
   funny: 'smile',
@@ -17,7 +16,6 @@ const categoryIcons: Record<string, IconName> = {
   kindness: 'heart',
   little: 'spark',
 };
-
 export function GalleryExperience({
   state,
   onCompose,
@@ -28,7 +26,6 @@ export function GalleryExperience({
     ? choiceOptions('category', state.locale).map((tag) => tag.value)
     : [];
   const { t, v, query, item, busy, choose } = state;
-  const reduced = useReducedMotion();
   const [direction, setDirection] = useState(1);
   const selected = categories.indexOf(query.category);
   const [shelf, setShelf] = useState<string[]>(categories.slice(0, 6));
@@ -137,15 +134,15 @@ export function GalleryExperience({
               variants={{
                 enter: (direction: number) => ({
                   opacity: 0,
-                  x: reduced ? 0 : direction * 65,
-                  rotateY: reduced ? 0 : direction * 14,
+                  x: direction * 65,
+                  rotateY: direction * 14,
                   scale: 0.97,
                 }),
                 center: { opacity: 1, x: 0, rotateY: 0, scale: 1 },
                 exit: (direction: number) => ({
                   opacity: 0,
-                  x: reduced ? 0 : direction * -55,
-                  rotateY: reduced ? 0 : direction * -12,
+                  x: direction * -55,
+                  rotateY: direction * -12,
                   scale: 0.97,
                 }),
               }}

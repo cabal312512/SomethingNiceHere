@@ -16,6 +16,7 @@ export const companionExpressions = [
   'straining',
   'wink',
   'shy',
+  'embarrassed',
   'twinkle',
   'glowing',
   'disappointed',

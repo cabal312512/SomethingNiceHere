@@ -1,12 +1,10 @@
 import type { CompanionParticle, EffectSample } from './companion-effects';
-
 /** Converging charge before the calculator materialises. */
 export function emitCalculatorArrival(
   particles: CompanionParticle[],
   sample: EffectSample,
-  reduced = false,
 ) {
-  const count = reduced ? 6 : 22;
+  const count = 22;
   for (let n = 0; n < count; n++) {
     const angle = (n * Math.PI * 2) / count,
       radius = sample.w * (1.1 + (n % 3) * 0.25);
@@ -40,20 +38,18 @@ export function emitCalculatorArrival(
   });
   if (particles.length > 300) particles.splice(0, particles.length - 300);
 }
-
 /** Materialisation completes with fine charge fragments and a low optical ripple. */
 export function emitCalculatorArrivalPulse(
   particles: CompanionParticle[],
   sample: EffectSample,
-  reduced = false,
   random = Math.random,
 ) {
-  const count = reduced ? 3 : 8,
+  const count = 8,
     unit = Math.max(0.5, Math.min(1.5, sample.w / 60));
   for (let n = 0; n < count; n++) {
     const a = (n * Math.PI * 2) / count + 0.2 + random() * 0.18,
       life = 340 + random() * 180,
-      delay = reduced ? 0 : (n % 3) * 35,
+      delay = (n % 3) * 35,
       speed = (28 + random() * 30) * unit;
     particles.push({
       x: sample.x + Math.cos(a) * sample.w * 0.34,
@@ -69,20 +65,19 @@ export function emitCalculatorArrivalPulse(
       star: false,
       electric: true,
     });
-    if (!reduced)
-      particles.push({
-        x: sample.x + Math.cos(a + 0.12) * sample.w * 0.42,
-        y: sample.y + Math.sin(a + 0.12) * sample.h * 0.36,
-        vx: Math.cos(a) * speed * 0.65,
-        vy: Math.sin(a) * speed * 0.65 - 8 * unit,
-        size: (n % 3 ? 1 : 1.7) * unit,
-        color: n % 2 ? '#ecfbff' : '#9dd5fa',
-        life: 480 + delay,
-        max: 480,
-        delay,
-        gravity: 0,
-        star: false,
-      });
+    particles.push({
+      x: sample.x + Math.cos(a + 0.12) * sample.w * 0.42,
+      y: sample.y + Math.sin(a + 0.12) * sample.h * 0.36,
+      vx: Math.cos(a) * speed * 0.65,
+      vy: Math.sin(a) * speed * 0.65 - 8 * unit,
+      size: (n % 3 ? 1 : 1.7) * unit,
+      color: n % 2 ? '#ecfbff' : '#9dd5fa',
+      life: 480 + delay,
+      max: 480,
+      delay,
+      gravity: 0,
+      star: false,
+    });
   }
   particles.push({
     x: sample.x,

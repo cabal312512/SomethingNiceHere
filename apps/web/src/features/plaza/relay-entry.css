@@ -274,56 +274,54 @@
 .relay-entry-plane-shadow {
   transform-origin: 491px 111px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .note-anchor {
-    animation: relay-paper-anchor 4.8s ease-in-out -0.7s infinite;
-    transform-origin: 50% 12%;
-  }
-  .note-origin {
-    animation: relay-paper-origin 4.8s ease-in-out -0.25s infinite;
-  }
-  .relay-anchor-corner {
-    animation: relay-paper-corner 4.8s ease-in-out -0.7s infinite;
-    transform-origin: 47px 1px;
-  }
-  .relay-notes-wind {
-    animation: relay-entry-trail 8s linear infinite;
-  }
-  .note-drifting {
-    animation: relay-paper-drift 4.8s ease-in-out infinite;
-  }
-  .note-tumbling {
-    animation: relay-paper-drift 4.8s ease-in-out -4.45s infinite;
-  }
-  .note-folding {
-    animation: relay-paper-drift 4.8s ease-in-out -4.1s infinite;
-  }
-  .note-last-fold {
-    animation: relay-paper-drift 4.8s ease-in-out -3.75s infinite;
-  }
-  .relay-entry-plane-float {
-    animation: relay-entry-float 5.8s ease-in-out infinite;
-  }
-  .relay-entry-dust {
-    animation: relay-entry-spark 5.2s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .dust-two {
-    animation-delay: -1.7s;
-  }
-  .dust-three {
-    animation-delay: -3.2s;
-  }
-  .plaza-relay-entry:is(:hover, :focus-within) .relay-entry-wing-light {
-    animation: relay-entry-shine 2.6s ease-out infinite;
-  }
-  .relay-entry-status.is-loading .relay-status-symbol::before {
-    animation: relay-status-spin 1.2s linear infinite;
-  }
-  .relay-entry-status.is-invited .relay-status-symbol::after {
-    animation: relay-status-pulse 2.6s ease-in-out infinite;
-  }
+.note-anchor {
+  animation: relay-paper-anchor 4.8s ease-in-out -0.7s infinite;
+  transform-origin: 50% 12%;
+}
+.note-origin {
+  animation: relay-paper-origin 4.8s ease-in-out -0.25s infinite;
+}
+.relay-anchor-corner {
+  animation: relay-paper-corner 4.8s ease-in-out -0.7s infinite;
+  transform-origin: 47px 1px;
+}
+.relay-notes-wind {
+  animation: relay-entry-trail 8s linear infinite;
+}
+.note-drifting {
+  animation: relay-paper-drift 4.8s ease-in-out infinite;
+}
+.note-tumbling {
+  animation: relay-paper-drift 4.8s ease-in-out -4.45s infinite;
+}
+.note-folding {
+  animation: relay-paper-drift 4.8s ease-in-out -4.1s infinite;
+}
+.note-last-fold {
+  animation: relay-paper-drift 4.8s ease-in-out -3.75s infinite;
+}
+.relay-entry-plane-float {
+  animation: relay-entry-float 5.8s ease-in-out infinite;
+}
+.relay-entry-dust {
+  animation: relay-entry-spark 5.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dust-two {
+  animation-delay: -1.7s;
+}
+.dust-three {
+  animation-delay: -3.2s;
+}
+.plaza-relay-entry:is(:hover, :focus-within) .relay-entry-wing-light {
+  animation: relay-entry-shine 2.6s ease-out infinite;
+}
+.relay-entry-status.is-loading .relay-status-symbol::before {
+  animation: relay-status-spin 1.2s linear infinite;
+}
+.relay-entry-status.is-invited .relay-status-symbol::after {
+  animation: relay-status-pulse 2.6s ease-in-out infinite;
 }
 @keyframes relay-paper-drift {
   0%,
@@ -493,16 +491,5 @@
   .relay-status-symbol svg {
     width: 9px;
     height: 9px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .plaza-relay-entry *,
-  .plaza-relay-entry *::before,
-  .plaza-relay-entry *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .plaza-relay-entry .relay-folded-plane {
-    transform: none;
   }
 }

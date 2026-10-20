@@ -19,7 +19,6 @@ import {
   type CompanionParticle,
 } from '../../apps/web/src/features/companions/companion-effects';
 import type { Preset } from '../../apps/web/src/features/game/core/game';
-
 const stage = { x: 24, y: 70, width: 1000, height: 740, blocked: true };
 describe('workshop companion ownership and transfers', () => {
   it('randomizes external positions on every scene entry and wakes a sleeping cloud on contact', () => {
@@ -29,7 +28,7 @@ describe('workshop companion ownership and transfers', () => {
       return seed / 2 ** 32;
     };
     const roster = new WorkshopCompanionRoster(),
-      world = new PageCompanionWorld(false, random, 'workshop');
+      world = new PageCompanionWorld(random, 'workshop');
     world.resize(1440, 950, [stage]);
     roster.setScene('clay');
     const positions: number[] = [];
@@ -91,7 +90,7 @@ describe('workshop companion ownership and transfers', () => {
   });
   it('transfers all three flyers in both directions, removing inactive physical adapters', () => {
     const roster = new WorkshopCompanionRoster(),
-      world = new PageCompanionWorld(false, () => 0.2, 'workshop');
+      world = new PageCompanionWorld(() => 0.2, 'workshop');
     world.resize(1440, 950, [stage]);
     roster.setScene('welcome');
     world.configureWorkshop(roster);
@@ -130,7 +129,7 @@ describe('workshop companion ownership and transfers', () => {
   });
   it('prevents random flight, teleport and dragging into the scene card', () => {
     const roster = new WorkshopCompanionRoster(),
-      world = new PageCompanionWorld(false, () => 0.05, 'workshop');
+      world = new PageCompanionWorld(() => 0.05, 'workshop');
     world.resize(1440, 950, [stage]);
     roster.setScene('clay');
     world.configureWorkshop(roster);
@@ -139,9 +138,9 @@ describe('workshop companion ownership and transfers', () => {
         const radius = a.size * 0.5;
         expect(
           a.body.x + radius <= stage.x + 0.01 ||
-          a.body.x - radius >= stage.x + stage.width - 0.01 ||
-          a.body.y + radius <= stage.y + 0.01 ||
-          a.body.y - radius >= stage.y + stage.height - 0.01,
+            a.body.x - radius >= stage.x + stage.width - 0.01 ||
+            a.body.y + radius <= stage.y + 0.01 ||
+            a.body.y - radius >= stage.y + stage.height - 0.01,
         ).toBe(true);
       }
     };
@@ -159,7 +158,7 @@ describe('workshop companion ownership and transfers', () => {
   });
   it('keeps the arrival effect centered on an actor moving inside its scene', () => {
     const roster = new WorkshopCompanionRoster(),
-      world = new PageCompanionWorld(false, () => 0.2, 'workshop');
+      world = new PageCompanionWorld(() => 0.2, 'workshop');
     world.resize(1440, 950, [stage]);
     roster.setScene('space');
     let target = { x: 650, y: 350 };

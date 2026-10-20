@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/Icon';
 import { ContentTitle } from '../../components/ContentTitle';
 import { GlassChoice } from '../../components/GlassChoice';
@@ -10,16 +10,13 @@ import {
   ItemFacts,
   SourceNote,
 } from './ExperienceShared';
-
 const times = [3, 5, 10, 15, 30, 60];
-
 export function BorrowExperience({
   state,
   onCompose,
   onReport,
 }: ExperienceProps) {
   const { query, item, busy, t, choose, discover } = state;
-  const reduced = useReducedMotion();
   const index = times.indexOf(query.minutes);
   return (
     <div className="borrow-experience">
@@ -56,9 +53,9 @@ export function BorrowExperience({
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={query.minutes}
-                initial={{ y: reduced ? 0 : 28, opacity: 0 }}
+                initial={{ y: 28, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                exit={{ y: reduced ? 0 : -24, opacity: 0 }}
+                exit={{ y: -24, opacity: 0 }}
                 transition={{ duration: 0.35 }}
               >
                 {query.minutes}
@@ -110,14 +107,14 @@ export function BorrowExperience({
               data-step={state.step}
               initial={{
                 opacity: 0,
-                rotateY: reduced ? 0 : -8,
-                y: reduced ? 0 : 15,
+                rotateY: -8,
+                y: 15,
               }}
               animate={{ opacity: busy ? 0.65 : 1, rotateY: 0, y: 0 }}
               exit={{
                 opacity: 0,
-                y: reduced ? 0 : -10,
-                rotateY: reduced ? 0 : 7,
+                y: -10,
+                rotateY: 7,
               }}
               transition={{ duration: 0.4 }}
             >

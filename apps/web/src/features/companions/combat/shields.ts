@@ -1,5 +1,6 @@
 import { combatId, type CombatId } from './model';
-import { type Combatant, type CombatPoint } from './model';
+import { type Combatant, type CombatPoint, type CombatTarget } from './model';
+import type { EntityProtection } from '../../entities/protection';
 
 export type VerdantShield = CombatPoint & {
   target: CombatId;
@@ -8,6 +9,7 @@ export type VerdantShield = CombatPoint & {
   end: number;
   impactAt: number;
   impactAngle: number;
+  healedUntil: number;
 };
 export type ShieldCast = {
   owner: CombatId;
@@ -18,12 +20,20 @@ export type ShieldCast = {
   end: number;
 };
 export const shieldTiming = { cast: 480, duration: 2600 } as const;
+/** Health per second, integrated only over the shield's actual active interval. */
+export const shieldHealing = { perSecond: 120 } as const;
 
 /** Defense is a hit policy, so every attack and impulse passes through it. */
 export class VerdantShields {
+  constructor(private readonly protection?: EntityProtection) {}
   readonly active: VerdantShield[] = [];
   readonly casts: ShieldCast[] = [];
   grant(owner: Combatant, target: Combatant, now: number) {
+    this.protection?.grantInvulnerability(
+      combatId(target),
+      'verdant-shield',
+      now + shieldTiming.duration,
+    );
     this.active.splice(
       0,
       this.active.length,
@@ -36,6 +46,7 @@ export class VerdantShields {
       end: now + shieldTiming.duration,
       impactAt: -Infinity,
       impactAngle: 0,
+      healedUntil: now,
     });
     this.casts.push({
       owner: combatId(owner),
@@ -51,7 +62,7 @@ export class VerdantShields {
       (shield) => shield.target === kind && now < shield.end,
     );
   }
-  absorb(target: Combatant, now: number, source?: CombatPoint) {
+  absorb(target: CombatTarget, now: number, source?: CombatPoint) {
     const shield = this.active.find(
       (s) => s.target === combatId(target) && now < s.end,
     );
@@ -68,7 +79,28 @@ export class VerdantShields {
   casting(kind: CombatId, now: number) {
     return this.casts.find((cast) => cast.owner === kind && now < cast.end);
   }
-  step(actors: readonly Combatant[], now: number) {
+  step(
+    actors: readonly Combatant[],
+    now: number,
+    heal?: (id: CombatId, amount: number) => void,
+    expire?: (id: CombatId, time: number) => void,
+  ) {
+    for (const shield of this.active) {
+      const until = Math.min(now, shield.end);
+      if (until > shield.healedUntil) {
+        if (actors.some((a) => combatId(a) === shield.target))
+          heal?.(
+            shield.target,
+            ((until - shield.healedUntil) / 1000) * shieldHealing.perSecond,
+          );
+        shield.healedUntil = until;
+      }
+      if (
+        now >= shield.end &&
+        actors.some((a) => combatId(a) === shield.target)
+      )
+        expire?.(shield.target, shield.end);
+    }
     this.active.splice(
       0,
       this.active.length,
@@ -93,6 +125,18 @@ export class VerdantShields {
     }
   }
   clear() {
+    for (const shield of this.active)
+      this.protection?.revokeInvulnerability(shield.target, 'verdant-shield');
     this.active.length = this.casts.length = 0;
+  }
+  limitEnd(until: number) {
+    for (const shield of this.active) {
+      shield.end = Math.min(shield.end, until);
+      this.protection?.grantInvulnerability(
+        shield.target,
+        'verdant-shield',
+        shield.end,
+      );
+    }
   }
 }

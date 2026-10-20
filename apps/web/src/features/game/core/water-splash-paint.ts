@@ -12,13 +12,11 @@ const drops = Array.from({ length: 44 }, (_, n) => ({
   radius: 1.1 + ((n * 11) % 17) / 10,
   delay: (n % 4) * 0.018,
 }));
-
 /** Two curling water sheets, then separate ballistic droplets; anchored to the hit, never the body. */
 export function paintWaterImpact(
   ctx: CanvasRenderingContext2D,
   impact: WaterImpact,
   now: number,
-  reduced: boolean,
 ) {
   const age = now - impact.start;
   if (age < 0 || age >= waterImpactLife) return;
@@ -83,9 +81,7 @@ export function paintWaterImpact(
   ctx.fillStyle = '#ddfbff';
   ctx.globalAlpha = fade * 0.95;
   ctx.beginPath();
-  const count = reduced
-    ? 14
-    : Math.min(drops.length, 22 + Math.round(impact.power * 8));
+  const count = Math.min(drops.length, 22 + Math.round(impact.power * 8));
   for (let n = 0; n < count; n++) {
     const drop = drops[n]!,
       t = age / 1000 - drop.delay;

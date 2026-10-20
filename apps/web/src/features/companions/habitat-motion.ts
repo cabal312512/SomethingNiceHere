@@ -18,7 +18,6 @@ type MotionFrame = {
   height: number;
   scale: number;
   gravity: number;
-  reduced: boolean;
   random: () => number;
   particles: CompanionParticle[];
   items: ReadonlyMap<string, HabitatItem>;
@@ -27,7 +26,12 @@ type MotionFrame = {
 };
 /** Keep the original 60 Hz pull/damping, integrating the same response over elapsed time. */
 export function steerHabitatHover(
-  body: { x: number; y: number; vx: number; vy: number },
+  body: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  },
   targetY: number,
   targetX: number | undefined,
   gravity: number,
@@ -108,7 +112,6 @@ export class HabitatCompanionMotion {
           floor: f.height - 15,
         },
         f.particles,
-        f.reduced,
         f.random,
       );
       b.vy -= (f.gravity * elapsed) / 1000;
@@ -161,24 +164,23 @@ export class HabitatCompanionMotion {
             updated = true;
           }
           item.emoteUntil = item.excursion.end;
-          if (!f.reduced)
-            emitSproutTrail(
-              f.particles,
-              {
-                x: b.x,
-                y: b.y,
-                vx: b.vx,
-                vy: b.vy,
-                w: item.w,
-                h: item.h,
-                dashing: item.excursion?.kind === 'dash',
-                expression: item.expression,
-              },
-              f.time,
-              elapsed,
-              motion.hovering,
-              f.random,
-            );
+          emitSproutTrail(
+            f.particles,
+            {
+              x: b.x,
+              y: b.y,
+              vx: b.vx,
+              vy: b.vy,
+              w: item.w,
+              h: item.h,
+              dashing: item.excursion?.kind === 'dash',
+              expression: item.expression,
+            },
+            f.time,
+            elapsed,
+            motion.hovering,
+            f.random,
+          );
           return updated;
         }
         item.excursion = undefined;
@@ -305,7 +307,7 @@ export class HabitatCompanionMotion {
         elapsed / 1000,
         f.time,
       );
-      if (kind === 'sprout' && !f.reduced)
+      if (kind === 'sprout')
         emitSproutTrail(
           f.particles,
           {
@@ -325,7 +327,6 @@ export class HabitatCompanionMotion {
     }
     if (isRollingCompanion(kind)) driveCompanionRoll(b, elapsed / 1000);
     else b.omega += ((-b.angle * 5 - b.omega * 2) * elapsed) / 1000;
-
     return updated;
   }
 }

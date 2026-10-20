@@ -25,7 +25,6 @@ import type { PageCompanionWorld } from '../companions/page-companions/world';
 import type { CompanionKind } from '@snh/contracts/companions';
 import { useGravity } from './use-gravity';
 import './workshop.css';
-
 const tools: Tool[] = [
   'hand',
   'knife',
@@ -58,7 +57,6 @@ const tones = [
   '#91bba3',
   '#83bcd2',
 ];
-
 export default function Workshop({
   locale,
   onClose,
@@ -106,7 +104,6 @@ export default function Workshop({
   useLayoutEffect(() => {
     if (!canvas.current) return;
     const game = new Game(canvas.current, {
-      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       lowPower: matchMedia('(pointer: coarse)').matches,
       locale,
       onActors: setActors,

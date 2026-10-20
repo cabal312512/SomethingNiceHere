@@ -1,19 +1,17 @@
 import { useId, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { GlassChoice } from '../../components/GlassChoice';
 import { choiceLabel } from '../../lib/choices';
 import { Icon } from '../../components/Icon';
 import { ContentTitle } from '../../components/ContentTitle';
 import type { ExperienceProps } from './use-discovery';
 import { EmptyState, SourceNote } from './ExperienceShared';
-
 function LetterScene({
   state,
   onReport,
 }: Pick<ExperienceProps, 'state' | 'onReport'>) {
   const [opened, setOpened] = useState(false);
   const sealTint = useId();
-  const reduced = useReducedMotion();
   const { item, v, locale } = state;
   if (!item) return <EmptyState state={state} />;
   const days = Math.max(
@@ -34,15 +32,15 @@ function LetterScene({
         className="letter-envelope"
         animate={
           opened
-            ? { opacity: 0, y: reduced ? 0 : 65, scale: 0.97 }
+            ? { opacity: 0, y: 65, scale: 0.97 }
             : { opacity: 1, y: 0, scale: 1 }
         }
         transition={{
-          duration: reduced ? 0 : 0.42,
-          delay: opened && !reduced ? 0.48 : 0,
+          duration: 0.42,
+          delay: opened ? 0.48 : 0,
           ease: [0.22, 1, 0.36, 1],
           y: {
-            duration: reduced ? 0 : 0.55,
+            duration: 0.55,
             delay: 0,
             ease: [0.22, 1, 0.36, 1],
           },
@@ -55,10 +53,10 @@ function LetterScene({
         <motion.div
           className="envelope-peek"
           aria-hidden="true"
-          animate={{ y: opened && !reduced ? -22 : 0 }}
+          animate={{ y: opened ? -22 : 0 }}
           transition={{
-            duration: reduced ? 0 : 0.5,
-            delay: reduced ? 0 : 0.18,
+            duration: 0.5,
+            delay: 0.18,
           }}
         >
           <span />
@@ -68,9 +66,9 @@ function LetterScene({
         <motion.div
           className="envelope-flap"
           aria-hidden="true"
-          animate={{ rotateX: opened && !reduced ? 180 : 0 }}
+          animate={{ rotateX: opened ? 180 : 0 }}
           transition={{
-            duration: reduced ? 0 : 0.55,
+            duration: 0.55,
             ease: [0.22, 1, 0.36, 1],
           }}
         >
@@ -107,9 +105,9 @@ function LetterScene({
           onClick={() => setOpened(true)}
           aria-label={v.openLetter}
           animate={{ opacity: opened ? 0 : 1, scale: opened ? 0.75 : 1 }}
-          transition={{ duration: reduced ? 0 : 0.22 }}
-          whileHover={reduced ? {} : { y: -2, scale: 1.04 }}
-          whileTap={reduced ? {} : { scale: 0.96 }}
+          transition={{ duration: 0.22 }}
+          whileHover={{ y: -2, scale: 1.04 }}
+          whileTap={{ scale: 0.96 }}
         >
           <svg
             className="envelope-seal-slip"
@@ -168,14 +166,14 @@ function LetterScene({
           className="letter-sheet"
           initial={{
             opacity: 0,
-            y: reduced ? 0 : 38,
-            rotateX: reduced ? 0 : -4,
-            scale: reduced ? 1 : 0.98,
+            y: 38,
+            rotateX: -4,
+            scale: 0.98,
           }}
           animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
           transition={{
-            duration: reduced ? 0 : 0.62,
-            delay: reduced ? 0 : 0.48,
+            duration: 0.62,
+            delay: 0.48,
             ease: [0.22, 1, 0.36, 1],
           }}
         >
@@ -216,7 +214,6 @@ function LetterScene({
     </div>
   );
 }
-
 export function LetterExperience({
   state,
   onCompose,

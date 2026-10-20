@@ -1,3 +1,4 @@
+import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
 import { test, expect } from './fixtures';
 import { seedCoreScene } from './scene-setup';
 import { solidCompanionBounds } from './companion-geometry';
@@ -33,7 +34,7 @@ for (const width of [1440, 390]) {
     await expect(layer).toHaveAttribute('data-encounter', 'battling');
     await expect(
       layer.locator('.page-companion[data-kind="sprout"]'),
-    ).toHaveAttribute('data-hp', '3200');
+    ).toHaveAttribute('data-hp', String(companionAttributes.sprout.hp));
     const positions: { x: number; y: number }[] = [];
     for (let n = 0; n < 8; n++) {
       await page.clock.runFor(320);

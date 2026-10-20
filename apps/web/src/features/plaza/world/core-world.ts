@@ -1,5 +1,11 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
-import { collisionDamage } from '../../companions/combat/battle-attributes';
+import {
+  companionAttributes,
+  impactDamage,
+  sceneProtection,
+} from '@snh/contracts/entity-attributes';
+import { EntityDamage } from '../../entities/damage';
+import { paintEntityBuffs } from '../../entities/buff-paint';
 import { calculatorReaction } from '../../companions/calculator-reaction';
 import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
 import { arePageCompanionsBlocked } from '../../companions/page-companions/preferences';
@@ -11,6 +17,7 @@ import { MeadowDirector } from './meadow-director';
 import { BeachDirector } from './beach-director';
 import type { ActivityHost } from './activity-host';
 import { coreDialogue } from './core-dialogue';
+import { restoreCoreHealth } from './core-health';
 import type { CoreEntity, CoreItem as Item, CoreSnapshot } from './core-types';
 export type {
   CoreEntity,
@@ -76,7 +83,6 @@ import {
   type CompanionParticle,
   CompanionFlourishes,
 } from '../../companions/companion-effects';
-
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 type Grip = {
   item: Item;
@@ -93,10 +99,10 @@ type Grip = {
   angularOffset: number;
   radius: number;
 };
-
 /** A local scene round. No account state, network, or habitat persistence. */
 export class CoreWorld {
   readonly world = new Physics.World(1000, 600);
+  readonly vitality = new EntityDamage();
   readonly items = new Map<string, Item>();
   scene: CoreScene;
   height = 600;
@@ -145,7 +151,6 @@ export class CoreWorld {
       scene: CoreScene,
     ) => void,
     private locale: Locale,
-    private reduced = false,
     snapshot?: CoreSnapshot,
     scene?: CoreScene,
     private random: () => number = Math.random,
@@ -181,7 +186,8 @@ export class CoreWorld {
       }
       if (speed < 270 || ![ia, ib].some((i) => i && i.thrownUntil > this.time))
         return;
-      for (const item of [ia, ib]) if (item) this.damage(item, speed);
+      for (const item of [ia, ib])
+        if (item) this.damage(item, speed, item === ia ? b : a);
     };
     this.observer = new ResizeObserver(() => this.resize(true));
     this.observer.observe(host);
@@ -220,10 +226,8 @@ export class CoreWorld {
       get particles() {
         return owner.particles;
       },
-      get reduced() {
-        return owner.reduced;
-      },
       world: this.world,
+      vitality: this.vitality,
       items: this.items,
       cues: this.cues,
       random: this.random,
@@ -231,7 +235,10 @@ export class CoreWorld {
       guide: (id: string, x: number, y?: number) => this.guide(id, x, y),
       showImpact: (
         item: Item,
-        point: { x: number; y: number },
+        point: {
+          x: number;
+          y: number;
+        },
         speed: number,
       ) => {
         item.hitUntil = this.time + 260;
@@ -239,7 +246,6 @@ export class CoreWorld {
           this.particles,
           { ...point, w: item.w, h: item.h },
           clamp(speed / 230, 0.7, 1.45),
-          this.reduced,
           this.random,
         );
       },
@@ -253,6 +259,7 @@ export class CoreWorld {
       held: (item: Item) => this.grip?.item === item,
       destroy: (item: Item) => this.fracture(item),
       remove: (item: Item) => {
+        this.vitality.forget(item.id);
         this.items.delete(item.id);
         this.bodies.delete(item.body);
         this.world.remove(item.body);
@@ -525,6 +532,9 @@ export class CoreWorld {
     const dynamic = fixed ? shape(false) : body;
     const item: Item = {
       ...entity,
+      maxHp:
+        entity.maxHp ??
+        (entity.actor ? companionAttributes[entity.actor].hp : entity.hp),
       body,
       node: null,
       shadow: null,
@@ -543,6 +553,18 @@ export class CoreWorld {
       bubbleUntil: 0,
     };
     this.items.set(item.id, item);
+    if (!item.fragment) {
+      this.vitality.bind(item.id, item, {
+        maxHp: item.maxHp!,
+        defense: item.actor ? companionAttributes[item.actor].defense : 1,
+        kind: item.actor,
+      });
+      if (
+        item.actor &&
+        (sceneProtection.home as readonly string[]).includes(item.actor)
+      )
+        this.vitality.statuses.grantInvulnerability(item.id, 'home-scene');
+    }
     this.bodies.set(body, item);
     this.world.add(body);
     return item;
@@ -625,7 +647,8 @@ export class CoreWorld {
     this.rotorSpeed = snapshot.rotorSpeed;
     this.reply = snapshot.reply;
     const ratio = this.height / snapshot.height;
-    for (const saved of snapshot.items) {
+    for (const stored of snapshot.items) {
+      const saved = restoreCoreHealth(stored);
       const item = this.add(
         saved,
         saved.x,
@@ -676,6 +699,7 @@ export class CoreWorld {
   }
   capture(): CoreSnapshot {
     return {
+      vitalityVersion: 3,
       scene: this.scene,
       pond: this.pond?.capture(),
       height: this.height,
@@ -1058,7 +1082,6 @@ export class CoreWorld {
       i.actor,
       { x: i.body.x * s, y: i.body.y * s, w: i.w * s, h: i.h * s },
       Math.max(0.8, (i.w * s) / 38),
-      this.reduced,
       this.random,
     );
   }
@@ -1167,7 +1190,6 @@ export class CoreWorld {
           this.dt,
           { width: 1000, height: this.height, floor: this.floor },
           this.particles,
-          this.reduced,
           this.random,
         );
         b.force(0, -this.world.gravity / i.mass);
@@ -1370,6 +1392,12 @@ export class CoreWorld {
         this.sky?.physics();
         this.pond?.physics();
         this.world.step(this.dt);
+        this.vitality.step(this.time);
+        for (const id of this.vitality.takeChanges()) {
+          const item = this.items.get(id);
+          if (item && item.hp <= 0) this.breaks.add(item);
+          this.dirty = true;
+        }
         for (const item of this.breaks) this.fracture(item);
         this.breaks.clear();
         this.supports();
@@ -1386,8 +1414,7 @@ export class CoreWorld {
     const mill = this.items.get('mill');
     if (!mill) return;
     if (!this.grip?.rotor) {
-      this.rotorSpeed +=
-        ((this.reduced ? 0.12 : 0.36) - this.rotorSpeed) * this.dt * 0.4;
+      this.rotorSpeed += (0.36 - this.rotorSpeed) * this.dt * 0.4;
       this.rotor += this.rotorSpeed * this.dt;
     }
     // Sails act on nearby bodies; the restrained motor cannot cause spontaneous damage.
@@ -1731,7 +1758,7 @@ export class CoreWorld {
     if (key === 'ArrowLeft' || key === 'ArrowRight')
       i.body.impulse(key === 'ArrowLeft' ? -110 : 110, 0);
   }
-  private damage(i: Item, speed: number) {
+  private damage(i: Item, speed: number, source?: Body) {
     this.sky?.damaged(i);
     this.pond?.interact(i);
     if (i.fragment || this.time - i.lastHit < 330 || !this.items.has(i.id))
@@ -1754,6 +1781,17 @@ export class CoreWorld {
     i.until = this.time + 900;
     if (i.actor || i.prop === 'sun') this.setExpression(i, 'hurt');
     if (i.cloud) this.wake(i);
+    this.vitality.apply(
+      i.id,
+      {
+        kind: 'collision',
+        amount: impactDamage(speed, i.actor ? 'companion' : i.material, {
+          sourceMass: source?.mass,
+          targetMass: i.body.mass,
+        }),
+      },
+      this.time,
+    );
     if (i.actor === 'sprout') {
       emitSproutSplash(
         this.companionParticles,
@@ -1763,16 +1801,6 @@ export class CoreWorld {
         this.random,
       );
     } else {
-      i.hp = Math.max(
-        0,
-        i.hp -
-          collisionDamage(speed, {
-            threshold: 210,
-            factor: 0.085,
-            min: 10,
-            max: i.actor ? 76 : 42,
-          }),
-      );
       if (i.actor)
         emitCompanionBurst(
           this.companionParticles,
@@ -1793,6 +1821,7 @@ export class CoreWorld {
     if (!this.items.has(i.id)) return;
     this.sky?.broken(i);
     if (this.grip?.item === i) this.up(true);
+    this.vitality.forget(i.id);
     this.items.delete(i.id);
     this.bodies.delete(i.body);
     this.world.remove(i.body);
@@ -1801,11 +1830,10 @@ export class CoreWorld {
         this.particles,
         { ...i.body, w: i.w, h: i.h },
         i.color,
-        this.reduced,
         this.random,
       );
     } else if (i.prop === 'sun') {
-      this.ripple = this.reduced ? 0 : 1300;
+      this.ripple = 1300;
       emitSunExplosion(
         this.companionParticles,
         {
@@ -1814,7 +1842,6 @@ export class CoreWorld {
           w: i.w * this.scale,
           h: i.h * this.scale,
         },
-        this.reduced,
         this.random,
       );
       for (const other of this.items.values()) {
@@ -1843,7 +1870,6 @@ export class CoreWorld {
           h: i.h * this.scale,
         },
         Math.max(1, (i.w * this.scale) / 38),
-        false,
         this.random,
       );
       this.burst(i.body.x, i.body.y, '#efffff', 8, 50);
@@ -1958,12 +1984,25 @@ export class CoreWorld {
     if (ctx) this.burrow?.paintFixtures(ctx);
     if (ctx) this.sky?.paint(ctx);
     if (ctx) this.pond?.paint(ctx);
+    if (ctx && !this.vitality.buffs.empty)
+      paintEntityBuffs(
+        ctx,
+        this.vitality.buffs,
+        [...this.items.values()]
+          .filter((i) => !i.away)
+          .map((i) => ({
+            id: i.id,
+            x: i.body.x,
+            y: i.body.y,
+            size: Math.max(i.w, i.h),
+          })),
+        this.time,
+      );
     const sprout = this.items.get('actor-sprout');
     if (
       sprout &&
       !sprout.away &&
       !sprout.arrival &&
-      !this.reduced &&
       this.grip?.item !== sprout &&
       sprout.body.y < this.floor - sprout.h
     ) {
@@ -2020,7 +2059,6 @@ export class CoreWorld {
             vy: item.body.vy * s,
           },
           this.time,
-          this.reduced,
         );
       }
       this.companionParticles = paintCompanionParticles(
@@ -2049,7 +2087,6 @@ export class CoreWorld {
           },
           this.time,
           fade,
-          this.reduced,
         );
       }
       this.beach?.paintLink(ctx, this.scale);
@@ -2064,9 +2101,8 @@ export class CoreWorld {
           },
           (this.time - sprout.arrival.from) /
             (sprout.arrival.until - sprout.arrival.from),
-          this.reduced,
         );
-      if (sprout && !sprout.away && !sprout.arrival && !this.reduced) {
+      if (sprout && !sprout.away && !sprout.arrival) {
         const controlled =
           [...this.items.values()].some((item) => item.levitation) ||
           !!this.burrow?.controls.length ||
@@ -2090,7 +2126,6 @@ export class CoreWorld {
             },
             sprout.excursion,
             this.time,
-            this.reduced,
           );
           ctx.restore();
         }
@@ -2121,7 +2156,6 @@ export class CoreWorld {
           },
           this.time,
           1,
-          this.reduced,
         );
       }
       ctx.restore();
@@ -2142,6 +2176,7 @@ export class CoreWorld {
     this.observer.disconnect();
     this.world.onImpact = null;
     this.world.clear();
+    this.vitality.clear();
     this.items.clear();
     this.bodies.clear();
     this.bubbles.clear();

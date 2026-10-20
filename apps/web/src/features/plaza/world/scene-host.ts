@@ -3,6 +3,7 @@ import type { CompanionKind } from '@snh/contracts/companions';
 import type { World } from '../../game/core/physics.js';
 import type { CompanionExpression } from '../../companions/companion-expressions';
 import type { CoreEntity, CoreItem } from './core-types';
+import type { EntityDamage } from '../../entities/damage';
 export type SceneHost = {
   readonly size: number;
   readonly floor: number;
@@ -12,6 +13,7 @@ export type SceneHost = {
   readonly locale: Locale;
   readonly activity: 'playing' | 'done' | 'interrupted';
   readonly world: World;
+  readonly vitality: EntityDamage;
   showImpact: (
     item: CoreItem,
     point: { x: number; y: number },

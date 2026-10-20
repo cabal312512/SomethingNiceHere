@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { objectHealth } from '@snh/contracts/entity-attributes';
 import type { Locale } from '@snh/contracts';
 import { ApiError, api } from '@snh/api-client';
 import {
@@ -18,7 +19,6 @@ import { FeatureGate } from '../../components/FeatureGate';
 import { localDay } from './copy';
 import '../companions/companions.css';
 import '../companions/companion-chat.css';
-
 const copy = {
   zh: {
     title: '扭蛋',
@@ -134,14 +134,13 @@ function guestDraw(state: HabitatState, count = 1): HabitatState {
   }
   return next;
 }
-
 function Machine({
   remaining,
   busy,
   disabled,
   onDraw,
   label,
-  health = 440,
+  health = objectHealth.machine,
 }: {
   remaining: number;
   busy: boolean;
@@ -275,7 +274,7 @@ function Machine({
             strokeLinecap="round"
           />
         </g>
-        {health < 240 && (
+        {health < objectHealth.machine * 0.55 && (
           <path
             d="m37 33 7 12-5 9 8 10m33 31-8 10 6 9-7 13"
             stroke="#6baba18c"
@@ -337,7 +336,6 @@ function Machine({
     </div>
   );
 }
-
 export function MemoryCapsule({
   day,
   accountId,
@@ -464,7 +462,6 @@ export function MemoryCapsule({
       },
       setSelected,
       setHatching,
-      matchMedia('(prefers-reduced-motion: reduce)').matches,
       () => {
         void breakRef.current();
       },

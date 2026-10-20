@@ -1,5 +1,4 @@
 import { test, expect } from './fixtures';
-
 for (const viewport of [
   { width: 1366, height: 768 },
   { width: 390, height: 844 },
@@ -11,7 +10,7 @@ for (const viewport of [
   }) => {
     test.setTimeout(90000);
     await page.setViewportSize(viewport);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.emulateMedia({});
     let long = false;
     await page.route('**/api/discover?**', async (route) => {
       const kind = new URL(route.request().url()).searchParams.get('kind');

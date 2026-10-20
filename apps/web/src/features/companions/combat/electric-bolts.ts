@@ -1,10 +1,12 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { CombatPoint } from './model';
-import { electricImpactLife, paintElectricShock } from './electric-shock-paint';
+import { paintElectricShock } from './electric-shock-paint';
+import { EntityBuffs } from '../../entities/buffs';
+import { buffAttributes } from '@snh/contracts/entity-attributes';
 import { paintElectricImpact } from './electric-impact-paint';
-
 export type ElectricBolt = CombatPoint & {
   electrify?: boolean;
+  shockProbability?: number;
   team?: number;
   owner?: string;
   reflections?: number;
@@ -35,18 +37,26 @@ export type ElectricFlash = ElectricShock & {
   source?: CombatPoint;
 };
 const tau = Math.PI * 2;
-export const electricShockChance = 0.05;
+export const electricShockChance = buffAttributes.electrified.chance;
 export const electricBurstTiming = {
   shots: 3,
   interval: 520,
   charge: 650,
 } as const;
-
 /** Finite travelling pulses, with swept collision supplied by the owning physical world. */
 export class ElectricBolts {
   readonly bolts: ElectricBolt[] = [];
   readonly impacts: ElectricShock[] = [];
-  readonly shocks: ElectricShock[] = [];
+  readonly buffs: EntityBuffs;
+  private readonly ownsBuffs: boolean;
+  private hitRandom: () => number = Math.random;
+  constructor(buffs?: EntityBuffs) {
+    this.ownsBuffs = !buffs;
+    this.buffs = buffs ?? new EntityBuffs();
+  }
+  get shocks(): ElectricShock[] {
+    return this.buffs.electric as ElectricShock[];
+  }
   readonly flashes: ElectricFlash[] = [];
   burst(
     from: CombatPoint,
@@ -71,8 +81,12 @@ export class ElectricBolts {
     size: number,
     now: number,
     source?: CombatPoint,
-    effects?: { shockProbability: number; random: () => number },
+    effects?: {
+      shockProbability: number;
+      random: () => number;
+    },
   ) {
+    this.hitRandom = effects?.random ?? Math.random;
     const a = Math.atan2(to.y - from.y, to.x - from.x);
     this.flashes.push({
       x: from.x,
@@ -84,10 +98,7 @@ export class ElectricBolts {
     });
     if (this.flashes.length > 12) this.flashes.shift();
     this.bolts.push({
-      electrify:
-        !effects ||
-        effects.shockProbability >= 1 ||
-        effects.random() < effects.shockProbability,
+      shockProbability: effects?.shockProbability ?? 1,
       x: from.x,
       y: from.y,
       vx: Math.cos(a) * 940,
@@ -140,10 +151,13 @@ export class ElectricBolts {
           };
           this.impacts.push(impact);
           if (this.impacts.length > 12) this.impacts.shift();
-          if (bolt.electrify !== false) {
-            this.shocks.push({ ...impact });
-            if (this.shocks.length > 12) this.shocks.shift();
-          }
+          this.buffs.tryElectric(
+            target.entity ?? target.actor ?? 'contact',
+            now,
+            impact,
+            this.hitRandom,
+            bolt.electrify === false ? 0 : (bolt.shockProbability ?? 1),
+          );
         }
         continue;
       }
@@ -152,11 +166,7 @@ export class ElectricBolts {
       this.bolts[alive++] = bolt;
     }
     this.bolts.length = alive;
-    let shockCount = 0;
-    for (const shock of this.shocks)
-      if (now - shock.start < electricImpactLife)
-        this.shocks[shockCount++] = shock;
-    this.shocks.length = Math.min(shockCount, 12);
+    if (this.ownsBuffs) this.buffs.step(now);
     let impactCount = 0;
     for (const impact of this.impacts)
       if (now - impact.start < 1050) this.impacts[impactCount++] = impact;
@@ -167,11 +177,12 @@ export class ElectricBolts {
     this.flashes.length = flashCount;
   }
   clear() {
-    this.bolts.length = this.shocks.length = 0;
+    this.bolts.length = 0;
+    if (this.ownsBuffs) this.buffs.clear();
     this.impacts.length = 0;
     this.flashes.length = 0;
   }
-  paint(ctx: CanvasRenderingContext2D, now: number, reduced: boolean) {
+  paint(ctx: CanvasRenderingContext2D, now: number) {
     ctx.save();
     ctx.lineCap = 'round';
     for (const bolt of this.bolts) {
@@ -199,7 +210,7 @@ export class ElectricBolts {
         ctx.lineTo(3, 0);
         ctx.stroke();
       }
-      if (!reduced) {
+      {
         ctx.globalAlpha = 0.9;
         ctx.strokeStyle = '#87c9ff';
         ctx.lineWidth = 0.9;
@@ -304,10 +315,9 @@ export class ElectricBolts {
       ctx.stroke();
       ctx.restore();
     }
-    for (const impact of this.impacts)
-      paintElectricImpact(ctx, impact, now, reduced);
-    for (const shock of this.shocks)
-      paintElectricShock(ctx, shock, now, reduced);
+    for (const impact of this.impacts) paintElectricImpact(ctx, impact, now);
+    if (this.ownsBuffs)
+      for (const shock of this.shocks) paintElectricShock(ctx, shock, now);
     ctx.restore();
   }
 }

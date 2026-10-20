@@ -1,3 +1,4 @@
+import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
 import { test, expect } from './fixtures';
 import { registerJournalAccount } from './register-helper';
 import {
@@ -240,7 +241,10 @@ for (const batch of [
       await rare.focus();
       await rare.press('Enter');
       await expect(page.locator('.habitat-rarity')).toHaveCount(0);
-      await expect(rare).toHaveAttribute('data-health', '100000');
+      await expect(rare).toHaveAttribute(
+        'data-health',
+        String(companionAttributes.sprout.hp),
+      );
       await expect(page.locator('.habitat-profile')).toContainText('小叶');
     }
     await page
@@ -368,7 +372,10 @@ test('the water drop changes blue-green color on a tap, flashes on a held impact
   await expect(rare).toHaveAttribute('data-flash-observed', 'true');
   await page.mouse.up();
   await expect(rare).not.toHaveClass(/is-hit/);
-  await expect(rare).toHaveAttribute('data-health', '100000');
+  await expect(rare).toHaveAttribute(
+    'data-health',
+    String(companionAttributes.sprout.hp),
+  );
 });
 
 test('the cord stays attached to the machine eyelet while dragging and swinging', async ({

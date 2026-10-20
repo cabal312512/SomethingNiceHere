@@ -3,7 +3,6 @@ import type { CompanionParticle } from '../companion-effects';
 import { CombatFighter, type BattleSpace } from './fighter';
 import { combatId, type Combatant } from './model';
 import type { CombatVitality } from './vitality';
-
 /** A reusable opt-in encounter: entity roster, independent brains, shared skill/hit policies. */
 export class CombatSession {
   readonly combat: CompanionCombat;
@@ -21,6 +20,7 @@ export class CombatSession {
   ) {
     if (this.vitality?.enabled) {
       for (const a of actors) this.vitality.ensure(combatId(a), a.kind);
+      this.combat.prepare(actors, now);
       actors = actors.filter((a) => this.vitality!.alive(combatId(a)));
     }
     this.combat.replicas.step(
@@ -50,8 +50,8 @@ export class CombatSession {
     for (const actor of roster)
       this.fighters
         .get(combatId(actor))!
-        .decide(actor, roster, this.combat, now, space.reduced);
-    this.combat.step(dt, now, roster, particles, random, space.reduced, space);
+        .decide(actor, roster, this.combat, now);
+    this.combat.step(dt, now, roster, particles, random, space);
   }
   angle(actor: Combatant, now: number) {
     return (

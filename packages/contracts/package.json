@@ -5,6 +5,7 @@
   "exports": {
     "./canvas": "./src/canvas.ts",
     "./companions": "./src/companions.ts",
+    "./entity-attributes": "./src/entity-attributes.ts",
     "./journal": "./src/journal.ts",
     "./relay": "./src/relay.ts",
     "./account": "./src/account.ts",

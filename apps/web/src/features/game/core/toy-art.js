@@ -2,7 +2,6 @@ import { math } from './config.js';
 import { fragmentHidesCracks } from './detail-visibility.js';
 const { clamp } = math;
 const TAU = Math.PI * 2;
-
 export function cracks(renderer, c, e, w, h) {
   if (fragmentHidesCracks(e, w, h, c, renderer.game.dpr)) return;
   const damage = clamp(1 - e.hp / e.maxHp, 0, 1);
@@ -83,7 +82,6 @@ export function cracks(renderer, c, e, w, h) {
     }
   }
 }
-
 export function drawPress(renderer, c, p) {
   for (let i = 0; i < 2; i++) {
     const x = i ? p.right : p.left,
@@ -141,7 +139,6 @@ export function drawPress(renderer, c, p) {
     c.restore();
   }
 }
-
 export function planetFace(renderer, c, e) {
   const r = e.body.circle,
     p = e.planet,
@@ -297,7 +294,6 @@ export function planetFace(renderer, c, e) {
   }
   c.restore();
 }
-
 export function cryFace(renderer, c, x, y, r) {
   c.save();
   c.strokeStyle = '#556487';
@@ -337,7 +333,6 @@ export function cryFace(renderer, c, x, y, r) {
   c.stroke();
   c.restore();
 }
-
 export function ringPlanet(renderer, c, e, time) {
   const b = e.body,
     p = e.planet,
@@ -425,7 +420,6 @@ export function ringPlanet(renderer, c, e, time) {
   }
   c.restore();
 }
-
 export function flyingSaucer(renderer, c, e, time) {
   const b = e.body,
     u = e.ufo,
@@ -547,7 +541,6 @@ export function flyingSaucer(renderer, c, e, time) {
   }
   c.restore();
 }
-
 export function eggBackdrop(renderer, c, time) {
   const g = renderer.game;
   for (const e of g.entities.values()) {
@@ -635,7 +628,6 @@ export function eggBackdrop(renderer, c, time) {
     c.restore();
   }
 }
-
 export function eggForeground(renderer, c, time) {
   const g = renderer.game;
   for (const blast of g.planetBlasts || []) {
@@ -658,7 +650,7 @@ export function eggForeground(renderer, c, time) {
     glow.addColorStop(1, '#FFFFFF00');
     c.fillStyle = glow;
     c.fillRect(blast.x - r, blast.y - r, r * 2, r * 2);
-    if (t < 0.14 && !g.fx.reduced) {
+    if (t < 0.14) {
       c.globalAlpha = (1 - t / 0.14) * 0.7;
       c.fillStyle = '#FBFFFF';
       c.fillRect(0, 0, g.W, g.H);
@@ -685,14 +677,12 @@ export function eggForeground(renderer, c, time) {
     c.restore();
   }
 }
-
 export function paintToyDetail(renderer, c, e) {
   if (e.planet || e.ufo) return;
   if (e.buildDetail) {
     renderer.buildingDetail(c, e);
     return;
   }
-
   if (!e.eggPart) return;
   const b = e.body,
     p = e.eggPart;
@@ -787,7 +777,6 @@ export function paintToyDetail(renderer, c, e) {
   }
   c.restore();
 }
-
 export function planetTexture(color, seed) {
   const c = document.createElement('canvas');
   c.width = c.height = 180;

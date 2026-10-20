@@ -147,37 +147,35 @@
 .little-entry-flowers {
   transform-origin: 64px 71px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .little-entry-minute {
-    animation: little-entry-tick 6s ease-in-out infinite;
-  }
-  .little-entry-leaf {
-    animation: little-entry-leaf-sway 6.5s ease-in-out infinite;
-  }
-  .little-entry-patch-eyes {
-    animation: little-entry-blink 5.8s linear infinite;
-  }
-  .little-entry-letter-paper {
-    animation: little-entry-letter-peek 6s ease-in-out infinite;
-  }
-  .little-entry-accent {
-    animation: little-entry-spark 4.2s ease-in-out infinite;
-  }
-  .little-entry-steam {
-    animation: little-entry-steam 4s ease-in-out infinite;
-  }
-  .little-entry-flowers {
-    animation: little-entry-flowers 5s ease-in-out infinite;
-  }
-  .plaza-little-found .little-entry-accent {
-    animation-delay: -1.2s;
-  }
-  .plaza-little-patch .little-entry-accent {
-    animation-delay: -2.1s;
-  }
-  .plaza-little-letter .little-entry-accent {
-    animation-delay: -3.2s;
-  }
+.little-entry-minute {
+  animation: little-entry-tick 6s ease-in-out infinite;
+}
+.little-entry-leaf {
+  animation: little-entry-leaf-sway 6.5s ease-in-out infinite;
+}
+.little-entry-patch-eyes {
+  animation: little-entry-blink 5.8s linear infinite;
+}
+.little-entry-letter-paper {
+  animation: little-entry-letter-peek 6s ease-in-out infinite;
+}
+.little-entry-accent {
+  animation: little-entry-spark 4.2s ease-in-out infinite;
+}
+.little-entry-steam {
+  animation: little-entry-steam 4s ease-in-out infinite;
+}
+.little-entry-flowers {
+  animation: little-entry-flowers 5s ease-in-out infinite;
+}
+.plaza-little-found .little-entry-accent {
+  animation-delay: -1.2s;
+}
+.plaza-little-patch .little-entry-accent {
+  animation-delay: -2.1s;
+}
+.plaza-little-letter .little-entry-accent {
+  animation-delay: -3.2s;
 }
 @keyframes little-entry-steam {
   0%,
@@ -199,7 +197,7 @@
     transform: rotate(3deg);
   }
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .plaza-little-borrow:is(:hover, :focus-visible) .little-entry-clock {
     animation: little-entry-clock-nod 1.8s ease-in-out infinite;
   }
@@ -337,11 +335,5 @@
   }
   .small-entry .plaza-little .little-art {
     max-height: 68px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .small-entry * {
-    animation: none !important;
-    transition: none !important;
   }
 }

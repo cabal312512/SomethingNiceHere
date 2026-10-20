@@ -23,6 +23,7 @@ export function CompanionFace({
     dizzy = expression === 'dizzy',
     yawning = expression === 'yawning',
     shy = expression === 'shy',
+    embarrassed = expression === 'embarrassed',
     excited = expression === 'excited',
     twinkle = expression === 'twinkle',
     disappointed = expression === 'disappointed';
@@ -92,6 +93,17 @@ export function CompanionFace({
           </>
         ) : excited ? (
           <path d="m31 54 9 5-9 5m38-10-9 5 9 5" />
+        ) : embarrassed ? (
+          <>
+            <path d="M31 58q6-5 12 0m14 0q6-5 12 0" strokeWidth="2.3" />
+            <path d="m31 52 10 1m18-1 10-1" strokeWidth="1.5" />
+            <path
+              d="M78 46q-5 7 0 9 5-1 0-9Z"
+              fill="#d4f4ff"
+              stroke="#8ac4d7"
+              strokeWidth="1"
+            />
+          </>
         ) : shy || yawning ? (
           <path d="M31 57q6 6 12 0m14 0q6 6 12 0" strokeWidth="2.3" />
         ) : dizzy ? (
@@ -156,6 +168,8 @@ export function CompanionFace({
         <path d="M43 77q7-12 14 0Z" fill="#c88595" strokeWidth="1.6" />
       ) : disappointed ? (
         <path d="M44 75q6-6 12 0" strokeWidth="1.8" />
+      ) : embarrassed ? (
+        <path d="M43 73q4-3 7 0t7 0" strokeWidth="1.8" />
       ) : shy ? (
         <path d="M46 73q4 3 8 0" strokeWidth="1.7" />
       ) : wide ? (
@@ -179,7 +193,7 @@ export function CompanionFace({
         ry="2.7"
         fill="#f2b2af"
         stroke="none"
-        opacity={shy ? 0.95 : kind === 'plum' ? 0.8 : 0.42}
+        opacity={shy || embarrassed ? 0.95 : kind === 'plum' ? 0.8 : 0.42}
       />
       <ellipse
         cx="74"
@@ -188,7 +202,7 @@ export function CompanionFace({
         ry="2.7"
         fill="#f2b2af"
         stroke="none"
-        opacity={shy ? 0.95 : kind === 'plum' ? 0.8 : 0.42}
+        opacity={shy || embarrassed ? 0.95 : kind === 'plum' ? 0.8 : 0.42}
       />
     </g>
   );

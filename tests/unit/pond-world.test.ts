@@ -6,7 +6,6 @@ import {
 import { pondLayout } from '../../apps/web/src/features/plaza/world/pond-layout';
 import { ShallowWater } from '../../apps/web/src/features/game/core/shallow-water';
 import { Physics } from '../../apps/web/src/features/game/core/physics.js';
-
 describe('water surface contacts', () => {
   it('creates a large splash for a descending impact, without repeating it underwater', () => {
     const water = new ShallowWater({
@@ -42,7 +41,6 @@ describe('water surface contacts', () => {
     expect(water.touchesSurface(body, 25, 1000)).toBe(false);
   });
 });
-
 describe('pond rescue and physical interruption', () => {
   let world: CoreWorld,
     clock = 0,
@@ -65,7 +63,6 @@ describe('pond rescue and physical interruption', () => {
       { getContext: () => null } as unknown as HTMLCanvasElement,
       () => {},
       'zh',
-      false,
       snapshot,
       'pond',
       () => 0.55,

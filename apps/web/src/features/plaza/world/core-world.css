@@ -25,10 +25,8 @@
   transform-origin: 0 0;
   isolation: isolate;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .pond-water-bubble {
-    animation: pond-bubble 4.1s ease-in-out infinite;
-  }
+.pond-water-bubble {
+  animation: pond-bubble 4.1s ease-in-out infinite;
 }
 @keyframes pond-bubble {
   0%,
@@ -41,10 +39,8 @@
     translate: 1px -4px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .pond-water-glint {
-    animation: pond-glint 4.7s ease-in-out infinite;
-  }
+.pond-water-glint {
+  animation: pond-glint 4.7s ease-in-out infinite;
 }
 @keyframes pond-glint {
   0%,
@@ -98,11 +94,6 @@
   45% {
     opacity: 0.78;
     filter: brightness(1.35);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-tour-lit='true'] {
-    animation: none;
   }
 }
 .core-prop-pendant[data-detached='true'] .burrow-lamp-glow {
@@ -502,13 +493,5 @@
 @media (max-width: 600px) {
   .core-contact-shadow {
     height: 7px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .core-world * {
-    animation: none !important;
-  }
-  .core-cloud-sleep i {
-    opacity: 0.55;
   }
 }

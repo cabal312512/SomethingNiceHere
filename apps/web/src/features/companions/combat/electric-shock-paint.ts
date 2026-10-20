@@ -1,8 +1,9 @@
 import type { CombatPoint } from './model';
-
-type Shock = CombatPoint & { size: number; start: number };
+type Shock = CombatPoint & {
+  size: number;
+  start: number;
+};
 export const electricImpactLife = 680;
-
 // Open, uneven paths crawl around the silhouette rather than forming a radial halo.
 const arcs = [
   [
@@ -25,7 +26,6 @@ const chargeStrokes = [
   [1.7, '#a0d8ff', 1],
   [0.65, '#effbff', 1],
 ] as const;
-
 function strokeCharge(
   ctx: CanvasRenderingContext2D,
   opacity: number,
@@ -38,18 +38,16 @@ function strokeCharge(
     ctx.stroke();
   }
 }
-
 export function paintElectricShock(
   ctx: CanvasRenderingContext2D,
   shock: Shock,
   now: number,
-  reduced: boolean,
 ) {
   const age = now - shock.start;
   if (age < 0 || age >= electricImpactLife) return;
   const p = age / electricImpactLife,
     fade = Math.min(1, age / 45) * Math.min(1, (1 - p) * 3),
-    frame = reduced ? 0 : Math.floor(age / 65),
+    frame = Math.floor(age / 65),
     size = shock.size * 0.84,
     lineScale = Math.max(0.65, size / 65);
   ctx.save();
@@ -63,7 +61,6 @@ export function paintElectricShock(
   ctx.globalAlpha = fade;
   ctx.fillStyle = glow;
   ctx.fillRect(-size, -size, size * 2, size * 2);
-
   for (let a = 0; a < arcs.length; a++) {
     const path = arcs[a]!,
       flicker = 0.62 + 0.38 * Math.sin(frame * 1.9 + a * 2.3) ** 2;
@@ -80,8 +77,7 @@ export function paintElectricShock(
       else ctx.moveTo(x, y);
     }
     strokeCharge(ctx, fade * flicker, lineScale);
-    // Bright knots travel along the broken arcs, leaving the face unobstructed.
-    if (!reduced) {
+    {
       const count = path.length / 2 - 1,
         t = ((age / 240 + a * 0.37) % 1) * count,
         n = Math.floor(t) * 2,
@@ -95,7 +91,7 @@ export function paintElectricShock(
       ctx.fill();
     }
   }
-  if (!reduced) {
+  {
     for (let b = 0; b < branches.length; b++) {
       const path = branches[b]!;
       if ((frame + b * 2) % 5 > 2) continue;

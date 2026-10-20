@@ -37,13 +37,13 @@ import {
 import { pondGround, pondLayout, pondDockLayout } from './pond-layout';
 import type { SceneHost } from './scene-host';
 import type { CoreItem } from './core-types';
-
 type PondHost = Pick<
   SceneHost,
   | 'height'
   | 'time'
   | 'dt'
   | 'world'
+  | 'vitality'
   | 'locale'
   | 'activity'
   | 'items'
@@ -56,7 +56,6 @@ type PondHost = Pick<
   | 'random'
 > & {
   readonly particles: CompanionParticle[];
-  readonly reduced: boolean;
   held(item: CoreItem): boolean;
   cancel(): void;
 };
@@ -95,7 +94,6 @@ const lines = {
   ja: '助けて！',
   ko: '살려 줘!',
 } as const;
-
 /** Local rescue choreography. Water, pulse collision and homing attacks remain reusable mechanisms. */
 export class PondDirector {
   private phase: Phase = 'play';
@@ -106,11 +104,12 @@ export class PondDirector {
   private received = 0;
   private recoverAt = 0;
   private terrain: Body[] = [];
-  private electric = new ElectricBolts();
+  private electric: ElectricBolts;
   private combat = new CompanionCombat();
   private orbit = { next: Infinity, until: 0 };
   readonly water: ShallowWater;
   constructor(private host: PondHost) {
+    this.electric = new ElectricBolts(host.vitality.buffs);
     const p = pondLayout(host.height);
     this.water = new ShallowWater(
       {
@@ -120,7 +119,6 @@ export class PondDirector {
         bottom: host.height,
       },
       (x, power, y) => {
-        if (host.reduced) return;
         for (let n = 0; n < 10; n++)
           host.particles.push({
             x,
@@ -179,7 +177,7 @@ export class PondDirector {
         h: dockLayout.h,
         color: '#e6c18f',
         material: 'wood',
-        hp: 280,
+        hp: 2240,
         expression: 'idle',
         tone: 0,
       },
@@ -201,7 +199,7 @@ export class PondDirector {
           h: tall,
           color,
           material: 'wood',
-          hp: 130,
+          hp: 1040,
           expression: 'idle',
           tone: 0,
         },
@@ -224,7 +222,7 @@ export class PondDirector {
           h: tall,
           color: ['#72cd9c', '#d9d574', '#f3a8b6'][n]!,
           material: 'wood',
-          hp: 230,
+          hp: 1840,
           expression: 'idle',
           tone: 0,
           variant: n,
@@ -249,7 +247,7 @@ export class PondDirector {
           h: tall,
           color,
           material,
-          hp: 120,
+          hp: 960,
           expression: 'idle',
           tone: 0,
         },
@@ -269,7 +267,7 @@ export class PondDirector {
           h: tall,
           color: '#d6eff7',
           material: 'cloud',
-          hp: 130,
+          hp: 1040,
           expression: 'idle',
           tone: 0,
           variant,
@@ -288,7 +286,7 @@ export class PondDirector {
         h: 132,
         color: '#ffe18d',
         material: 'cloud',
-        hp: 165,
+        hp: 1320,
         expression: 'happy',
         tone: 0,
       },
@@ -662,8 +660,14 @@ export class PondDirector {
   }
   /** First solid intersection wins, including props moved into a bolt's path. */
   private contact(
-    from: { x: number; y: number },
-    to: { x: number; y: number },
+    from: {
+      x: number;
+      y: number;
+    },
+    to: {
+      x: number;
+      y: number;
+    },
   ): ElectricContact | undefined {
     let nearest = Infinity,
       result: ElectricContact | undefined;
@@ -719,6 +723,7 @@ export class PondDirector {
           x: i.actor ? b.x : from.x + dx * enter,
           y: i.actor ? b.y : from.y + dy * enter,
           actor: i.actor,
+          entity: i.id,
         };
       }
     }
@@ -767,7 +772,6 @@ export class PondDirector {
         [this.sample(leaf, 0), this.sample(calc, 1)],
         h.particles,
         h.random,
-        h.reduced,
         { width: 1000, height: h.height },
       );
       const impulse = this.combat.takeImpulse('calculator');
@@ -786,7 +790,7 @@ export class PondDirector {
             calc.body.x,
             calc.body.y,
             '#d6fff0',
-            h.reduced ? 8 : 24,
+            24,
             2.5,
             h.random,
           );
@@ -836,11 +840,11 @@ export class PondDirector {
   }
   paint(ctx: CanvasRenderingContext2D) {
     const h = this.host;
-    this.water.paint(ctx, h.time, h.reduced);
+    this.water.paint(ctx, h.time);
     for (const i of this.swimmers)
       this.water.paintContact(ctx, i.body, i.w * 0.38, h.time);
-    this.electric.paint(ctx, h.time, h.reduced);
-    paintCompanionCombat(ctx, this.combat, h.time, 1000, h.height, h.reduced);
+    this.electric.paint(ctx, h.time);
+    paintCompanionCombat(ctx, this.combat, h.time, 1000, h.height);
     if (this.phase === 'retaliate' && this.leaf) {
       this.orbit.until = h.time + 500;
       paintSproutOrbit(
@@ -871,7 +875,6 @@ export class PondDirector {
           nextVolley: Infinity,
         },
         h.time,
-        h.reduced,
       );
     }
   }

@@ -1,3 +1,4 @@
+import { paintEntityBuffs } from '../../entities/buff-paint';
 import * as toyArt from './toy-art.js';
 import { paintSceneBackdrop, paintRoller } from './scene-art.js';
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
@@ -10,7 +11,6 @@ import {
   paintVillageDetail,
   paintBuildingDetail,
 } from './material-art.js';
-
 const { clamp } = math;
 const TAU = Math.PI * 2;
 function star(ctx, x, y, r) {
@@ -78,7 +78,7 @@ class Renderer {
     ctx.drawImage(this.background, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
-    if (g.fx.shake && !g.fx.reduced)
+    if (g.fx.shake)
       ctx.translate(
         Math.sin(time * 137) * g.fx.shake,
         Math.cos(time * 173) * g.fx.shake * 0.6,
@@ -114,6 +114,17 @@ class Renderer {
     this.grips(ctx);
     ctx.restore();
     g.actorWorld?.draw(ctx);
+    if (!g.vitality.buffs.empty)
+      paintEntityBuffs(
+        ctx,
+        g.vitality.buffs,
+        [...g.entities.values()].map((e) => ({
+          id: String(e.id),
+          ...g.position(e),
+          size: e.actor?.w ?? Math.sqrt(Math.max(1, e.originalArea ?? 100)),
+        })),
+        g.time * 1000,
+      );
   }
   rigid(ctx, e, time) {
     if (e.planet) return this.ringPlanet(ctx, e, time);
@@ -403,5 +414,4 @@ class Renderer {
     return toyArt.eggForeground(this, ...args);
   }
 }
-
 export { Renderer };

@@ -10,7 +10,6 @@ import { CompanionCombat } from '../../apps/web/src/features/companions/companio
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import type { Combatant } from '../../apps/web/src/features/companions/combat/model';
 import { Physics } from '../../apps/web/src/features/game/core/physics.js';
-
 const actor = (x: number, y: number): Combatant => ({
   kind: 'sprout',
   x,
@@ -23,10 +22,8 @@ const actor = (x: number, y: number): Combatant => ({
 const space = {
   width: 1440,
   height: 1000,
-  reduced: false,
   project: (p: { x: number; y: number }) => p,
 };
-
 describe('contact and navigation regressions', () => {
   it('slides a glancing hit at exact contact while preserving its along-edge velocity', () => {
     const cards = new PageCardGeometry();
@@ -34,8 +31,13 @@ describe('contact and navigation regressions', () => {
       { x: 400, y: 100, width: 300, height: 700, blocked: true },
     ]);
     const a = { ...actor(372, 400), vx: 40, vy: 200 };
-    const project = (p: { x: number; y: number }, s: number) =>
-      cards.project(p, s);
+    const project = (
+      p: {
+        x: number;
+        y: number;
+      },
+      s: number,
+    ) => cards.project(p, s);
     advanceCombatMotion(a, { x: 0, y: 0 }, 0.1, { ...space, project });
     expect(a.x + a.size / 2).toBeCloseTo(400, 1);
     expect(a.vx).toBeCloseTo(0);
@@ -57,7 +59,7 @@ describe('contact and navigation regressions', () => {
   });
   it('lets page actors slide along the screen without contact friction consuming tangential speed', () => {
     const run = (x: number) => {
-      const w = new PageCompanionWorld(false, () => 0.4, 'home');
+      const w = new PageCompanionWorld(() => 0.4, 'home');
       w.resize(1440, 1000, []);
       w.enterHome({ x, y: 400 });
       const leaf = w.actors[0]!;
@@ -104,8 +106,13 @@ describe('contact and navigation regressions', () => {
     cards.resize(1440, 1000, [
       { x: 400, y: 100, width: 300, height: 700, blocked: true },
     ]);
-    const project = (p: { x: number; y: number }, s: number) =>
-        cards.project(p, s),
+    const project = (
+        p: {
+          x: number;
+          y: number;
+        },
+        s: number,
+      ) => cards.project(p, s),
       trace = traceProjectedTravel(
         { x: 350, y: 400 },
         { x: 390, y: 430 },
@@ -142,7 +149,7 @@ describe('contact and navigation regressions', () => {
     expect(cards.navigate(identity, halfway, goal, 50, 900)).toEqual(next);
   });
   it('ends an ambient battle on interaction and never resumes the same encounter', () => {
-    const w = new PageCompanionWorld(false, () => 0.1, 'home');
+    const w = new PageCompanionWorld(() => 0.1, 'home');
     w.resize(1440, 1000, []);
     w.enterHome({ x: 400, y: 400 });
     w.spawnCalculator();

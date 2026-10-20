@@ -1,3 +1,4 @@
+import { objectHealth } from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 import { math } from './config.js';
 import { isHeld } from './entity-budget.js';
@@ -109,8 +110,8 @@ function addToy(game, variant, x, y, size) {
     color,
     face: false,
     sceneToy: 'entry',
-    hp: 2,
-    maxHp: 2,
+    hp: objectHealth.entryToy,
+    maxHp: objectHealth.entryToy,
   });
   if (entity)
     entity.body.bounce =

@@ -9,7 +9,6 @@ import {
   type CombatAction,
 } from '../../apps/web/src/features/companions/companion-combat';
 import type { CompanionParticle } from '../../apps/web/src/features/companions/companion-effects';
-
 const leaf: Combatant = {
   kind: 'sprout',
   x: 350,
@@ -21,7 +20,6 @@ const leaf: Combatant = {
 };
 const fire: Combatant = { ...leaf, kind: 'ember', x: 500 };
 const star: Combatant = { ...leaf, kind: 'comet', x: 800, team: 1 };
-
 describe('explicit companion combat abilities', () => {
   it('requires an appropriate caster and enemy, enforces cooldown and cannot restart after peace', () => {
     const combat = new CompanionCombat();
@@ -127,31 +125,21 @@ describe('explicit companion combat abilities', () => {
     expect(combat.feedback('sprout', 120)).toBe('excited');
   });
   it('temporarily replaces water with a dense, bounded homing-star storm and fully clears it on ceasefire', () => {
-    const counts: number[] = [];
-    for (const reduced of [false, true]) {
+    {
       const combat = new CompanionCombat(),
         particles: CompanionParticle[] = [];
       const spawned = new Set<object>();
-      expect(
-        combat.request('starstorm', leaf, star, 0, () => 0.5, reduced),
-      ).toBe(true);
+      expect(combat.request('starstorm', leaf, star, 0, () => 0.5)).toBe(true);
       expect(combat.isCasting('sprout', 100)).toBe(true);
       expect(combat.request('water', leaf, star, 100)).toBe(false);
       for (let now = 0; now < 6200; now += 16) {
-        combat.step(
-          0.016,
-          now,
-          [leaf, fire, star],
-          particles,
-          () => 0.5,
-          reduced,
-        );
+        combat.step(0.016, now, [leaf, fire, star], particles, () => 0.5);
         for (const shot of combat.attacks)
           if ('storm' in shot && shot.storm) spawned.add(shot);
         expect(combat.attacks.length).toBeLessThanOrEqual(combatLimits.attacks);
       }
-      expect(spawned.size).toBeGreaterThan(reduced ? 60 : 150);
-      counts.push(spawned.size);
+      expect(spawned.size).toBeGreaterThan(150);
+
       expect(combat.feedback('comet', 6200)).toBe('hurt');
       expect(combat.isCasting('sprout', 7000)).toBe(false);
       expect(combat.request('water', leaf, star, 7000)).toBe(true);
@@ -161,7 +149,6 @@ describe('explicit companion combat abilities', () => {
       expect(combat.attacks).toHaveLength(0);
       expect(combat.blasts).toHaveLength(0);
     }
-    expect(counts[0]!).toBeGreaterThan(counts[1]! * 1.5);
   });
   it('bounds projectiles, explosion effects and trail histories in a long running fight', () => {
     const combat = new CompanionCombat(),
@@ -214,22 +201,22 @@ describe('explicit companion combat abilities', () => {
     expect(combat.request('laser', caster, left, 100)).toBe(false);
     const aura = combat.auras[0]!;
     if (aura.kind !== 'nova') throw new Error('nova aura missing');
-    combat.step(0.016, 900, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 900, actors, particles, () => 0.5, viewport);
     const slow = aura.angle;
-    combat.step(0.016, 1000, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 1000, actors, particles, () => 0.5, viewport);
     const slowStep = aura.angle - slow;
-    combat.step(0.016, 3000, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 3000, actors, particles, () => 0.5, viewport);
     const fast = aura.angle;
-    combat.step(0.016, 3100, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 3100, actors, particles, () => 0.5, viewport);
     expect(aura.angle - fast).toBeGreaterThan(slowStep * 4);
     expect(novaTiming.rays).toBe(14);
-    combat.step(0.016, 3700, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 3700, actors, particles, () => 0.5, viewport);
     expect(aura.detonated).toBe(true);
     expect(combat.waves).toHaveLength(1);
     const wave = combat.waves[0]!;
     expect(wave.radius).toBeGreaterThan(Math.hypot(1440 - 650, 1000 - 450));
     for (let now = 3716; now < 4940; now += 16)
-      combat.step(0.016, now, actors, particles, () => 0.5, false, viewport);
+      combat.step(0.016, now, actors, particles, () => 0.5, viewport);
     expect(wave.hit.has('sprout')).toBe(true);
     expect(wave.hit.has('ember')).toBe(true);
     expect(wave.hit.has('comet')).toBe(false);
@@ -245,11 +232,11 @@ describe('explicit companion combat abilities', () => {
     expect(Math.hypot(rightImpulse.x, rightImpulse.y)).toBeGreaterThan(
       right.size * 20,
     );
-    combat.step(0.016, 4950, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 4950, actors, particles, () => 0.5, viewport);
     expect(combat.takeImpulse(left.kind)).toBeUndefined();
     expect(combat.takeImpulse(right.kind)).toBeUndefined();
     combat.stop();
-    combat.step(0.016, 5000, actors, particles, () => 0.5, false, viewport);
+    combat.step(0.016, 5000, actors, particles, () => 0.5, viewport);
     expect(combat.waves).toHaveLength(0);
     expect(combat.auras).toHaveLength(0);
   });

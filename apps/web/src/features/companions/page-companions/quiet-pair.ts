@@ -16,6 +16,18 @@ export class QuietPair implements AuthoredPageEvent {
   step(f: Frame) {
     const fire = f.actors.find((a) => a.kind === 'ember')!,
       plum = f.actors.find((a) => a.kind === 'plum')!;
+    if (this.interruptedAt !== undefined) {
+      this.stage = 'surprised';
+      for (const a of [fire, plum]) {
+        a.expression = 'surprised';
+        a.reactionUntil = f.time + 200;
+      }
+      if (f.time - this.interruptedAt > 850) {
+        this.stage = 'released';
+        this.finished = true;
+      }
+      return;
+    }
     if (!this.seat || f.layoutVersion !== this.layoutVersion) {
       this.layoutVersion = f.layoutVersion;
       this.seat = f.pairSeat(fire.size * 2.55, fire.size * 1.1);
@@ -23,13 +35,11 @@ export class QuietPair implements AuthoredPageEvent {
     for (const [n, a] of [fire, plum].entries()) {
       a.visible = true;
       const face =
-        this.interruptedAt !== undefined
-          ? 'surprised'
-          : (Math.floor(f.time / 2100) + n) % 4 === 0
-            ? 'wink'
-            : n
-              ? 'shy'
-              : 'content';
+        (Math.floor(f.time / 2100) + n) % 4 === 0
+          ? 'wink'
+          : n
+            ? 'shy'
+            : 'content';
       if (f.held !== a.body)
         f.pose(
           a,
@@ -38,18 +48,8 @@ export class QuietPair implements AuthoredPageEvent {
           face,
         );
       a.expression = face;
-      a.body.angle =
-        this.interruptedAt !== undefined
-          ? 0
-          : Math.sin(f.time * 0.0013 + n) * 0.035;
+      a.body.angle = Math.sin(f.time * 0.0013 + n) * 0.035;
       a.body.sync();
-    }
-    if (this.interruptedAt !== undefined) {
-      this.stage = 'surprised';
-      if (f.time - this.interruptedAt > 850) {
-        this.stage = 'released';
-        this.finished = true;
-      }
     }
   }
   paint() {

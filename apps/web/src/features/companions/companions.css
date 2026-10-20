@@ -256,16 +256,14 @@
   filter: saturate(0.65);
   opacity: 0.75;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .habitat-machine.is-turning .habitat-crank > svg {
-    animation: habitat-turn 0.65s cubic-bezier(0.33, 0, 0.2, 1) infinite;
-  }
-  .habitat-machine.is-turning .habitat-bowl-ball {
-    animation: habitat-ball-rattle 0.22s ease-in-out alternate infinite;
-  }
-  .habitat-machine.is-turning .habitat-bowl-ball:nth-child(even) {
-    animation-delay: -0.13s;
-  }
+.habitat-machine.is-turning .habitat-crank > svg {
+  animation: habitat-turn 0.65s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+}
+.habitat-machine.is-turning .habitat-bowl-ball {
+  animation: habitat-ball-rattle 0.22s ease-in-out alternate infinite;
+}
+.habitat-machine.is-turning .habitat-bowl-ball:nth-child(even) {
+  animation-delay: -0.13s;
 }
 @keyframes habitat-turn {
   from {

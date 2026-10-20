@@ -1,5 +1,4 @@
 import type { CombatPoint } from './model';
-
 type ElectricImpact = CombatPoint & {
   size: number;
   start: number;
@@ -23,19 +22,17 @@ const charges = Array.from({ length: 72 }, (_, n) => {
 });
 const palette = ['#96c9f2', '#c4e9ff', '#effcff'] as const;
 const travel = (t: number) => (1 - Math.exp(-t * 3.1)) / 3.1;
-
 /** A quick ion flash gives way to curling blue charge fragments and lingering sparks. */
 export function paintElectricImpact(
   ctx: CanvasRenderingContext2D,
   impact: ElectricImpact,
   now: number,
-  reduced: boolean,
 ) {
   const age = (now - impact.start) / 1000;
   if (age < 0 || age > 1.05) return;
   const size = impact.size,
     scale = Math.max(0.8, size / 65),
-    count = reduced ? 24 : charges.length;
+    count = charges.length;
   ctx.save();
   ctx.translate(impact.x, impact.y);
   ctx.rotate(impact.angle ?? 0);

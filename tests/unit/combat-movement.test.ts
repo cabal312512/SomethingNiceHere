@@ -10,7 +10,6 @@ import { SproutEvasion } from '../../apps/web/src/features/companions/combat/spr
 import { CometDashes } from '../../apps/web/src/features/companions/combat/dashes';
 import type { Combatant } from '../../apps/web/src/features/companions/combat/model';
 import { PageCardGeometry } from '../../apps/web/src/features/companions/page-companions/card-geometry';
-
 const actor = (x = 500, y = 300): Combatant => ({
   kind: 'sprout',
   x,
@@ -23,10 +22,8 @@ const actor = (x = 500, y = 300): Combatant => ({
 const space = {
   width: 1000,
   height: 700,
-  reduced: false,
   project: (p: { x: number; y: number }) => p,
 };
-
 describe('shared battle movement', () => {
   it('rebounds ordinary velocity and knockback at all four viewport edges', () => {
     for (const [x, y, vx, vy] of [
@@ -96,7 +93,6 @@ describe('shared battle movement', () => {
     expect(star.x).toBeLessThan(x);
   });
 });
-
 describe('sprout battle retreat', () => {
   it('teleports farther from enemies, reuses leaf portals and keeps an independent cooldown', () => {
     const leaf = actor(),

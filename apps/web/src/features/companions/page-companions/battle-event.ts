@@ -4,13 +4,11 @@ import { paintCompanionCombat } from '../companion-combat-paint';
 import { paintSproutLift } from '../companion-effects';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { CompanionKind } from '@snh/contracts/companions';
-
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const ease = (n: number) => {
   const p = clamp(n, 0, 1);
   return p * p * (3 - 2 * p);
 };
-
 /** An explicitly summoned, nonlethal battle. Any user interaction ends it. */
 export class CompanionBattle implements AuthoredPageEvent {
   dispose() {
@@ -118,7 +116,6 @@ export class CompanionBattle implements AuthoredPageEvent {
     const space = {
       width: w,
       height: h,
-      reduced: f.reduced,
       project: f.project,
       navigate: f.navigate,
     };
@@ -155,20 +152,11 @@ export class CompanionBattle implements AuthoredPageEvent {
   paint(
     ctx: CanvasRenderingContext2D,
     time: number,
-    reduced: boolean,
     foreground?: CanvasRenderingContext2D,
   ) {
     const f = this.frame;
     if (!f || this.peaceAt !== undefined) return;
-    paintCompanionCombat(
-      ctx,
-      this.combat,
-      time,
-      f.width,
-      f.height,
-      reduced,
-      foreground,
-    );
+    paintCompanionCombat(ctx, this.combat, time, f.width, f.height, foreground);
     const leaf = f.actors.find((a) => a.kind === 'sprout')!;
     const fire = f.actors.find((a) => a.kind === 'ember')!;
     if (fire.visible && leaf.visible)
@@ -178,7 +166,6 @@ export class CompanionBattle implements AuthoredPageEvent {
         { ...fire.body, w: fire.size, h: fire.size },
         time,
         this.orbit,
-        reduced,
       );
   }
 }

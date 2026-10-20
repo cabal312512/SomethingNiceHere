@@ -1,12 +1,16 @@
 import type { CompanionParticle } from './companion-effects';
-
 export function emitCompanionTransfer(
   particles: CompanionParticle[],
-  from: { x: number; y: number },
-  to: { x: number; y: number },
+  from: {
+    x: number;
+    y: number;
+  },
+  to: {
+    x: number;
+    y: number;
+  },
   size: number,
   kind: 'star' | 'leaf' | 'cloud',
-  reduced = false,
 ) {
   if (kind === 'star')
     for (const particle of particles) {
@@ -20,7 +24,7 @@ export function emitCompanionTransfer(
     [to, true],
   ] as const) {
     const start = particles.length;
-    const count = reduced ? 4 : 16;
+    const count = 16;
     for (let i = 0; i < count; i++) {
       const a = (i * Math.PI * 2) / count,
         distance = size * (0.85 + (i % 4) * 0.25),

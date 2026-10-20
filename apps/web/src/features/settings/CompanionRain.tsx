@@ -16,7 +16,6 @@ import {
 } from '../companions/companion-effects';
 import { CompanionRain } from './companion-rain';
 import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
-
 export function StatementCompanions({
   frame,
 }: {
@@ -39,8 +38,7 @@ function StatementCompanionLayer({
     const root = host.current!,
       surface = canvas.current!,
       panel = frame.current!;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const simulation = new CompanionRain(reduced.matches);
+    const simulation = new CompanionRain();
     // The shared flight emitter updates its live ribbon in place. Keep the
     // same buffer for simulation and painting so its path survives each frame.
     const particles = simulation.particles;
@@ -106,9 +104,8 @@ function StatementCompanionLayer({
                 vy: b.vy,
               },
               simulation.time,
-              reduced.matches,
             );
-          if (celebrate && actor.spawned && !reduced.matches)
+          if (celebrate && actor.spawned)
             emitCompanionAccent(
               particles,
               actor.kind,
@@ -119,7 +116,7 @@ function StatementCompanionLayer({
             nextExpressions[actor.kind] = actor.expression;
             facesChanged = true;
           }
-          if (actor.spawned && actor.flying && !reduced.matches) {
+          if (actor.spawned && actor.flying) {
             const sample = {
               x: b.x,
               y: b.y,
@@ -178,13 +175,12 @@ function StatementCompanionLayer({
       sprite.setPointerCapture(event.pointerId);
       simulation.grab(event.pointerId, actor.kind, point(event));
       pointers.set(event.pointerId, event.timeStamp);
-      if (!reduced.matches)
-        emitCompanionAccent(
-          particles,
-          actor.kind,
-          { x: actor.body.x, y: actor.body.y, w: actor.size, h: actor.size },
-          0.7,
-        );
+      emitCompanionAccent(
+        particles,
+        actor.kind,
+        { x: actor.body.x, y: actor.body.y, w: actor.size, h: actor.size },
+        0.7,
+      );
     };
     const move = (event: PointerEvent) => {
       if (!pointers.has(event.pointerId)) return;

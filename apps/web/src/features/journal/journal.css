@@ -918,29 +918,27 @@
     background: #eaffff9c;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .j-orb .j-face-body {
-    transform-origin: 50px 48px;
-    animation: j-orb-bob 5s ease-in-out infinite;
-  }
-  .j-orbit {
-    animation: j-orbit-breathe 6s ease-in-out infinite;
-  }
-  .j-orb-spark {
-    animation: j-spark 4s ease-in-out infinite;
-  }
-  .spark-b {
-    animation-delay: -2s;
-  }
-  .j-stamp-tray button:nth-child(3n) {
-    animation: j-sticker-nod 7s ease-in-out infinite;
-  }
-  .j-save-state.is-saved {
-    animation: j-saved 0.5s ease-out;
-  }
-  .j-mood-picker button[aria-pressed='true'] .j-face-body {
-    animation: j-selected 0.45s ease-out;
-  }
+.j-orb .j-face-body {
+  transform-origin: 50px 48px;
+  animation: j-orb-bob 5s ease-in-out infinite;
+}
+.j-orbit {
+  animation: j-orbit-breathe 6s ease-in-out infinite;
+}
+.j-orb-spark {
+  animation: j-spark 4s ease-in-out infinite;
+}
+.spark-b {
+  animation-delay: -2s;
+}
+.j-stamp-tray button:nth-child(3n) {
+  animation: j-sticker-nod 7s ease-in-out infinite;
+}
+.j-save-state.is-saved {
+  animation: j-saved 0.5s ease-out;
+}
+.j-mood-picker button[aria-pressed='true'] .j-face-body {
+  animation: j-selected 0.45s ease-out;
 }
 @keyframes j-orb-bob {
   0%,
@@ -1515,11 +1513,5 @@
   }
   .j-notice {
     top: 49px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .journal-stage * {
-    animation: none !important;
-    transition: none !important;
   }
 }

@@ -3,7 +3,6 @@ import { CombatSession } from '../combat/session';
 import { combatId, type Combatant } from '../combat/model';
 import { paintCompanionCombat } from '../companion-combat-paint';
 import type { AuthoredPageEvent, Frame } from './authored-events';
-
 /** Only the entrance is authored. Once provoked, each fighter runs its own brain. */
 export class CalculatorAmbush implements AuthoredPageEvent {
   dispose() {
@@ -138,7 +137,6 @@ export class CalculatorAmbush implements AuthoredPageEvent {
       {
         width: f.width,
         height: f.height,
-        reduced: f.reduced,
         project: f.project,
         navigate: f.navigate,
       },
@@ -163,7 +161,6 @@ export class CalculatorAmbush implements AuthoredPageEvent {
   paint(
     ctx: CanvasRenderingContext2D,
     time: number,
-    reduced: boolean,
     foreground?: CanvasRenderingContext2D,
   ) {
     const f = this.frame;
@@ -175,7 +172,6 @@ export class CalculatorAmbush implements AuthoredPageEvent {
         time,
         f.width,
         f.height,
-        reduced,
         foreground,
       );
     const calc = f.actors.find((a) => a.kind === 'calculator')!;

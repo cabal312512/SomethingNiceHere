@@ -31,16 +31,18 @@ import {
   HomeSproutTravel,
   type HomeSproutPort,
 } from '../../plaza/world/home-sprout-travel';
-
 export type CompanionPage =
   'journal' | 'play' | 'canvas' | 'garden' | 'relay' | 'pocket';
-
 /** A pointer-transparent foreground, entirely outside each feature's cards. */
 export type WorkshopPageConfig = {
   preset: Preset;
   roster: WorkshopCompanionRoster;
   locateInside?: (kind: CompanionKind) => PagePoint | undefined;
-  transfers?: { kind: CompanionKind; from: PagePoint; to?: PagePoint }[];
+  transfers?: {
+    kind: CompanionKind;
+    from: PagePoint;
+    to?: PagePoint;
+  }[];
 };
 type PageCompanionProps =
   | {
@@ -100,9 +102,7 @@ function PageCompanionLayer({
       ctx = surface.getContext('2d'),
       front = foreground.current,
       frontCtx = front?.getContext('2d') ?? undefined;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const world = new PageCompanionWorld(
-      reduced,
       Math.random,
       page === 'plaza' ? 'home' : page === 'play' ? 'workshop' : 'shared',
       event ?? 'bring-a-friend',
@@ -165,7 +165,9 @@ function PageCompanionLayer({
         const dt = Math.min(elapsed, 0.04);
         travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
-        const ready = !!world.encounter?.enabled;
+        const ready =
+          !!world.encounter?.enabled ||
+          (event === 'companion-battle' && world.eventStage !== 'arriving');
         if (ready !== wasReady) {
           wasReady = ready;
           setEncounterReady(ready);
@@ -233,7 +235,7 @@ function PageCompanionLayer({
             (world.phase === 'intro' &&
               (event === 'companion-battle' ||
                 event === 'calculator-ambush')) ||
-            !!world.encounter?.battling;
+            !!world.encounter?.foregroundActive;
           if (frontCtx && front && (hasForeground || foregroundDirty)) {
             frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             frontCtx.clearRect(0, 0, front.width / dpr, front.height / dpr);
@@ -244,7 +246,6 @@ function PageCompanionLayer({
           paintCompanionParticles(ctx, world.particles, dt * 1000);
           const leaf = world.actors.find((a) => a.kind === 'sprout');
           if (
-            !reduced &&
             leaf?.visible &&
             !world.controllingSprout &&
             world.time >= (leaf.appearAt ?? 0)
@@ -407,7 +408,7 @@ function PageCompanionLayer({
         <EncounterTestButton
           disabled={!encounterReady}
           spawn={() => {
-            simulation.current?.spawnCalculator();
+            simulation.current?.spawnCalculator(event === 'companion-battle');
           }}
         />
       )}

@@ -10,14 +10,23 @@ type WaterRegion = {
   surface: number;
   bottom: number;
 };
-type Ripple = { x: number; start: number; power: number };
+type Ripple = {
+  x: number;
+  start: number;
+  power: number;
+};
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-
 /** Buoyancy acts on existing bodies; water never creates a second simulation. */
 export class ShallowWater {
   readonly ripples: Ripple[] = [];
   readonly impacts: WaterImpact[] = [];
-  private contacts = new WeakMap<Body, { wet: boolean; last: number }>();
+  private contacts = new WeakMap<
+    Body,
+    {
+      wet: boolean;
+      last: number;
+    }
+  >();
   constructor(
     public region: WaterRegion,
     private splash?: (x: number, power: number, y: number) => void,
@@ -98,7 +107,7 @@ export class ShallowWater {
     if (this.ripples.length > 24) this.ripples.shift();
     this.splash?.(x, power, this.surface(x, now));
   }
-  paint(ctx: CanvasRenderingContext2D, now: number, reduced = false) {
+  paint(ctx: CanvasRenderingContext2D, now: number) {
     const r = this.region;
     ctx.save();
     ctx.beginPath();
@@ -169,7 +178,7 @@ export class ShallowWater {
     for (const impact of this.impacts) {
       if (now - impact.start >= waterImpactLife) continue;
       this.impacts[impacts++] = impact;
-      paintWaterImpact(ctx, impact, now, reduced);
+      paintWaterImpact(ctx, impact, now);
     }
     this.impacts.length = impacts;
   }

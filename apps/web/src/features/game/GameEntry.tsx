@@ -7,7 +7,6 @@ import { WorkshopIcon } from './WorkshopIcon';
 import type { Game } from './core/game';
 import { WorkshopActors, type WorkshopActorView } from './WorkshopActors';
 import './game-entry.css';
-
 /** A working miniature of the workshop: a stage on the left and two control cards. */
 export function GameEntry({
   locale,
@@ -30,7 +29,6 @@ export function GameEntry({
       if (!alive || !canvas.current) return;
       const game = new Game(canvas.current, {
         profile: 'entry',
-        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         onActors: setActors,
       });
       world.current = game;

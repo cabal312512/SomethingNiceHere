@@ -1,3 +1,4 @@
+import { objectHealth } from '@snh/contracts/entity-attributes';
 import { planetTexture } from './toy-art.js';
 import { toyPalettes as palettes } from './toy-palettes.js';
 import { oval } from './assembly-geometry.js';
@@ -372,8 +373,8 @@ export function spawnRingPlanet(game) {
     'rubber',
     {
       color,
-      hp: 28,
-      maxHp: 28,
+      hp: objectHealth.planet,
+      maxHp: objectHealth.planet,
       detail: 'planet',
       face: false,
       seed,
@@ -445,7 +446,7 @@ export function detonatePlanet(game, e) {
         clamp(y + Math.sin(a) * r * 0.4, 28, game.H - 28),
         rand(12, 23),
         'hexagon',
-        { color, gen: 2, hp: 1, ttl: 5 },
+        { color, gen: 2, hp: objectHealth.fragment, ttl: 5 },
       );
     if (q) {
       q.body.vx = Math.cos(a) * rand(320, 680);
@@ -471,8 +472,8 @@ export function spawnFlyingSaucer(game) {
     'rubber',
     {
       color: pal[0],
-      hp: 32,
-      maxHp: 32,
+      hp: objectHealth.ufo,
+      maxHp: objectHealth.ufo,
       detail: 'ufo',
       face: false,
       ufo: {
@@ -527,7 +528,6 @@ export function damageSpecialToy(game, e, amount, p, source) {
   if (!game.entities.has(e.id)) return true;
   if (e.planet || e.ufo) {
     if (e.abduction) game.releaseAbduction(e);
-    e.hp -= amount * 0.68;
     e.flash = 1;
     if (e.planet) {
       e.planet.hurtUntil = game.time + 0.8;

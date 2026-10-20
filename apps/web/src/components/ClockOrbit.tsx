@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
-
 export function ClockOrbit() {
   const track = useRef<HTMLSpanElement>(null);
   const trailId = useId();
@@ -7,12 +6,13 @@ export function ClockOrbit() {
     const element = track.current;
     const button = element?.closest('button');
     if (!element || !button) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let orbit: Animation | undefined;
+    const orbit = element.animate(
+      [{ transform: 'rotate(38deg)' }, { transform: 'rotate(398deg)' }],
+      { duration: 6500, iterations: Infinity, easing: 'linear' },
+    );
     let ramp = 0;
     const changeSpeed = () => {
       cancelAnimationFrame(ramp);
-      if (!orbit) return;
       const animation = orbit;
       const startRate = animation.playbackRate;
       const targetRate = button.matches(':hover, :focus-visible') ? 0.45 : 1;
@@ -26,22 +26,7 @@ export function ClockOrbit() {
       };
       ramp = requestAnimationFrame(easeSpeed);
     };
-    const syncMotion = () => {
-      cancelAnimationFrame(ramp);
-      orbit?.cancel();
-      orbit = undefined;
-      if (motion.matches) return;
-      orbit = element.animate(
-        [{ transform: 'rotate(38deg)' }, { transform: 'rotate(398deg)' }],
-        {
-          duration: 6500,
-          iterations: Infinity,
-          easing: 'linear',
-        },
-      );
-      changeSpeed();
-    };
-    syncMotion();
+    changeSpeed();
     const events = [
       'pointerenter',
       'pointerleave',
@@ -49,12 +34,10 @@ export function ClockOrbit() {
       'focusout',
     ] as const;
     events.forEach((event) => button.addEventListener(event, changeSpeed));
-    motion.addEventListener('change', syncMotion);
     return () => {
       cancelAnimationFrame(ramp);
-      orbit?.cancel();
+      orbit.cancel();
       events.forEach((event) => button.removeEventListener(event, changeSpeed));
-      motion.removeEventListener('change', syncMotion);
     };
   }, []);
   return (

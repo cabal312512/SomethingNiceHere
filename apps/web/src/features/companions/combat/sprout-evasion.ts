@@ -2,7 +2,6 @@ import { emitCompanionTransfer } from '../companion-transfer';
 import type { CompanionParticle } from '../companion-particle';
 import type { BattleSpace } from './fighter';
 import { canAcquire, type Combatant, type CombatPoint } from './model';
-
 /** Per-fighter retreat cooldown; authored trajectories never opt into this behaviour. */
 export class SproutEvasion {
   private nextCheck: number;
@@ -51,14 +50,7 @@ export class SproutEvasion {
       }
     }
     if (!destination || best - before < self.size * 1.5) return false;
-    emitCompanionTransfer(
-      particles,
-      self,
-      destination,
-      self.size,
-      'leaf',
-      space.reduced,
-    );
+    emitCompanionTransfer(particles, self, destination, self.size, 'leaf');
     if (particles.length > 300) particles.splice(0, particles.length - 300);
     self.x = destination.x;
     self.y = destination.y;

@@ -28,7 +28,6 @@ import {
   PageCardGeometry,
   walksOnCardTops,
 } from '../companions/page-companions/card-geometry';
-
 export type RainActor = {
   kind: CompanionKind;
   body: Body;
@@ -42,7 +41,12 @@ export type RainActor = {
   reactionUntil: number;
   reaction: CompanionExpression;
 };
-type Frame = { x: number; y: number; width: number; height: number };
+type Frame = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
 type Grip = {
   body: Body;
   target: PhysicsPoint;
@@ -51,7 +55,6 @@ type Grip = {
   movedAt: number;
 };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-
 /** A small adapter over the workshop's physics and shared companion behaviours. */
 export class CompanionRain {
   readonly world = new Physics.World(1, 1);
@@ -67,10 +70,7 @@ export class CompanionRain {
   gathering = 0;
   gatheringAction: 'jump' | 'accent' = 'accent';
   time = 0;
-  constructor(
-    readonly reduced = false,
-    private random = Math.random,
-  ) {
+  constructor(private random = Math.random) {
     this.world.gravity = 640;
     this.world.ceiling = -300;
     this.world.floorInset = -250;
@@ -157,7 +157,7 @@ export class CompanionRain {
         const held = [...this.grips.values()].some(
           (grip) => grip.body === actor.body,
         );
-        if (this.gatheringAction === 'jump' && !held && !this.reduced) {
+        if (this.gatheringAction === 'jump' && !held) {
           actor.body.vy = -210 - actor.size * 0.7;
           actor.body.wake();
         }
@@ -190,7 +190,7 @@ export class CompanionRain {
       if ([...this.grips.values()].some((grip) => grip.body === b)) continue;
       actor.flying = false;
       actor.expression = 'idle';
-      if (actor.kind === 'comet' && this.time > 4000 && !this.reduced) {
+      if (actor.kind === 'comet' && this.time > 4000) {
         actor.expression = this.cometFlight.update(
           b,
           actor.size,
@@ -202,16 +202,11 @@ export class CompanionRain {
             floor: Math.max(100, frame.y - actor.size / 2),
           },
           this.particles,
-          false,
           this.random,
         );
         actor.flying = true;
       }
-      if (
-        !this.reduced &&
-        this.time > actor.next &&
-        ['sprout', 'cloud'].includes(actor.kind)
-      ) {
+      if (this.time > actor.next && ['sprout', 'cloud'].includes(actor.kind)) {
         const space = {
           width: this.width,
           height: Math.max(140, frame.y * 1.7),
@@ -255,7 +250,7 @@ export class CompanionRain {
         b.vx *= Math.exp(-dt * 6);
         b.vy *= Math.exp(-dt * 6);
       }
-      if (actor.cloud?.mode === 'float' && this.time > 6000 && !this.reduced) {
+      if (actor.cloud?.mode === 'float' && this.time > 6000) {
         const targetY = Math.min(
           actor.cloud.y || 85,
           frame.y - actor.size * 0.7,
@@ -271,7 +266,6 @@ export class CompanionRain {
       else b.omega += (-b.angle * 4 - b.omega * 2) * dt;
       // Occasional small bounces keep the companions on the frame lively.
       if (
-        !this.reduced &&
         !actor.flying &&
         b.y > frame.y - actor.size &&
         b.y < frame.y &&

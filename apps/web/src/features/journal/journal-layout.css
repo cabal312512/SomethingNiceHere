@@ -572,22 +572,20 @@
 .j-tool-options:has(.j-block-tools) .j-history-tools {
   flex: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .j-memory.is-spinning .j-capsule-crank svg {
-    animation: j-crank-turn 0.65s cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  .j-memory.is-spinning .j-capsule-ball {
-    animation: j-capsule-tumble 0.6s ease-in-out;
-  }
-  .j-memory.is-spinning .j-capsule-ball:nth-child(2n) {
-    animation-delay: -0.15s;
-  }
-  .j-capsule-result.has-memory .j-memory-ticket {
-    animation: j-ticket-in 0.4s ease-out;
-  }
-  .j-power-cell.is-filled > i {
-    animation: j-battery-glint 5s ease-in-out infinite;
-  }
+.j-memory.is-spinning .j-capsule-crank svg {
+  animation: j-crank-turn 0.65s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.j-memory.is-spinning .j-capsule-ball {
+  animation: j-capsule-tumble 0.6s ease-in-out;
+}
+.j-memory.is-spinning .j-capsule-ball:nth-child(2n) {
+  animation-delay: -0.15s;
+}
+.j-capsule-result.has-memory .j-memory-ticket {
+  animation: j-ticket-in 0.4s ease-out;
+}
+.j-power-cell.is-filled > i {
+  animation: j-battery-glint 5s ease-in-out infinite;
 }
 @keyframes j-crank-turn {
   from {

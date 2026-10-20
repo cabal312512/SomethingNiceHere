@@ -1,6 +1,7 @@
 import { calculatorMount } from '../calculator-behavior';
 import { CalculatorReaction } from '../calculator-reaction';
 import { ElectricBolts, electricShockChance } from './electric-bolts';
+import type { EntityBuffs } from '../../entities/buffs';
 import type { PrismShields } from './prism-shields';
 import {
   aimCalculatorWeapon,
@@ -13,6 +14,8 @@ import {
   canHit,
   segmentDistance,
   type Combatant,
+  type CombatObject,
+  type CombatTarget,
   type CombatId,
   type CombatPoint,
 } from './model';
@@ -32,6 +35,7 @@ export type CalculatorUnit = {
   fault: CalculatorReaction;
 };
 export class CalculatorWeapons {
+  constructor(private readonly buffs?: EntityBuffs) {}
   readonly units = new Map<CombatId, CalculatorUnit>();
   unit(actor: Combatant) {
     const id = combatId(actor);
@@ -45,7 +49,7 @@ export class CalculatorWeapons {
         previousAngle: Math.PI,
         burstLeft: 0,
         nextShot: 0,
-        bolts: new ElectricBolts(),
+        bolts: new ElectricBolts(this.buffs),
         force: new Map(),
         fault: new CalculatorReaction(),
       };
@@ -73,7 +77,7 @@ export class CalculatorWeapons {
     now: number,
     actors: readonly Combatant[],
     hit: (
-      target: Combatant,
+      target: CombatTarget,
       source: CombatPoint,
       force: number,
       kind: 'scan' | 'electric-burst',
@@ -81,7 +85,11 @@ export class CalculatorWeapons {
     prisms?: PrismShields,
     viewport?: { width: number; height: number },
     random: () => number = Math.random,
+    objects: readonly CombatObject[] = [],
   ) {
+    const targets: readonly CombatTarget[] = objects.length
+      ? [...actors, ...objects]
+      : actors;
     for (const [id, u] of this.units) {
       const self = actors.find((a) => combatId(a) === id);
       if (!self) {
@@ -207,9 +215,9 @@ export class CalculatorWeapons {
                   y: first.y + Math.sin(first.angle) * first.length,
                 }
               : to;
-          let target: Combatant | undefined,
+          let target: CombatTarget | undefined,
             nearest = Infinity;
-          for (const a of actors) {
+          for (const a of targets) {
             if (
               !canHit(faction, a) ||
               combatId(a) === sourceId ||
@@ -234,7 +242,7 @@ export class CalculatorWeapons {
             : undefined;
         },
         (contact) => {
-          const target = actors.find((a) => combatId(a) === contact.entity);
+          const target = targets.find((a) => combatId(a) === contact.entity);
           return target
             ? hit(
                 target,

@@ -13,45 +13,31 @@ import {
   emitSproutTrail,
   type CompanionParticle,
 } from '../../apps/web/src/features/companions/companion-effects';
-
 describe('shared companion behaviours', () => {
   it('emits no calculator interaction accent, while retaining other companion accents', () => {
     const particles: CompanionParticle[] = [],
       sample = { x: 200, y: 200, w: 60, h: 60 };
-    for (const reduced of [false, true])
-      emitCompanionAccent(
-        particles,
-        'calculator',
-        sample,
-        1,
-        reduced,
-        () => 0.5,
-      );
+
+    emitCompanionAccent(particles, 'calculator', sample, 1, () => 0.5);
     expect(particles).toHaveLength(0);
-    emitCompanionAccent(particles, 'cloud', sample, 1, false, () => 0.5);
+    emitCompanionAccent(particles, 'cloud', sample, 1, () => 0.5);
     const original = [...particles];
-    emitCompanionAccent(particles, 'calculator', sample, 1, false, () => 0.5);
+    emitCompanionAccent(particles, 'calculator', sample, 1, () => 0.5);
     expect(particles).toEqual(original);
     expect(particles.length).toBeGreaterThan(0);
   });
-  it('keeps calculator materialisation separate, bounded and finite in both motion modes', () => {
-    const normal: CompanionParticle[] = [],
-      reduced: CompanionParticle[] = [],
+  it('keeps calculator materialisation separate, bounded and finite', () => {
+    const particles: CompanionParticle[] = [],
       sample = { x: 200, y: 200, w: 60, h: 60 };
-    emitCalculatorArrivalPulse(normal, sample, false, () => 0.5);
-    emitCalculatorArrivalPulse(reduced, sample, true, () => 0.5);
-    expect(normal.some((p) => p.electric)).toBe(true);
-    expect(reduced.length).toBeGreaterThan(0);
-    expect(reduced.length).toBeLessThan(normal.length);
+    emitCalculatorArrivalPulse(particles, sample, () => 0.5);
+    expect(particles.some((p) => p.electric)).toBe(true);
     for (let n = 0; n < 100; n++)
-      emitCalculatorArrivalPulse(normal, sample, false, () => 0.5);
-    expect(normal.length).toBeLessThanOrEqual(300);
-    for (const particles of [normal, reduced]) {
-      for (let n = 0; n < 60; n++) advanceCompanionParticles(particles, 16);
-      expect(particles).toHaveLength(0);
-    }
+      emitCalculatorArrivalPulse(particles, sample, () => 0.5);
+    expect(particles.length).toBeLessThanOrEqual(300);
+    for (let n = 0; n < 60; n++) advanceCompanionParticles(particles, 16);
+    expect(particles).toHaveLength(0);
   });
-  it('emits visible cloud wind only while flying, with a bounded per-body cadence', () => {
+  it('starts cloud spray only during flight and stops emitting during sleep or landing', () => {
     const particles: CompanionParticle[] = [],
       effects = new CompanionFlourishes(),
       body = {};
@@ -65,19 +51,18 @@ describe('shared companion behaviours', () => {
       expression: 'flying' as const,
       flying: true,
     };
-    effects.update(particles, body, 'cloud', sample, 100, false, () => 1);
+    effects.update(particles, body, 'cloud', sample, 100, () => 1);
     expect(
       particles.filter((p) => p.flourish?.kind === 'cloud-flight'),
-    ).toHaveLength(2);
-    effects.update(particles, body, 'cloud', sample, 110, false, () => 1);
-    expect(particles).toHaveLength(2);
+    ).toHaveLength(1);
+    effects.update(particles, body, 'cloud', sample, 110, () => 1);
+    expect(particles).toHaveLength(1);
     effects.update(
       particles,
       body,
       'cloud',
       { ...sample, expression: 'sleepy' },
       230,
-      false,
       () => 1,
     );
     effects.update(
@@ -86,10 +71,9 @@ describe('shared companion behaviours', () => {
       'cloud',
       { ...sample, flying: false },
       250,
-      false,
       () => 1,
     );
-    expect(particles).toHaveLength(2);
+    expect(particles).toHaveLength(1);
   });
   const space = { width: 1000, height: 600, floor: 584, gravity: 750 };
   it('suppresses the shared movement trail during sleep and resumes after waking', () => {
@@ -120,13 +104,13 @@ describe('shared companion behaviours', () => {
       first = {},
       second = {},
       sample = { x: 200, y: 200, w: 60, h: 60 };
-    emitCompanionAccent(particles, 'cloud', sample, 1, false, () => 0.5);
+    emitCompanionAccent(particles, 'cloud', sample, 1, () => 0.5);
     expect(particles.every((p) => !p.flourish)).toBe(true);
     const originalCount = particles.length;
-    effects.update(particles, first, 'cloud', sample, 0, false, () => 0);
-    effects.update(particles, first, 'cloud', sample, 1000, false, () => 0);
+    effects.update(particles, first, 'cloud', sample, 0, () => 0);
+    effects.update(particles, first, 'cloud', sample, 1000, () => 0);
     expect(particles).toHaveLength(originalCount);
-    effects.update(particles, first, 'cloud', sample, 10000, false, () => 0);
+    effects.update(particles, first, 'cloud', sample, 10000, () => 0);
     expect(particles.filter((p) => p.flourish).length).toBeGreaterThan(0);
     const eventCount = particles.length;
     for (let frame = 0; frame < 60; frame++)
@@ -136,36 +120,25 @@ describe('shared companion behaviours', () => {
         'cloud',
         sample,
         10000 + frame * 16,
-        false,
         () => 0,
       );
     expect(particles).toHaveLength(eventCount);
-    effects.update(particles, second, 'comet', sample, 10000, false, () => 0);
-    effects.update(particles, second, 'comet', sample, 14000, false, () => 0);
+    effects.update(particles, second, 'comet', sample, 10000, () => 0);
+    effects.update(particles, second, 'comet', sample, 14000, () => 0);
     expect(particles.some((p) => p.flourish?.kind === 'constellation')).toBe(
       true,
     );
   });
-  it('allows a scheduled opportunity to pass without an effect and respects reduced motion', () => {
+  it('allows a scheduled opportunity to pass without an effect', () => {
     const particles: CompanionParticle[] = [],
       effects = new CompanionFlourishes(),
       actor = {},
       sample = { x: 200, y: 200, w: 60, h: 60 };
-    effects.update(particles, actor, 'lantern', sample, 0, false, () => 0);
-    effects.update(
-      particles,
-      actor,
-      'lantern',
-      sample,
-      10000,
-      false,
-      () => 0.9,
-    );
+    effects.update(particles, actor, 'lantern', sample, 0, () => 0);
+    effects.update(particles, actor, 'lantern', sample, 10000, () => 0.9);
     expect(particles).toHaveLength(0);
-    effects.update(particles, actor, 'lantern', sample, 25000, true, () => 0);
-    expect(particles).toHaveLength(0);
-    effects.update(particles, actor, 'lantern', sample, 25000, false, () => 0);
-    expect(particles.some((p) => p.flourish?.kind === 'firefly')).toBe(true);
+    effects.update(particles, actor, 'lantern', sample, 25000, () => 0);
+    expect(particles.length).toBeGreaterThan(0);
   });
   it('occasionally selects a circle, long hover or distant jump and still permits ordinary behaviours', () => {
     const sample = { x: 470, y: 500, w: 75 };
@@ -195,7 +168,10 @@ describe('shared companion behaviours', () => {
       wake() {},
     };
     const plan = chooseSproutExcursion(body, 0, space, () => 0.04)!;
-    const positions: { x: number; y: number }[] = [];
+    const positions: {
+      x: number;
+      y: number;
+    }[] = [];
     for (let time = 0; time < plan.end; time += 1000 / 120) {
       const motion = advanceSproutExcursion(plan, body, time, 1 / 120, space)!;
       expect(motion.levitating).toBe(true);

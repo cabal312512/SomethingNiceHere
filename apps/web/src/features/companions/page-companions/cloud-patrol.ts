@@ -1,7 +1,6 @@
 import { steerCloud, wakeCloud } from '../cloud-behavior';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { CompanionKind } from '@snh/contracts/companions';
-
 // Contact coordinates follow the shared 100 × 110 artwork: cloud crown y=28,
 // sprout bottom y=95. Account for the SVG's vertical padding, not its box edges.
 export function cloudSeatOffset(cloudSize: number, riderSize: number) {
@@ -17,7 +16,6 @@ const route = [
   [0.13, 0.48],
   [0.5, 0.46],
 ] as const;
-
 /** A seated tour, with the shared cloud flight and normal roaming after interaction. */
 export class CloudPatrol implements AuthoredPageEvent {
   stage = 'patrolling';
@@ -80,7 +78,7 @@ export class CloudPatrol implements AuthoredPageEvent {
       f.navigate?.(cloud.body, cloud.body, target, envelope) ?? target,
       f.time,
       f.dt,
-      (f.width < 700 ? 1.15 : 1.65) * (f.reduced ? 0.55 : 1),
+      (f.width < 700 ? 1.15 : 1.65) * 1,
     );
     const next = f.project(
       {

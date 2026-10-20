@@ -1,3 +1,4 @@
+import { objectHealth } from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 const ease = (t) => {
   t = Math.max(0, Math.min(1, t));
@@ -155,8 +156,8 @@ export class FloatingOpening {
           color,
           sceneToy: 'floating-half',
           gen: 1,
-          hp: 5,
-          maxHp: 5,
+          hp: objectHealth.floatingJelly,
+          maxHp: objectHealth.floatingJelly,
           ttl: Infinity,
           preparedSoft: part.soft,
         });

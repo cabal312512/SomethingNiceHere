@@ -43,11 +43,6 @@
     scale: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .companion-chat {
-    animation: none;
-  }
-}
 .companion-chat::after {
   content: '';
   position: absolute;

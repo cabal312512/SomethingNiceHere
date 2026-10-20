@@ -28,7 +28,6 @@ function cachedPrismPath(radius: number, x: number, y: number) {
   }
   return path;
 }
-
 export function paintPrismBeam(
   ctx: CanvasRenderingContext2D,
   leg: LaserSegment,
@@ -72,7 +71,6 @@ export function paintPrismShields(
   ctx: CanvasRenderingContext2D,
   shields: PrismShields,
   now: number,
-  reduced: boolean,
 ) {
   for (const s of shields.active) {
     const fade = Math.min(1, (now - s.start) / 180, (s.end - now) / 250),
@@ -193,7 +191,7 @@ export function paintPrismShields(
     ctx.moveTo(-r * 0.7, r * 0.03);
     ctx.lineTo(r * 0.03, -r * 0.7);
     ctx.stroke();
-    if (!reduced) {
+    {
       for (const offset of [0, 4]) {
         const p = (now * 0.00065 + offset) % 8,
           side = Math.floor(p),
@@ -230,7 +228,6 @@ export function paintCalculatorWeapons(
   now: number,
   width: number,
   height: number,
-  reduced: boolean,
   foreground = ctx,
 ) {
   for (const a of actors) {
@@ -271,18 +268,16 @@ export function paintCalculatorWeapons(
             start: u.scan.lockedAt ?? now,
           },
           now,
-          reduced,
           'red',
         );
     }
-    u?.bolts.paint(ctx, now, reduced);
+    u?.bolts.paint(ctx, now);
   }
 }
 export function paintReplicaTransitions(
   ctx: CanvasRenderingContext2D,
   replicas: CalculatorReplicas,
   now: number,
-  reduced: boolean,
 ) {
   for (const flash of replicas.flashes) {
     const p = (now - flash.start) / 900;
@@ -303,7 +298,7 @@ export function paintReplicaTransitions(
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 1.3;
       ctx.strokeRect(-r * 0.65, -r * 0.8, r * 1.3, r * 1.6);
-      for (let n = 0; n < (reduced ? 6 : 18); n++) {
+      for (let n = 0; n < 18; n++) {
         const a = n * 2.399,
           d = r * (0.8 + (n % 3) * 0.18);
         ctx.fillStyle = n % 3 ? '#8fcaff' : '#ecffff';

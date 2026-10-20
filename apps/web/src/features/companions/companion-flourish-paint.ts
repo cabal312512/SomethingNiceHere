@@ -1,4 +1,5 @@
 import type { CompanionParticle } from './companion-effects';
+import { paintCloudFlight } from './cloud-flight-paint';
 
 function lightStroke(ctx: CanvasRenderingContext2D, width = 1) {
   const alpha = ctx.globalAlpha;
@@ -33,7 +34,7 @@ export function paintCompanionFlourish(
     progress = 1 - p.life / p.max,
     fade =
       detail.kind === 'cloud-flight'
-        ? Math.min(1, age / 0.05, p.life / 140)
+        ? Math.min(1, age / 0.045, p.life / 200)
         : Math.min(1, age / 0.18, p.life / 400);
   ctx.globalAlpha *= Math.max(0, fade);
   ctx.rotate(detail.angle);
@@ -43,26 +44,7 @@ export function paintCompanionFlourish(
   ctx.lineJoin = 'round';
   switch (detail.kind) {
     case 'cloud-flight': {
-      ctx.fillStyle = '#eeffff';
-      ctx.beginPath();
-      ctx.moveTo(s * 0.22, -s * 0.05);
-      ctx.bezierCurveTo(
-        -s * 0.2,
-        -s * 0.21,
-        -s * 0.62,
-        -s * 0.16,
-        -s * 1.15,
-        0,
-      );
-      lightStroke(ctx, 1.1);
-      ctx.globalAlpha *= 0.8;
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.18, s * 0.15);
-      ctx.quadraticCurveTo(-s * 0.65, s * 0.3, -s * 1.42, s * 0.18);
-      lightStroke(ctx, 0.9);
-      ctx.beginPath();
-      ctx.arc(-s * 0.5, -s * 0.1, 0.8, 0, Math.PI * 2);
-      ctx.fill();
+      paintCloudFlight(ctx, p);
       break;
     }
     case 'water-ribbon': {

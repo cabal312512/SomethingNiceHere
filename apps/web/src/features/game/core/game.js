@@ -1,4 +1,12 @@
 import { bindGameInput } from './game-input.js';
+import {
+  companionAttributes,
+  impactDamage,
+  toolDamage,
+  objectHealth,
+  objectDefense,
+} from '@snh/contracts/entity-attributes';
+import { EntityDamage } from '../../entities/damage';
 import { EntityBudget } from './entity-budget.js';
 import { toyPartCounts } from './toy-kits.js';
 import { resizeScene } from './scene-viewport.js';
@@ -14,13 +22,11 @@ import { Physics } from './physics.js';
 import { Sound } from './audio.js';
 import { Effects } from './effects.js';
 import { Renderer } from './render.js';
-
 import { WorkshopActorWorld } from './workshop-actors.js';
 import { WorkshopCompanionRoster } from '../workshop-companion-roster';
 import { gameProfiles } from './profiles.js';
 import { buildEntryScene, addEntryToy, tickEntryScene } from './entry-scene.js';
 import { pinRigidBody } from './rigid-grip.js';
-
 const { Body, World, SoftBody, area, centroid, pointIn, hull, split } = Physics;
 const { rand, pick, clamp, dist } = math;
 const TAU = Math.PI * 2;
@@ -31,7 +37,6 @@ class Game {
     this.random = settings.random ?? (() => Math.random());
     this.settings = {
       sound: false,
-      reducedMotion: false,
       lowPower: false,
       ...settings,
     };
@@ -41,6 +46,7 @@ class Game {
     this.audio = new Sound();
     this.fx = new Effects(this.limits.particles);
     this.entities = new Map();
+    this.vitality = new EntityDamage();
     this.companionRoster = new WorkshopCompanionRoster();
     this.budget = new EntityBudget(this);
     this.grips = new Map();
@@ -76,7 +82,6 @@ class Game {
     this.nextAuto = 0;
     this.lastCrowd = 0;
     this.audio.setEnabled(this.settings.sound);
-    this.fx.reduced = this.settings.reducedMotion;
     this.fx.low = this.settings.lowPower;
     this.bindInput();
     this.resize();
@@ -250,7 +255,7 @@ class Game {
       color: options.color || pick(config.palette),
       born: this.time,
       hp: options.hp ?? m.toughness,
-      maxHp: m.toughness,
+      maxHp: options.maxHp ?? options.hp ?? m.toughness,
       gen: options.gen || 0,
       detail: options.detail || '',
       seed: Math.random(),
@@ -266,6 +271,22 @@ class Game {
     body.friction = m.friction;
     this.world.add(body);
     this.entities.set(e.id, e);
+    this.vitality.bind(String(e.id), e, {
+      maxHp: e.maxHp,
+      defense: e.actorKind
+        ? companionAttributes[e.actorKind].defense
+        : e.planet
+          ? objectDefense.planet
+          : e.ufo
+            ? objectDefense.ufo
+            : 1,
+      kind: e.actorKind,
+    });
+    if (e.workshopActor && this.profile.permanentActors)
+      this.vitality.statuses.grantInvulnerability(
+        String(e.id),
+        'entry-preview',
+      );
     return e;
   }
   addSoft(poly, options = {}) {
@@ -284,7 +305,7 @@ class Game {
         color: options.color || pick(config.palette),
         born: this.time,
         hp: options.hp ?? m.toughness,
-        maxHp: m.toughness,
+        maxHp: options.maxHp ?? options.hp ?? m.toughness,
         gen: options.gen || 0,
         seed: Math.random(),
         lastImpact: -10,
@@ -300,6 +321,22 @@ class Game {
     }
     this.world.addSoft(soft);
     this.entities.set(e.id, e);
+    this.vitality.bind(String(e.id), e, {
+      maxHp: e.maxHp,
+      defense: e.actorKind
+        ? companionAttributes[e.actorKind].defense
+        : e.planet
+          ? objectDefense.planet
+          : e.ufo
+            ? objectDefense.ufo
+            : 1,
+      kind: e.actorKind,
+    });
+    if (e.workshopActor && this.profile.permanentActors)
+      this.vitality.statuses.grantInvulnerability(
+        String(e.id),
+        'entry-preview',
+      );
     return e;
   }
   spawn(material, x, y, size = 36, shape = 'square', options = {}) {
@@ -443,6 +480,7 @@ class Game {
       }
     if (e.kind === 'soft') this.world.removeSoft(e.soft);
     else this.world.remove(e.body);
+    this.vitality.forget(String(e.id));
     this.entities.delete(e.id);
     this.damageQueue.delete(e.id);
     if (e.workshopActor) this.actorWorld?.publish(true);
@@ -467,6 +505,7 @@ class Game {
     this.autoSpawn = false;
     this.cancelPointers();
     this.hammerPoint = null;
+    this.vitality.clear();
     this.entities.clear();
     this.world.clear();
     this.spawnQueue = [];
@@ -505,7 +544,12 @@ class Game {
           x: W * 0.5 + Math.cos((i / 32) * TAU) * rx,
           y: cy + Math.sin((i / 32) * TAU) * ry,
         })),
-        { material: 'jelly', color: '#FF69B4', hp: 9, maxHp: 9 },
+        {
+          material: 'jelly',
+          color: '#FF69B4',
+          hp: objectHealth.largeJelly,
+          maxHp: objectHealth.largeJelly,
+        },
       );
     } else if (id === 'balls') {
       const count = W > 600 ? 108 : 68,
@@ -657,14 +701,17 @@ class Game {
         e.flash = Math.max(e.flash, Math.min(0.6, impact / 1100));
         continue;
       }
-      const m = config.materials[e.material];
-      if (
-        this.time - e.born < 1 ||
-        this.time - e.lastImpact < 0.22 ||
-        impact < m.impact
-      )
-        continue;
-      const damage = (impact - m.impact) / 380;
+      if (this.time - e.born < 1 || this.time - e.lastImpact < 0.22) continue;
+      const damage = impactDamage(
+        speed,
+        e.actorKind ? 'companion' : e.material,
+        {
+          scale: e.sizeReference?.scale ?? 1,
+          sourceMass: other?.mass,
+          targetMass:
+            e.structure && body.group ? this.assemblyMass(body) : body.mass,
+        },
+      );
       if (damage > 0.035) {
         e.lastImpact = this.time;
         const old = this.damageQueue.get(e.id);
@@ -709,10 +756,14 @@ class Game {
     }
     return speed * Math.sqrt(Math.min(1, other.mass / Math.max(0.06, mass)));
   }
+  assemblyMass(body) {
+    if (!body.group || !body.entity?.structure) return body.mass;
+    this.impactStrength(body, body, 1);
+    return this._assemblyMass.get(body.group) ?? body.mass;
+  }
   damage(e, amount, p, source = 'hammer') {
     if (!this.entities.has(e.id)) return;
     if (e.workshopActor && !this.actorWorld?.hurt(e, p)) return;
-    if (specialToys.damageSpecialToy(this, e, amount, p, source)) return;
     if (e.structure && e.body?.group) this.releaseKit(e.structure);
     this.wakeStructure(e);
     if (e.bomb) {
@@ -720,7 +771,13 @@ class Game {
       this.remove(e);
       return;
     }
-    e.hp -= amount;
+    const applied = this.vitality.apply(
+      String(e.id),
+      { kind: source, amount },
+      this.time * 1000,
+    );
+    if (!applied) return;
+    if (specialToys.damageSpecialToy(this, e, applied, p, source)) return;
     e.flash = 1;
     if (e.hp <= 0) {
       this.shatter(e, p, source);
@@ -769,7 +826,7 @@ class Game {
           const c = this.spawn(e.material, x, y, r * 2, 'circle', {
             color,
             gen: 1,
-            hp: 3,
+            hp: objectHealth.fragment,
           });
           if (c)
             for (const b of this.bodies(c)) {
@@ -859,7 +916,12 @@ class Game {
         body.impulse((dx / l) * 200, (dy / l) * 180 + 80);
         body.omega += rand(-2, 2);
       }
-      this.damage(e, (e.kind === 'soft' ? 0.62 : 1.15) * power, p, 'hammer');
+      this.damage(
+        e,
+        (e.kind === 'soft' ? toolDamage.softHammer : toolDamage.hammer) * power,
+        p,
+        'hammer',
+      );
     }
   }
   dropBomb(p) {
@@ -893,7 +955,6 @@ class Game {
     this.fx.ring(x, y, '#FFF9D1', r * 0.65);
     this.fx.kick(8);
     this.audio.play('bomb');
-
     const targets = [...this.entities.values()]
       .filter((e) => !e.bomb)
       .sort(
@@ -914,7 +975,12 @@ class Game {
         body.omega += rand(-4, 4);
       }
       if (n++ < 20 * power)
-        this.damage(e, (1 - d / r) * 4 * power, { x: pos.x, y: pos.y }, 'bomb');
+        this.damage(
+          e,
+          (1 - d / r) * toolDamage.bomb * power,
+          { x: pos.x, y: pos.y },
+          'bomb',
+        );
     }
   }
   pick(p) {
@@ -974,6 +1040,11 @@ class Game {
     this.movePress(dt);
     this.tickEggs(dt);
     this.time += dt;
+    this.vitality.step(this.time * 1000);
+    for (const id of this.vitality.takeChanges()) {
+      const e = this.entities.get(Number(id));
+      if (e && e.hp <= 0) this.shatter(e, this.position(e), 'burning');
+    }
     if (this.preset === 'entry') tickEntryScene(this);
     this.updateGravity();
     if (this.autoSpawn && this.time >= this.nextAuto) {
@@ -1062,7 +1133,7 @@ class Game {
             };
           this.slice(source, end, true);
           const hit = this.pick(p);
-          if (hit) this.damage(hit, 0.34, p, 'laser');
+          if (hit) this.damage(hit, toolDamage.laser, p, 'laser');
           this.fx.burst(p.x, p.y, '#FFCEEF', 'spark', 5, 0.65);
           this.audio.play('laser');
         }
@@ -1149,7 +1220,6 @@ class Game {
     if (!this.running) return;
     const elapsed = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-
     if (!this.paused && !this.waitingForInput) {
       this.accumulator += elapsed * (this.slow ? 0.3 : 1);
       let steps = 0;
@@ -1329,5 +1399,4 @@ class Game {
     return sceneInteractions.sceneTap(this, ...args);
   }
 }
-
 export { Game };

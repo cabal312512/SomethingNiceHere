@@ -1,3 +1,7 @@
+import {
+  objectHealth,
+  materialAttributes,
+} from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 const { Body } = Physics;
 import { math } from './config.js';
@@ -230,7 +234,10 @@ export function makeEggToy(
       detail: 'egg',
       face: false,
       eggPart: { type, part, variant, pal },
-      hp: material === 'rubber' ? 5 : 2.6,
+      hp:
+        material === 'rubber'
+          ? materialAttributes.rubber.hp
+          : objectHealth.balloon,
     });
     if (e) {
       e.structure = group;

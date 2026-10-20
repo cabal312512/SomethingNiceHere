@@ -13,13 +13,11 @@
 .calculator-flight {
   transform-origin: 50px 86px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .calculator-ring-orbit {
-    animation: calculator-orbit 2.8s linear infinite;
-  }
-  .calculator-hover-ring {
-    animation: calculator-ring-float 3.3s ease-in-out infinite;
-  }
+.calculator-ring-orbit {
+  animation: calculator-orbit 2.8s linear infinite;
+}
+.calculator-hover-ring {
+  animation: calculator-ring-float 3.3s ease-in-out infinite;
 }
 @keyframes calculator-orbit {
   to {
@@ -32,25 +30,23 @@
     opacity: 0.65;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .calculator-jet {
-    animation: calculator-thrust 1.3s ease-in-out infinite;
-    transform-origin: 50px 86px;
-  }
-  .calculator-spark {
-    animation: calculator-spark 1.7s ease-out infinite;
-  }
-  .calculator-thrust-rings {
-    animation: calculator-rings 1.6s ease-in-out infinite;
-    transform-origin: 50px 86px;
-  }
-  .calculator-hot-core {
-    animation: calculator-thrust 0.8s ease-in-out -0.3s infinite;
-    transform-origin: 50px 86px;
-  }
-  .calculator-spark:nth-last-child(1) {
-    animation-delay: -0.8s;
-  }
+.calculator-jet {
+  animation: calculator-thrust 1.3s ease-in-out infinite;
+  transform-origin: 50px 86px;
+}
+.calculator-spark {
+  animation: calculator-spark 1.7s ease-out infinite;
+}
+.calculator-thrust-rings {
+  animation: calculator-rings 1.6s ease-in-out infinite;
+  transform-origin: 50px 86px;
+}
+.calculator-hot-core {
+  animation: calculator-thrust 0.8s ease-in-out -0.3s infinite;
+  transform-origin: 50px 86px;
+}
+.calculator-spark:nth-last-child(1) {
+  animation-delay: -0.8s;
 }
 @keyframes calculator-thrust {
   50% {
@@ -129,19 +125,17 @@
 .companion-sleep-sign > path {
   opacity: 0.85;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .companion-sleep-sign > path {
-    animation: companion-sleep-drift 4s ease-in-out infinite;
-  }
-  .companion-sleep-sign > path:nth-child(2) {
-    animation-delay: -1.3s;
-  }
-  .companion-sleep-sign > path:nth-child(3) {
-    animation-delay: -2.6s;
-  }
-  .companion-cloud[data-expression='sleepy'] .companion-body {
-    animation: companion-cloud-breath 4s ease-in-out infinite;
-  }
+.companion-sleep-sign > path {
+  animation: companion-sleep-drift 4s ease-in-out infinite;
+}
+.companion-sleep-sign > path:nth-child(2) {
+  animation-delay: -1.3s;
+}
+.companion-sleep-sign > path:nth-child(3) {
+  animation-delay: -2.6s;
+}
+.companion-cloud[data-expression='sleepy'] .companion-body {
+  animation: companion-cloud-breath 4s ease-in-out infinite;
 }
 @keyframes companion-sleep-drift {
   0%,
@@ -154,63 +148,61 @@
     translate: 1px -4px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .companion-art[data-expression='idle'] .companion-eyes {
-    animation: companion-blink 5.7s ease-in-out -1.4s infinite;
-  }
-  .companion-ember[data-expression='idle'] .companion-eyes {
-    animation-duration: 4.2s;
-  }
-  .companion-plum[data-expression='idle'] .companion-eyes {
-    animation-delay: -3.7s;
-  }
-  .companion-sprout .companion-leaf {
-    animation: companion-leaf 2.7s ease-in-out infinite;
-  }
-  .companion-sprout .leaf-right {
-    animation-delay: -1.3s;
-  }
-  .companion-pudding[data-expression='content'] .companion-body {
-    animation: companion-jelly 2.2s ease-in-out;
-  }
-  .companion-ember[data-expression='excited'] .companion-body {
-    animation: companion-flare 1.9s ease-in-out;
-  }
-  .companion-ember[data-expression='excited'] .companion-flame {
-    transform-origin: 50px 84px;
-    animation: companion-flame-flicker 0.3s ease-in-out 6 alternate;
-  }
-  .companion-cloud[data-expression='yawning'] .companion-body {
-    animation: companion-cloud-breath 2.6s ease-in-out;
-  }
-  .companion-pebble[data-expression='determined'] .companion-body {
-    animation: companion-stomp 1.7s ease-in-out;
-  }
-  .companion-tide[data-expression='wink'] .companion-body {
-    animation: companion-tumble 1.8s ease-in-out;
-  }
-  .companion-moss[data-expression='content'] .companion-body {
-    animation: companion-stretch 2.8s ease-in-out;
-  }
-  .companion-plum[data-expression='shy'] .companion-body {
-    animation: companion-bashful 2.2s ease-in-out;
-  }
-  .companion-plum[data-expression='shy'] .companion-bow {
-    transform-origin: 50px 30px;
-    animation: companion-bow-wiggle 0.5s ease-in-out 4;
-  }
-  .companion-comet[data-expression='twinkle'] .companion-body {
-    animation: companion-twirl 2.2s cubic-bezier(0.35, 0, 0.22, 1);
-  }
-  .companion-comet[data-expression='twinkle'] .companion-star-charm {
-    animation: companion-light 0.55s ease-in-out 4;
-  }
-  .companion-lantern[data-expression='glowing'] .companion-body {
-    animation: companion-cloud-breath 2.6s ease-in-out;
-  }
-  .companion-lantern[data-expression='glowing'] .companion-lamp-light {
-    animation: companion-light 0.8s ease-in-out 3;
-  }
+.companion-art[data-expression='idle'] .companion-eyes {
+  animation: companion-blink 5.7s ease-in-out -1.4s infinite;
+}
+.companion-ember[data-expression='idle'] .companion-eyes {
+  animation-duration: 4.2s;
+}
+.companion-plum[data-expression='idle'] .companion-eyes {
+  animation-delay: -3.7s;
+}
+.companion-sprout .companion-leaf {
+  animation: companion-leaf 2.7s ease-in-out infinite;
+}
+.companion-sprout .leaf-right {
+  animation-delay: -1.3s;
+}
+.companion-pudding[data-expression='content'] .companion-body {
+  animation: companion-jelly 2.2s ease-in-out;
+}
+.companion-ember[data-expression='excited'] .companion-body {
+  animation: companion-flare 1.9s ease-in-out;
+}
+.companion-ember[data-expression='excited'] .companion-flame {
+  transform-origin: 50px 84px;
+  animation: companion-flame-flicker 0.3s ease-in-out 6 alternate;
+}
+.companion-cloud[data-expression='yawning'] .companion-body {
+  animation: companion-cloud-breath 2.6s ease-in-out;
+}
+.companion-pebble[data-expression='determined'] .companion-body {
+  animation: companion-stomp 1.7s ease-in-out;
+}
+.companion-tide[data-expression='wink'] .companion-body {
+  animation: companion-tumble 1.8s ease-in-out;
+}
+.companion-moss[data-expression='content'] .companion-body {
+  animation: companion-stretch 2.8s ease-in-out;
+}
+.companion-plum[data-expression='shy'] .companion-body {
+  animation: companion-bashful 2.2s ease-in-out;
+}
+.companion-plum[data-expression='shy'] .companion-bow {
+  transform-origin: 50px 30px;
+  animation: companion-bow-wiggle 0.5s ease-in-out 4;
+}
+.companion-comet[data-expression='twinkle'] .companion-body {
+  animation: companion-twirl 2.2s cubic-bezier(0.35, 0, 0.22, 1);
+}
+.companion-comet[data-expression='twinkle'] .companion-star-charm {
+  animation: companion-light 0.55s ease-in-out 4;
+}
+.companion-lantern[data-expression='glowing'] .companion-body {
+  animation: companion-cloud-breath 2.6s ease-in-out;
+}
+.companion-lantern[data-expression='glowing'] .companion-lamp-light {
+  animation: companion-light 0.8s ease-in-out 3;
 }
 @keyframes companion-jelly {
   0%,
@@ -370,14 +362,12 @@
     scale: 1 0.1;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .companion-art[data-expression='looking'] .companion-eyes {
-    animation: companion-look 3.6s ease-in-out infinite;
-  }
-  .companion-art[data-expression='looking'] .companion-body {
-    animation: companion-ponder 3.6s ease-in-out infinite;
-    transform-origin: 50px 67px;
-  }
+.companion-art[data-expression='looking'] .companion-eyes {
+  animation: companion-look 3.6s ease-in-out infinite;
+}
+.companion-art[data-expression='looking'] .companion-body {
+  animation: companion-ponder 3.6s ease-in-out infinite;
+  transform-origin: 50px 67px;
 }
 @keyframes companion-look {
   0%,
@@ -414,5 +404,9 @@
     rotate: 5deg;
   }
 }
-.calculator-weapon { visibility: hidden; }
-.calculator-weapon[data-active='true'] { visibility: visible; }
+.calculator-weapon {
+  visibility: hidden;
+}
+.calculator-weapon[data-active='true'] {
+  visibility: visible;
+}

@@ -1,15 +1,15 @@
 import { type CompanionParticle, type EffectSample } from './companion-effects';
 import { emitCompanionTransfer } from './companion-transfer';
-
 export function emitCometTrail(
   particles: CompanionParticle[],
-  sample: EffectSample & { vx: number; vy: number },
+  sample: EffectSample & {
+    vx: number;
+    vy: number;
+  },
   time: number,
   elapsed: number,
   dashing = false,
-  reduced = false,
 ) {
-  if (reduced) return;
   const speed = Math.hypot(sample.vx, sample.vy);
   if (speed < 20) return;
   const a = Math.atan2(sample.vy, sample.vx),
@@ -77,10 +77,15 @@ export function emitCometTrail(
 }
 export function emitCometBlink(
   particles: CompanionParticle[],
-  from: { x: number; y: number },
-  to: { x: number; y: number },
+  from: {
+    x: number;
+    y: number;
+  },
+  to: {
+    x: number;
+    y: number;
+  },
   size: number,
-  reduced = false,
 ) {
-  emitCompanionTransfer(particles, from, to, size, 'star', reduced);
+  emitCompanionTransfer(particles, from, to, size, 'star');
 }

@@ -625,11 +625,6 @@
     translate: 0 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pocket-hint {
-    animation: none;
-  }
-}
 .account-field-footer {
   display: flex;
   justify-content: space-between;
@@ -1149,11 +1144,6 @@
   .pocket-dashboard .pocket-secret {
     right: 0;
     bottom: -14px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pocket-dashboard * {
-    transition: none !important;
   }
 }
 

@@ -6,11 +6,10 @@ const advance = (world: PageCompanionWorld, ms: number) => {
   for (let t = 0; t < ms; t += 16) world.step(0.016);
 };
 const create = (event: PageEventId) => {
-  const w = new PageCompanionWorld(false, () => 0.01, 'shared', event);
+  const w = new PageCompanionWorld(() => 0.01, 'shared', event);
   w.resize(1200, 800, [{ x: 150, y: 500, width: 900, height: 280 }]);
   return w;
 };
-
 describe('encounters after authored page events', () => {
   it('starts the full two-minute wait when the arrival finishes, without letting the intruder join the performance', () => {
     const w = create('bring-a-friend');

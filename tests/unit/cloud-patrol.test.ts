@@ -6,13 +6,11 @@ import {
 import { PageCompanionWorld } from '../../apps/web/src/features/companions/page-companions/world';
 import { cloudSeatOffset } from '../../apps/web/src/features/companions/page-companions/cloud-patrol';
 import { CompanionRain } from '../../apps/web/src/features/settings/companion-rain';
-
 describe('global cloud size and seated page patrol', () => {
   for (const width of [390, 1440]) {
     it(`starts the seated pair throughout the usable page at ${width}`, () => {
       const starts = [0.02, 0.18, 0.36, 0.61, 0.82, 0.98].map((roll) => {
         const world = new PageCompanionWorld(
-          false,
           () => roll,
           'shared',
           'cloud-patrol',
@@ -51,12 +49,7 @@ describe('global cloud size and seated page patrol', () => {
   });
   for (const width of [390, 1440]) {
     it(`keeps the passenger seated across the viewport, resizing and card barriers at ${width}`, () => {
-      const world = new PageCompanionWorld(
-        false,
-        () => 0.3,
-        'shared',
-        'cloud-patrol',
-      );
+      const world = new PageCompanionWorld(() => 0.3, 'shared', 'cloud-patrol');
       const resize = (w: number) =>
         world.resize(w, 900, [
           {
@@ -71,7 +64,10 @@ describe('global cloud size and seated page patrol', () => {
       resize(width);
       const cloud = world.actors.find((a) => a.kind === 'cloud')!,
         leaf = world.actors.find((a) => a.kind === 'sprout')!;
-      const positions: { x: number; y: number }[] = [];
+      const positions: {
+        x: number;
+        y: number;
+      }[] = [];
       for (let frame = 0; frame < 12000; frame++) {
         world.step(1 / 60);
         expect(leaf.body.x).toBeCloseTo(cloud.body.x);
@@ -103,12 +99,7 @@ describe('global cloud size and seated page patrol', () => {
   }
   for (const kind of ['sprout', 'cloud'] as const) {
     it(`releases the seat and restores cloud behavior after interacting with ${kind}`, () => {
-      const world = new PageCompanionWorld(
-        false,
-        () => 0.5,
-        'shared',
-        'cloud-patrol',
-      );
+      const world = new PageCompanionWorld(() => 0.5, 'shared', 'cloud-patrol');
       world.resize(1200, 800, []);
       world.step(0.016);
       const actor = world.actors.find((a) => a.kind === kind)!;

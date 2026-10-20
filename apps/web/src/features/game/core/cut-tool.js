@@ -1,3 +1,4 @@
+import { toolDamage } from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 const { Body, SoftBody, centroid, split } = Physics;
 import { math } from './config.js';
@@ -23,9 +24,20 @@ export function slice(game, a, b, laser = false) {
       const u = e.ufo;
       u.heat = Math.min(2, (u.heat || 0) + 0.15);
       u.laserUntil = game.time + 0.22;
-      game.damage(e, 1.45 + u.heat * 0.7, pos, 'laser');
+      game.damage(
+        e,
+        toolDamage.heatedCut + u.heat * toolDamage.heatBonus,
+        pos,
+        'laser',
+      );
       game.fx.burst(pos.x, pos.y, e.color, 'spark', 5, 0.8);
-    } else game.damage(e, laser ? 1.15 : 1.6, pos, laser ? 'laser' : 'cut');
+    } else
+      game.damage(
+        e,
+        laser ? toolDamage.hammer : toolDamage.cut,
+        pos,
+        laser ? 'laser' : 'cut',
+      );
     specialHits++;
   }
   for (const e of [...game.entities.values()]) {
@@ -44,7 +56,7 @@ export function slice(game, a, b, laser = false) {
     if (e.workshopActor) {
       game.damage(
         e,
-        laser ? 1.15 : 2.6,
+        laser ? toolDamage.hammer : toolDamage.cut,
         game.position(e),
         laser ? 'laser' : 'cut',
       );

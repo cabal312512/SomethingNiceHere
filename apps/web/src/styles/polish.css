@@ -103,17 +103,6 @@
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scene-stage :is(.corner, .workspace-card, .workshop-panel, .entrance-copy) {
-    animation: none !important;
-  }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-  }
-}
 /* The glass frame never scrolls; long forms scroll inside its padded body. */
 .dialog {
   overflow: hidden;
@@ -381,11 +370,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .source-popover {
-    animation: none;
   }
 }
 @media (max-width: 600px) {

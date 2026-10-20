@@ -90,12 +90,6 @@
     transform: rotate(360deg);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .canvas-connection.is-offline i,
-  .canvas-connection.is-connecting i {
-    animation-duration: 2.5s;
-  }
-}
 .canvas-people {
   font-size: 10px;
   opacity: 0.7;

@@ -212,8 +212,25 @@
   padding: 20px 24px;
   gap: 12px;
 }
-.plaza-canvas-open { display: grid; place-items: center; border: 1px solid #f1ffedb8; border-radius: 11px 15px 11px 7px; background: #eaffec48; width: 38px; height: 31px; margin-top: 10px; color: #3d827d; cursor: pointer; transition: background .15s, translate .15s; }
-.plaza-canvas-open:hover { background: #f0ffe2a6; translate: 2px -1px; }
+.plaza-canvas-open {
+  display: grid;
+  place-items: center;
+  border: 1px solid #f1ffedb8;
+  border-radius: 11px 15px 11px 7px;
+  background: #eaffec48;
+  width: 38px;
+  height: 31px;
+  margin-top: 10px;
+  color: #3d827d;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    translate 0.15s;
+}
+.plaza-canvas-open:hover {
+  background: #f0ffe2a6;
+  translate: 2px -1px;
+}
 .plaza-art-canvas {
   position: relative;
   inset: auto;
@@ -465,9 +482,24 @@
 .small-stage {
   position: relative;
 }
-.small-stage .corner .small-return {top:13px;left:14px;right:auto;transition:background .18s,box-shadow .18s,translate .18s}
-.small-stage .corner .small-return:hover{background:#f0ffff80;box-shadow:0 3px 10px #397c8a20;translate:-1px 0}
-.small-stage .corner .small-return:focus-visible{outline:2px solid #58a2b4;outline-offset:3px}
+.small-stage .corner .small-return {
+  top: 13px;
+  left: 14px;
+  right: auto;
+  transition:
+    background 0.18s,
+    box-shadow 0.18s,
+    translate 0.18s;
+}
+.small-stage .corner .small-return:hover {
+  background: #f0ffff80;
+  box-shadow: 0 3px 10px #397c8a20;
+  translate: -1px 0;
+}
+.small-stage .corner .small-return:focus-visible {
+  outline: 2px solid #58a2b4;
+  outline-offset: 3px;
+}
 .scene-switching .plaza-core {
   view-transition-name: plaza-core;
 }
@@ -486,7 +518,7 @@
 .scene-switching .plaza-relay {
   view-transition-name: plaza-relay;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .plaza-art-mobile {
     transform-origin: 330px 56px;
     animation: plaza-swing 8s ease-in-out infinite;
@@ -840,12 +872,6 @@
     height: 440px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .plaza-card * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 
 .plaza-relay {
   background: linear-gradient(145deg, #edffff35, #d6fbf31a 60%, #b4e4dd28);
@@ -999,7 +1025,7 @@
 .plaza-relay:has(.relay-entry-notes) .plaza-relay-stitch {
   display: none;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .relay-entry-note-front {
     transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -1123,39 +1149,37 @@
 .plaza-relay .relay-wind {
   opacity: 0;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .plaza-relay .relay-flight-body {
-    animation: relay-entry-float 5.8s ease-in-out infinite;
-  }
-  .plaza-relay .relay-flight-shadow {
-    animation: relay-entry-shadow 5.8s ease-in-out infinite;
-  }
-  .plaza-relay .relay-flight-trail {
-    animation: relay-entry-trail 7s linear infinite;
-  }
-  .plaza-relay .relay-air-spark {
-    animation: relay-entry-spark 4.8s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .plaza-relay .relay-air-spark-two {
-    animation-delay: -1.6s;
-  }
-  .plaza-relay .relay-air-spark-three {
-    animation-delay: -3.1s;
-  }
-  .plaza-relay:is(:hover, :focus-visible) .relay-folded-plane {
-    animation: relay-entry-glide 2.6s cubic-bezier(0.3, 0.6, 0.3, 1) infinite;
-  }
-  .plaza-relay:is(:hover, :focus-visible) .relay-wing-glint {
-    animation: relay-entry-shine 2.6s ease-out infinite;
-  }
-  .plaza-relay:is(:hover, :focus-visible) .relay-wind {
-    animation: relay-entry-wind 1.7s ease-out infinite;
-  }
-  .plaza-relay:is(:hover, :focus-visible) .relay-wind-two {
-    animation-delay: -0.7s;
-  }
+.plaza-relay .relay-flight-body {
+  animation: relay-entry-float 5.8s ease-in-out infinite;
+}
+.plaza-relay .relay-flight-shadow {
+  animation: relay-entry-shadow 5.8s ease-in-out infinite;
+}
+.plaza-relay .relay-flight-trail {
+  animation: relay-entry-trail 7s linear infinite;
+}
+.plaza-relay .relay-air-spark {
+  animation: relay-entry-spark 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.plaza-relay .relay-air-spark-two {
+  animation-delay: -1.6s;
+}
+.plaza-relay .relay-air-spark-three {
+  animation-delay: -3.1s;
+}
+.plaza-relay:is(:hover, :focus-visible) .relay-folded-plane {
+  animation: relay-entry-glide 2.6s cubic-bezier(0.3, 0.6, 0.3, 1) infinite;
+}
+.plaza-relay:is(:hover, :focus-visible) .relay-wing-glint {
+  animation: relay-entry-shine 2.6s ease-out infinite;
+}
+.plaza-relay:is(:hover, :focus-visible) .relay-wind {
+  animation: relay-entry-wind 1.7s ease-out infinite;
+}
+.plaza-relay:is(:hover, :focus-visible) .relay-wind-two {
+  animation-delay: -0.7s;
 }
 @keyframes relay-entry-float {
   0%,

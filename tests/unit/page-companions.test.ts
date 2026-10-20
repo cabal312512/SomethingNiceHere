@@ -12,12 +12,10 @@ import {
   type PageEventId,
 } from '../../apps/web/src/features/companions/page-companions/event-selection';
 import { CompanionRope } from '../../apps/web/src/features/companions/companion-rope';
-
 const surface = { x: 250, y: 300, width: 800, height: 600 };
 function make(
   width = 1440,
   height = 1000,
-  reduced = false,
   event: PageEventId = 'bring-a-friend',
 ) {
   let seed = 41;
@@ -25,7 +23,7 @@ function make(
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 2 ** 32;
   };
-  const world = new PageCompanionWorld(reduced, random, 'shared', event);
+  const world = new PageCompanionWorld(random, 'shared', event);
   world.resize(width, height, [
     width < 700 ? { x: 15, y: 210, width: width - 30, height: 450 } : surface,
   ]);
@@ -169,14 +167,12 @@ describe('page-level companion event', () => {
     expect(Math.hypot(leaf.body.x - 110, leaf.body.y - 140)).toBeGreaterThan(5);
     world.dispose();
   });
-  it('adapts to phone resize and offers a quiet arrival with reduced motion', () => {
-    const world = make(390, 844, true);
+  it('keeps the full event on phones and adapts safely to orientation changes', () => {
+    const world = make(390, 844);
     advance(world, 2000);
-    expect(world.phase).toBe('roam');
+    expect(world.phase).toBe('intro');
     expect(
-      world.actors
-        .filter((a) => a.kind !== 'calculator')
-        .every((a) => a.visible && a.size <= 32),
+      world.actors.filter((a) => a.visible).every((a) => a.size <= 48),
     ).toBe(true);
     world.resize(844, 390, [{ x: 100, y: 120, width: 600, height: 250 }]);
     advance(world, 3000);
@@ -186,11 +182,10 @@ describe('page-level companion event', () => {
     world.dispose();
   });
 });
-
 describe('author-designed shared events', () => {
   for (const kind of ['sprout', 'comet', 'pebble'] as const) {
     it(`ends the tug peacefully when the user touches ${kind}`, () => {
-      const w = make(1440, 1000, false, 'brothers-tug');
+      const w = make(1440, 1000, 'brothers-tug');
       advance(w, 8000);
       w.grab(kind, w.actors.find((a) => a.kind === kind)!.body);
       w.step(0.016);
@@ -226,7 +221,7 @@ describe('author-designed shared events', () => {
       scene: 'workshop' as const,
     };
     for (const event of ['brothers-tug', 'endless-chase'] as const) {
-      const world = make(1440, 1000, false, event);
+      const world = make(1440, 1000, event);
       world.resize(1440, 1000, [surface, gacha, game]);
       advance(world, 5000);
       const star = world.actors.find((a) => a.kind === 'comet')!;
@@ -256,7 +251,7 @@ describe('author-designed shared events', () => {
   });
   for (const kind of ['sprout', 'ember', 'comet'] as const) {
     it(`ends the battle peacefully when the user interacts with ${kind}`, () => {
-      const world = make(1440, 1000, false, 'companion-battle');
+      const world = make(1440, 1000, 'companion-battle');
       const fire = world.actors.find((a) => a.kind === 'ember')!;
       const leaf = world.actors.find((a) => a.kind === 'sprout')!;
       expect(fire.body.group).toBe(leaf.body.group);
@@ -274,7 +269,9 @@ describe('author-designed shared events', () => {
       advance(world, 300);
       expect(world.eventStage).toBe('surprised');
       expect(
-        world.actors.every((a) => a.expression === 'surprised' && !a.hitUntil),
+        world.actors
+          .filter((a) => a.kind !== 'calculator')
+          .every((a) => a.expression === 'surprised' && !a.hitUntil),
       ).toBe(true);
       expect(held.body.x).toBeCloseTo(90);
       world.release(true);
@@ -284,13 +281,17 @@ describe('author-designed shared events', () => {
       expect(fire.body.group).toBe(0);
       advance(world, 20000);
       expect(world.phase).toBe('roam');
-      expect(world.actors.every((a) => a.visible && !a.hitUntil)).toBe(true);
+      expect(
+        world.actors
+          .filter((a) => a.kind !== 'calculator')
+          .every((a) => a.visible && !a.hitUntil),
+      ).toBe(true);
       world.dispose();
     });
   }
   for (const width of [390, 1440]) {
     it(`keeps the nonlethal fight active and bounded until user intervention at ${width}`, () => {
-      const world = make(width, 1000, false, 'companion-battle');
+      const world = make(width, 1000, 'companion-battle');
       const hurt = new Set<string>();
       for (let frame = 0; frame < 2400; frame++) {
         world.step(1 / 60);
@@ -309,7 +310,14 @@ describe('author-designed shared events', () => {
         'clashing',
       ]).toContain(world.eventStage);
       expect(world.phase).toBe('intro');
-      expect(world.actors.every((a) => a.visible)).toBe(true);
+      expect(
+        world.actors
+          .filter((a) => a.kind !== 'calculator')
+          .every((a) => a.visible),
+      ).toBe(true);
+      expect(world.actors.find((a) => a.kind === 'calculator')!.visible).toBe(
+        false,
+      );
       expect(hurt.has('comet')).toBe(true);
       expect(hurt.has('sprout') || hurt.has('ember')).toBe(true);
       expect(world.particles.length).toBeLessThanOrEqual(180);
@@ -318,7 +326,7 @@ describe('author-designed shared events', () => {
   }
   for (const width of [390, 1440]) {
     it(`keeps chasing until interrupted, then releases the cast and arms the encounter at ${width}`, () => {
-      const world = make(width, 1000, false, 'endless-chase');
+      const world = make(width, 1000, 'endless-chase');
       advance(world, 400);
       expect(world.actors.filter((a) => a.visible).map((a) => a.kind)).toEqual([
         'comet',
@@ -367,9 +375,8 @@ describe('author-designed shared events', () => {
       expect(world.particles.length).toBeLessThanOrEqual(180);
       world.dispose();
     });
-
     it(`paces the tug, stretches a physical rope and permanently retires the three departing actors at ${width}`, () => {
-      const world = make(width, 1000, false, 'brothers-tug');
+      const world = make(width, 1000, 'brothers-tug');
       const pebble = world.actors.find((a) => a.kind === 'pebble')!;
       const tide = world.actors.find((a) => a.kind === 'tide')!;
       expect(pebble.body.group).not.toBe(tide.body.group);
@@ -438,7 +445,7 @@ describe('author-designed shared events', () => {
     });
   }
   it('snatches in a short dash, carries through with momentum and whips the passenger around the carrier', () => {
-    const world = make(1440, 1000, false, 'brothers-tug');
+    const world = make(1440, 1000, 'brothers-tug');
     const star = world.actors.find((a) => a.kind === 'comet')!;
     const pebble = world.actors.find((a) => a.kind === 'pebble')!;
     advance(world, 1056);
@@ -469,7 +476,7 @@ describe('author-designed shared events', () => {
     world.dispose();
   });
   it('uses frequent shared star dashes and particle teleports in the ongoing chase', () => {
-    const world = make(1440, 1000, false, 'endless-chase');
+    const world = make(1440, 1000, 'endless-chase');
     const star = world.actors.find((a) => a.kind === 'comet')!;
     let teleported = false,
       peakSpeed = 0;
@@ -508,10 +515,10 @@ it('shares the default flyers, partner relation and a single particle teleport p
     sync() {},
   };
   const space = { width: 1000, height: 700, floor: 680 };
-  flight.update(body, 50, 0, 0.016, space, particles, false, () => 0.05);
-  flight.update(body, 50, 600, 0.016, space, particles, false, () => 0.05);
+  flight.update(body, 50, 0, 0.016, space, particles, () => 0.05);
+  flight.update(body, 50, 600, 0.016, space, particles, () => 0.05);
   expect(body.x).not.toBe(600);
   expect(particles.filter((p) => p.portal)).toHaveLength(2);
-  flight.update(body, 50, 700, 0.016, space, particles, false, () => 0.05);
+  flight.update(body, 50, 700, 0.016, space, particles, () => 0.05);
   expect(particles.filter((p) => p.portal)).toHaveLength(2);
 });

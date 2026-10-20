@@ -1,4 +1,5 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
+import { companionAttributes } from '@snh/contracts/entity-attributes';
 import { calculatorReaction } from '../../companions/calculator-reaction';
 import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
 import {
@@ -39,7 +40,6 @@ import {
   paintSproutDash,
   CompanionFlourishes,
 } from '../../companions/companion-effects';
-
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export class WorkshopActorWorld {
   constructor(game) {
@@ -96,8 +96,8 @@ export class WorkshopActorWorld {
         }),
         e = game.addRigid(body, 'rubber', {
           color: companionCatalog[kind].color,
-          hp: kind === 'sprout' ? 24 : 18,
-          maxHp: kind === 'sprout' ? 24 : 18,
+          hp: companionAttributes[kind].hp,
+          maxHp: companionAttributes[kind].hp,
           actorKind: kind,
           workshopActor: true,
           face: false,
@@ -451,13 +451,12 @@ export class WorkshopActorWorld {
           dt,
           { width: g.W, height: g.H, floor: g.H - 16 },
           this.particles,
-          g.settings.reducedMotion,
           this.random,
         );
       }
       if (flight) {
         b.force(-g.world.gravityX * b.mass, -g.world.gravity * b.mass);
-        if (a.kind === 'sprout' && !g.settings.reducedMotion)
+        if (a.kind === 'sprout')
           emitSproutTrail(
             this.particles,
             {
@@ -504,7 +503,6 @@ export class WorkshopActorWorld {
           a.kind,
           { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           a.w / 65,
-          g.settings.reducedMotion,
           this.random,
         );
       }
@@ -562,7 +560,6 @@ export class WorkshopActorWorld {
           vy: b.vy,
         },
         g.time * 1000,
-        g.settings.reducedMotion,
         this.random,
       );
     }
@@ -588,13 +585,8 @@ export class WorkshopActorWorld {
           { x: b.x, y: b.y, w: a.w, h: a.h, expression: a.expression },
           a.excursion,
           g.time * 1000,
-          g.settings.reducedMotion,
         );
-      if (
-        a.kind === 'sprout' &&
-        !g.settings.reducedMotion &&
-        a.excursion?.kind !== 'dash'
-      ) {
+      if (a.kind === 'sprout' && a.excursion?.kind !== 'dash') {
         a.orbit ??= { next: g.time * 1000 + 18000, until: 0 };
         paintSproutOrbit(
           ctx,
@@ -700,7 +692,7 @@ export class WorkshopActorWorld {
   }
   hurt(e, point) {
     const g = this.game;
-    if (g.profile.permanentActors) {
+    if (g.vitality.statuses.isInvulnerable(String(e.id), g.time * 1000)) {
       e.actor.expression = 'surprised';
       return false;
     }
@@ -722,13 +714,12 @@ export class WorkshopActorWorld {
     return true;
   }
   burst(e) {
-    if (this.game.profile.permanentActors) return;
     emitCompanionBurst(
       this.particles,
       e.body.x,
       e.body.y,
       e.color,
-      this.game.settings.reducedMotion ? 8 : 24,
+      24,
       e.actor.w / 60,
       this.random,
     );

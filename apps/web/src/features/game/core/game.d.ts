@@ -32,11 +32,11 @@ export type Preset =
 export type Shape = 'circle' | 'square' | 'triangle' | 'hexagon';
 export type Size = 'small' | 'medium' | 'large';
 export class Game {
+  readonly vitality: import('../../entities/damage').EntityDamage;
   constructor(
     canvas: HTMLCanvasElement,
     settings?: {
       sound?: boolean;
-      reducedMotion?: boolean;
       lowPower?: boolean;
       profile?: 'entry' | 'workshop';
       locale?: Locale;
@@ -44,13 +44,20 @@ export class Game {
       onActors?: (actors: WorkshopActorView[]) => void;
     },
   );
-  audio: { setEnabled(value: boolean): void; init(): void };
+  audio: {
+    setEnabled(value: boolean): void;
+    init(): void;
+  };
   tool: Tool;
   autoSpawn: boolean;
   slow: boolean;
   onChange: () => void;
   companionRoster: WorkshopCompanionRoster;
-  getActorPositions(): { kind: CompanionKind; x: number; y: number }[];
+  getActorPositions(): {
+    kind: CompanionKind;
+    x: number;
+    y: number;
+  }[];
   setTool(tool: Tool): boolean;
   loadPreset(preset: Preset | 'entry'): void;
   addEntryToy(): void;
