@@ -481,6 +481,8 @@
   height: 30px;
   border-radius: 9px;
   background: linear-gradient(100deg, #ffffff20, #ffffff80, #ffffff20);
+  display: grid;
+  place-items: center;
 }
 .pocket-dashboard .captcha-row input {
   text-align: center;

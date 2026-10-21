@@ -7,21 +7,26 @@ import { WorkshopIcon } from './WorkshopIcon';
 import type { Game } from './core/game';
 import { WorkshopActors, type WorkshopActorView } from './WorkshopActors';
 import './game-entry.css';
+import { LoadingState } from '../../components/LoadingState';
 /** A working miniature of the workshop: a stage on the left and two control cards. */
 export function GameEntry({
   locale,
   onOpen,
   suspended = false,
+  mushroom = true,
 }: {
   locale: Locale;
   onOpen: () => void;
   suspended?: boolean;
+  mushroom?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     world = useRef<Game | null>(null),
     paused = useRef(suspended),
+    mushroomRef = useRef(mushroom),
     [tool, setTool] = useState<'hand' | 'bomb'>('hand'),
     [actors, setActors] = useState<WorkshopActorView[]>([]),
+    [ready, setReady] = useState(false),
     t = gameCopy[locale];
   useEffect(() => {
     let alive = true;
@@ -29,12 +34,14 @@ export function GameEntry({
       if (!alive || !canvas.current) return;
       const game = new Game(canvas.current, {
         profile: 'entry',
+        entryMushroom: mushroomRef.current,
         onActors: setActors,
       });
       world.current = game;
       game.onChange = () => setTool(game.tool as 'hand' | 'bomb');
       if (paused.current) game.pause('overlay');
       game.renderOnce();
+      setReady(true);
     });
     return () => {
       alive = false;
@@ -47,6 +54,10 @@ export function GameEntry({
     if (suspended) world.current?.pause('overlay');
     else world.current?.resume('overlay');
   }, [suspended]);
+  useEffect(() => {
+    mushroomRef.current = mushroom;
+    world.current?.setEntryMushroom(mushroom);
+  }, [mushroom]);
   return (
     <section
       className="plaza-card plaza-game game-entry"
@@ -71,6 +82,13 @@ export function GameEntry({
       </header>
       <div className="game-entry-workshop">
         <div className="game-entry-stage">
+          {!ready && (
+            <LoadingState
+              compact
+              kind="game"
+              label={plazaCopy[locale].loading}
+            />
+          )}
           <canvas
             ref={canvas}
             tabIndex={0}

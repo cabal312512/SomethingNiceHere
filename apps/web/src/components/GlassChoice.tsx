@@ -1,3 +1,4 @@
+import { LoadingState } from './LoadingState';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '@snh/api-client';
@@ -514,7 +515,13 @@ function ChoicePanel({
         </div>
       )}
       {scope && !tags && (
-        <p className="choice-empty">{catalogError ? t.error : t.loading}</p>
+        <>
+          {catalogError ? (
+            <p className="choice-empty">{t.error}</p>
+          ) : (
+            <LoadingState kind="garden" compact label={t.loading} />
+          )}
+        </>
       )}
       {error && (
         <p className="error-message" role="alert">

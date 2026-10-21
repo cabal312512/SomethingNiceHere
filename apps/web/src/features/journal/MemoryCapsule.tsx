@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/LoadingState';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { objectHealth } from '@snh/contracts/entity-attributes';
 import type { Locale } from '@snh/contracts';
@@ -907,25 +908,31 @@ export function MemoryCapsule({
             </>
           ) : (
             <>
-              <div className="habitat-profile-doodle" aria-hidden="true">
-                <svg viewBox="0 0 70 70" fill="none">
-                  <path
-                    d="M21 49q-12-28 5-28 6-13 16-4 19-4 17 16 9 18-10 23-19 9-28-7Z"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeDasharray="3 4"
-                  />
-                  <circle cx="31" cy="35" r="2" fill="currentColor" />
-                  <circle cx="47" cy="35" r="2" fill="currentColor" />
-                  <path
-                    d="M34 44q5 5 10 0"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <span>{loading ? t.loading : currentDay ? t.empty : t.past}</span>
+              {!loading && (
+                <div className="habitat-profile-doodle" aria-hidden="true">
+                  <svg viewBox="0 0 70 70" fill="none">
+                    <path
+                      d="M21 49q-12-28 5-28 6-13 16-4 19-4 17 16 9 18-10 23-19 9-28-7Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeDasharray="3 4"
+                    />
+                    <circle cx="31" cy="35" r="2" fill="currentColor" />
+                    <circle cx="47" cy="35" r="2" fill="currentColor" />
+                    <path
+                      d="M34 44q5 5 10 0"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+              )}
+              {loading ? (
+                <LoadingState kind="pocket" compact label={t.loading} />
+              ) : (
+                <span>{currentDay ? t.empty : t.past}</span>
+              )}
             </>
           )}
         </aside>

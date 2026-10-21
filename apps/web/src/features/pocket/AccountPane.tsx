@@ -1,3 +1,4 @@
+import { LoadingMark, LoadingState } from '../../components/LoadingState';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { api } from '@snh/api-client';
 import type { Locale } from '@snh/contracts';
@@ -319,7 +320,9 @@ export function AccountPane({
                         height="48"
                       />
                     ) : (
-                      <span className="captcha-loading" aria-hidden="true" />
+                      <span className="captcha-loading" aria-hidden="true">
+                        <LoadingMark kind="pocket" />
+                      </span>
                     )}
                     <span className="captcha-refresh" aria-hidden="true">
                       <Icon name="refresh" size={15} />
@@ -351,7 +354,11 @@ export function AccountPane({
                   className="button primary"
                   disabled={busy || !challenge}
                 >
-                  {t[mode]}
+                  {busy ? (
+                    <LoadingState inline kind="pocket" label={t[mode]} />
+                  ) : (
+                    t[mode]
+                  )}
                   <Icon name="arrow" size={17} />
                 </button>
                 {mode === 'login' ? (

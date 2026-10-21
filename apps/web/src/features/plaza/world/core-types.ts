@@ -7,6 +7,9 @@ import type { SproutOrbitState } from '../../companions/companion-effects';
 import type { CoreScene, PropKind, Material } from './scenes';
 import type { WorldLine } from './scene-dialogue';
 import type { PondSnapshot } from './pond-director';
+import type { SkySnapshot } from './sky-director';
+import type { CloudRoomSnapshot } from './cloud-room-director';
+import type { RaftSnapshot } from './raft-director';
 export type CoreEntity = {
   id: string;
   prop?: PropKind;
@@ -82,6 +85,9 @@ export type CoreSnapshot = {
   vitalityVersion?: 3;
   scene: CoreScene;
   pond?: PondSnapshot;
+  sky?: SkySnapshot;
+  cloudRoom?: CloudRoomSnapshot;
+  raft?: RaftSnapshot;
   height: number;
   time: number;
   activity: 'playing' | 'done' | 'interrupted';

@@ -12,6 +12,10 @@ import {
 } from '../../apps/web/src/features/companions/cloud-behavior';
 import type { CoreScene } from '../../apps/web/src/features/plaza/world/scenes';
 import { Physics } from '../../apps/web/src/features/game/core/physics.js';
+import {
+  rainEnd,
+  raftWaterline,
+} from '../../apps/web/src/features/plaza/world/raft-weather';
 describe('homepage physical scenes', () => {
   let clock = 0,
     next: FrameRequestCallback | undefined,
@@ -157,17 +161,466 @@ describe('homepage physical scenes', () => {
     ).toBe(true);
     expect(world.capture().cues).toContain(128);
   });
-  it('sky: disturbing the screen cancels the introduction and prevents the star entrance', () => {
+  it('raft: seabed pieces and fish are interactive, damageable world bodies, and destroyed pieces do not respawn', () => {
+    world = make('raft');
+    for (const kind of [
+      'sea-fish',
+      'sea-kelp',
+      'sea-coral',
+      'sea-rock',
+      'sea-shell',
+      'sea-star',
+    ]) {
+      const resident = [...world.items.values()].find((i) => i.prop === kind)!;
+      expect(resident).toBeDefined();
+      expect(world['world'].bodies.includes(resident.body)).toBe(true);
+      expect(resident.maxHp).toBeGreaterThan(0);
+      world.down(resident.id, resident.body.x, resident.body.y);
+      world.move(500, 300);
+      world.up(true);
+      expect(resident.fixed).toBe(false);
+      expect(resident.body.static).toBe(false);
+      world['fracture'](resident);
+      expect(world.items.has(resident.id)).toBe(false);
+    }
+    advance(2000);
+    expect(world.items.has('sea-fish-0')).toBe(false);
+  });
+  it('raft: a real crowd keeps pressing inward, sheltered water still moves, and rounded hull shoulders are continuous', () => {
+    world = make('raft');
+    advance(18000);
+    const crowd = ['tide', 'ember', 'moss', 'sprout'].map((k) =>
+      world.items.get(`actor-${k}`)!,
+    );
+    expect(
+      crowd.every((i) => !i.scripted && world['world'].bodies.includes(i.body)),
+    ).toBe(true);
+    expect(
+      Math.max(...crowd.map((i) => i.body.x)) -
+        Math.min(...crowd.map((i) => i.body.x)),
+    ).toBeLessThan(220);
+    const before = crowd.map((i) => i.body.x);
+    advance(500);
+    expect(crowd.some((i, n) => Math.abs(i.body.x - before[n]!) > 1)).toBe(
+      true,
+    );
+    const raft = world.items.get('sea-raft')!,
+      water = world['raft']!.weather.water;
+    let largest = 0;
+    for (
+      let x = raft.body.x - raft.w * 0.6;
+      x < raft.body.x + raft.w * 0.6;
+      x += 1
+    )
+      largest = Math.max(
+        largest,
+        Math.abs(
+          raftWaterline(water, x + 1, world.time, raft) -
+            raftWaterline(water, x, world.time, raft),
+        ),
+      );
+    expect(largest).toBeLessThan(4);
+    advance(14000);
+    expect(water.waveStrength).toBeGreaterThan(1);
+    advance(21000);
+    expect(world['raft']!.weather.rain).toBe(0);
+    expect(water.waveStrength).toBeLessThan(0.3);
+  });
+  it('raft: goes from play through storm and shelter to a complete rainy rest and a second sunny ending', () => {
+    world = make('raft');
+    expect(
+      [...world.items.values()].filter((i) => i.prop === 'cloud'),
+    ).toHaveLength(0);
+    advance(6500);
+    expect(item('actor-ember').expression).toBe('surprised');
+    expect(world['raft']!.weather.rain).toBe(0);
+    advance(6500);
+    expect(item('sun').away).toBe(true);
+    expect(world['raft']!.weather.rain).toBe(1);
+    expect(world['raft']!.weather.storm).toBe(1);
+    expect(world.capture().raft!.sailBroken).toBe(true);
+    expect(world['activity']).toBe('playing');
+    advance(18000);
+    expect(world['activity']).toBe('done');
+    expect(
+      [...world.items.values()].filter((i) => i.prop === 'cloud'),
+    ).toHaveLength(5);
+    expect(world['raft']!.weather.storm).toBe(0);
+    expect(world['raft']!.weather.rain).toBe(1);
+    expect(world.items.get('actor-sprout')!.scripted).toBe(false);
+    expect(world.items.has('sea-sail')).toBe(true);
+    expect(world.items.get('sea-sail')!.detached).toBe(true);
+    expect(world.items.get('sea-sail')!.scripted).toBe(false);
+    advance(37000);
+    expect(world['raft']!.weather.rain).toBe(0);
+    expect(world['raft']!.weather.darkness).toBe(0);
+    expect(world.capture().raft!.cleared).toBe(true);
+    expect(item('sun').away).toBe(false);
+    expect(item('sun').scripted).toBe(false);
+    expect(
+      [...world.items.values()]
+        .filter((i) => i.prop === 'cloud')
+        .every((i) => i.homeY < world.height * 0.3),
+    ).toBe(true);
+  });
+  it('raft: destroying every initial entity cannot cancel weather, rescue timing or the second ending, and dead actors never return', () => {
+    world = make('raft');
+    for (const resident of [...world.items.values()])
+      world['fracture'](resident);
+    advance(1000);
+    expect(world['raft']!.weather.darkness).toBe(1);
+    expect(world['raft']!.weather.rain).toBe(0);
+    advance(12000);
+    expect(world['raft']!.weather.storm).toBe(1);
+    expect(world['activity']).toBe('playing');
+    advance(18000);
+    for (const resident of [...world.items.values()])
+      world['fracture'](resident);
+    advance(37000);
+    expect(world['activity']).toBe('done');
+    expect(world['raft']!.weather.rain).toBe(0);
+    expect(world['raft']!.weather.darkness).toBe(0);
+    expect(world.capture().raft!.cleared).toBe(true);
+    expect(world.items.has('sun')).toBe(false);
+    expect(world.items.has('actor-ember')).toBe(false);
+    expect(world.items.has('actor-cloud')).toBe(false);
+  });
+  it('raft: holding the hull suppresses storm rocking and hull spray without stopping the story; grabbing the rescuer does not block clouds', () => {
+    world = make('raft');
+    advance(13000);
+    const raft = world.items.get('sea-raft')!;
+    world.down(raft.id, raft.body.x, raft.body.y);
+    world.move(500, 170);
+    world['raft']!.weather.water.ripples.length = 0;
+    world['particles'] = [];
+    advance(1000);
+    expect(raft.body.y).toBeCloseTo(170, 0);
+    expect(
+      world['raft']!.weather.water.ripples.every(
+        (r) => Math.abs(Math.abs(r.x - raft.body.x) - raft.w * 0.43) > 15,
+      ),
+    ).toBe(true);
+    advance(3600);
+    const cloud = world.items.get('actor-cloud')!;
+    world.up(true);
+    world.down(cloud.id, cloud.body.x, cloud.body.y);
+    advance(14000);
+    expect(world['activity']).toBe('done');
+    expect(world['raft']!.weather.storm).toBe(0);
+    expect(
+      [...world.items.values()].filter((i) => i.prop === 'cloud'),
+    ).toHaveLength(5);
+    expect(cloud.scripted).toBe(false);
+    world.up(true);
+  });
+  it('raft: actual cloud position clips slanted rain and a disturbed cloud is released rather than snapping back', () => {
+    world = make('raft');
+    advance(25000);
+    const cloud = world.items.get('sea-cover-0')!;
+    const ray = cloud.body.x - 0.34 * cloud.body.y;
+    expect(rainEnd(ray, world.height, [cloud])).toBeLessThan(cloud.body.y);
+    world.down(cloud.id, cloud.body.x, cloud.body.y);
+    world.move(100, 100);
+    expect(rainEnd(ray, world.height, [cloud])).toBe(world.height);
+    world.up(true);
+    expect(cloud.scripted).toBe(false);
+    expect(cloud.homeX).not.toBe(500);
+  });
+  it('raft: restores a storm snapshot without duplicate cast or restarting its weather clock', () => {
+    world = make('raft');
+    advance(19000);
+    const saved = world.capture();
+    world.dispose();
+    world = make('raft', saved);
+    advance(15000);
+    expect(world['activity']).toBe('done');
+    expect(
+      [...world.items.values()].filter((i) => i.actor === 'cloud'),
+    ).toHaveLength(1);
+    expect(
+      [...world.items.values()].filter((i) => i.prop === 'cloud'),
+    ).toHaveLength(5);
+    expect(world['raft']!.weather.rain).toBe(1);
+    expect(world.capture().raft!.sailBroken).toBe(true);
+  });
+  it('cloud room: completes the suspended bottle, sequential lights and celebration', () => {
+    world = make('cloud-room');
+    expect(
+      [...world.items.values()].filter((i) => i.prop === 'cloud'),
+    ).toHaveLength(14);
+    const room = world['cloudRoom']!;
+    expect(
+      room.cords.lines.filter((l) => l.cloud === 'dream-cloud-center'),
+    ).toHaveLength(5);
+    advance(17500);
+    expect(world.activity).toBe('playing');
+    expect(item('dream-elixir').tone).toBe(0);
+    advance(2000);
+    expect(world.capture().cloudRoom!.attached).toBe(true);
+    expect(item('dream-elixir').tone).toBe(1);
+    expect(
+      [...world.items.values()].filter(
+        (i) => i.prop === 'dream-jar' && i.tone > 0,
+      ),
+    ).toHaveLength(0);
+    advance(1300);
+    const lit = [...world.items.values()].filter(
+      (i) => i.prop === 'dream-jar' && i.tone > 0,
+    ).length;
+    expect(lit).toBeGreaterThan(0);
+    expect(lit).toBeLessThan(14);
+    advance(14000);
+    expect(world.activity).toBe('done');
+    expect(
+      [...world.items.values()]
+        .filter((i) => i.prop === 'dream-jar')
+        .every((i) => i.tone === 1),
+    ).toBe(true);
+    expect(world.items.has('dream-empty-hook')).toBe(false);
+    expect(world.canTravelSprout).toBe(false);
+  });
+  it('cloud room: early star interaction does not interrupt, pudding interaction does, manual connection still works without reviving a dead guest', () => {
+    world = make('cloud-room');
+    advance(3500);
+    const star = item('actor-comet');
+    world.down(star.id, star.x, star.y);
+    world.up(true);
+    expect(world.activity).toBe('playing');
+    const pudding = item('actor-pudding');
+    world.down(pudding.id, pudding.x, pudding.y);
+    world.up(true);
+    expect(world.activity).toBe('interrupted');
+    const liveStar = world.items.get(star.id)!;
+    world['fracture'](liveStar);
+    const bottle = world.items.get('dream-elixir')!,
+      hook = world.items.get('dream-empty-hook')!;
+    bottle.body.x = hook.body.x;
+    bottle.body.y = hook.body.y + bottle.h * 0.43;
+    bottle.body.angle = 0;
+    bottle.body.sync();
+    advance(32);
+    expect(world.capture().cloudRoom!.attached).toBe(true);
+    advance(14000);
+    expect(world.activity).toBe('done');
+    expect(world.items.has('actor-comet')).toBe(false);
+    expect(
+      [...world.items.values()]
+        .filter((i) => i.prop === 'dream-jar')
+        .every((i) => i.tone === 1),
+    ).toBe(true);
+  });
+  it('cloud room: pulling sprout off releases normal movement; glass trinkets disappear without block debris', () => {
+    world = make('cloud-room');
+    advance(1000);
+    const leaf = item('actor-sprout');
+    world.down(leaf.id, leaf.x, leaf.y);
+    clock += 16;
+    world.move(leaf.x, leaf.y + 170);
+    advance(250);
+    world.up(true);
+    expect(world['cloudRoom']!.hanging(world.items.get(leaf.id)!)).toBe(false);
+    expect(world.items.get(leaf.id)!.scripted).toBe(false);
+    const glass = world.items.get('dream-ground-glass-0')!;
+    world['fracture'](glass);
+    expect(world.items.has(glass.id)).toBe(false);
+    expect(
+      world.capture().items.some((i) => i.fragment?.source === glass.id),
+    ).toBe(false);
+    advance(33000);
+    expect(world.canTravelSprout).toBe(true);
+  });
+  it('cloud room: broken luminous vessels release colored shock rings without debris, and simultaneous bursts remain bounded', () => {
+    world = make('cloud-room');
+    const jars = [...world.items.values()].filter(
+      (i) => i.prop === 'dream-jar',
+    );
+    const first = jars[0]!;
+    world['fracture'](first);
+    expect(world.items.has(first.id)).toBe(false);
+    expect(
+      world['particles'].some((p) => p.ring && p.color === first.color),
+    ).toBe(true);
+    expect(world['particles'].some((p) => p.flare)).toBe(true);
+    expect(world['particles'].filter((p) => p.star).length).toBeGreaterThan(10);
+    for (const jar of jars.slice(1)) world['fracture'](jar);
+    const bottle = world.items.get('dream-elixir')!;
+    world['fracture'](bottle);
+    expect(world['activity']).toBe('interrupted');
+    expect(
+      world['particles'].some((p) => p.ring && p.color === '#e3ff9d'),
+    ).toBe(true);
+    expect(world['particles'].length).toBeLessThanOrEqual(300);
+    expect(world.capture().items.some((i) => i.fragment)).toBe(false);
+    advance(2000);
+    expect(world['particles'].some((p) => p.ring || p.flare)).toBe(false);
+  });
+  it('cloud room: main-cloud movement interrupts and destroying a cloud removes all its strings', () => {
+    world = make('cloud-room');
+    advance(2000);
+    const main = world.items.get('dream-cloud-center')!;
+    main.body.x += 90;
+    main.body.sync();
+    advance(16);
+    expect(world.activity).toBe('interrupted');
+    world['fracture'](main);
+    expect(
+      world['cloudRoom']!.cords.lines.filter((l) => l.cloud === main.id).every(
+        (l) => l.broken,
+      ),
+    ).toBe(true);
+    advance(12000);
+    expect(world.capture().cloudRoom!.attached).toBe(false);
+  });
+  it('cloud room: resumes a half-completed lift from its own snapshot without duplicate actors', () => {
+    world = make('cloud-room');
+    advance(16500);
+    const saved = world.capture();
+    world.dispose();
+    world = make('cloud-room', saved);
+    advance(16000);
+    expect(world.activity).toBe('done');
+    expect(world.capture().cloudRoom!.attached).toBe(true);
+    expect(
+      world.capture().items.filter((i) => i.actor === 'comet'),
+    ).toHaveLength(1);
+  });
+  it('cloud room: hanging objects stay still without wind but can swing after an external push', () => {
+    world = make('cloud-room');
+    advance(500);
+    const jar = [...world.items.values()].find((i) => i.prop === 'dream-jar')!;
+    const initial = { x: jar.body.x, y: jar.body.y };
+    advance(700);
+    expect(
+      Math.hypot(jar.body.x - initial.x, jar.body.y - initial.y),
+    ).toBeLessThan(0.2);
+    jar.body.vx = 130;
+    jar.body.omega = 1.8;
+    jar.body.wake();
+    advance(80);
+    expect(jar.body.x - initial.x).toBeGreaterThan(2);
+    expect(Math.abs(jar.body.angle)).toBeGreaterThan(0.03);
+    expect(jar.body.static).toBe(false);
+    advance(1400);
+    expect(Math.abs(jar.body.x - initial.x)).toBeLessThan(1);
+  });
+  it('cloud room: carries the vessel on pudding and crosses choreography phases without unintended position jumps', () => {
+    world = make('cloud-room');
+    advance(2000);
+    const pudding = world.items.get('actor-pudding')!,
+      bottle = world.items.get('dream-elixir')!,
+      star = world.items.get('actor-comet')!;
+    const expectedHead =
+      pudding.body.y -
+      Math.cos(pudding.body.angle) * pudding.h * (0.5 - 23 / 110);
+    expect(bottle.body.y + bottle.h * 0.4).toBeCloseTo(expectedHead, 4);
+    let previous = [pudding, bottle, star].map((i) => ({
+      x: i.body.x,
+      y: i.body.y,
+    }));
+    const largest = [0, 0, 0];
+    while (world.time < 23000) {
+      advance(16);
+      const actors = [pudding, bottle, star];
+      actors.forEach(
+        (actor, n) =>
+          (largest[n] = Math.max(
+            largest[n]!,
+            Math.hypot(
+              actor.body.x - previous[n]!.x,
+              actor.body.y - previous[n]!.y,
+            ),
+          )),
+      );
+      previous = actors.map((i) => ({ x: i.body.x, y: i.body.y }));
+    }
+    expect(Math.max(...largest)).toBeLessThan(12);
+    expect(world['cloudRoom']!.cords.lines.every((line) => !line.broken)).toBe(
+      true,
+    );
+  });
+  it('cloud room: pudding plants its feet between entrance hops rather than sliding on the floor', () => {
+    world = make('cloud-room');
+    advance(1930);
+    const pudding = world.items.get('actor-pudding')!;
+    const x = pudding.body.x;
+    expect(pudding.body.y).toBeCloseTo(world.height - 16 - pudding.h * 0.38, 3);
+    advance(60);
+    expect(pudding.body.x).toBeCloseTo(x, 5);
+    advance(250);
+    expect(pudding.body.x).toBeGreaterThan(x + 5);
+  });
+  it('does not interrupt choreography or emit hurt feedback for a protected physical contact', () => {
+    world = make('meadow');
+    const leaf = world.items.get('actor-sprout')!;
+    const before = {
+      hp: leaf.hp,
+      expression: leaf.expression,
+      lastHit: leaf.lastHit,
+      hitUntil: leaf.hitUntil,
+    };
+    world.vitality.statuses.grantInvulnerability(leaf.id, 'test');
+    world['damage'](leaf, 900);
+    expect({
+      hp: leaf.hp,
+      expression: leaf.expression,
+      lastHit: leaf.lastHit,
+      hitUntil: leaf.hitUntil,
+    }).toEqual(before);
+    expect(world.activity).toBe('playing');
+    expect(leaf.bubble).toBeUndefined();
+    expect(world['companionParticles']).toHaveLength(0);
+  });
+  it('sky: touching and damaging the glass only cancels when it is fully destroyed', () => {
     world = make('sky');
     advance(5000);
     const panel = item('sky-screen');
     world.down(panel.id, panel.x, panel.y);
     world.up(true);
+    expect(world.activity).toBe('playing');
+    const live = world.items.get(panel.id)!;
+    world['damage'](live, 600);
+    expect(live.hp).toBeLessThan(panel.hp);
+    expect(world.activity).toBe('playing');
+    world['fracture'](live);
     expect(world.activity).toBe('interrupted');
     expect(item('actor-sprout').bubble).toBe('啊');
     advance(31000);
     expect(world.items.has('actor-comet')).toBe(false);
-    expect(world.items.has('sky-screen')).toBe(true);
+  });
+  it('sky: holding sprout pauses the timeline and resumes the interrupted sentence after release', () => {
+    world = make('sky');
+    advance(5000);
+    const leaf = item('actor-sprout');
+    const before = world.capture().sky!.elapsed;
+    world.down(leaf.id, leaf.x, leaf.y);
+    world.move(190, 140);
+    advance(10000);
+    expect(world.activity).toBe('playing');
+    expect(world.capture().sky!.elapsed).toBeCloseTo(before);
+    expect(world.items.has('actor-comet')).toBe(false);
+    world.up(true);
+    advance(500);
+    expect(world.capture().sky!.elapsed).toBeGreaterThan(before);
+    expect(item(leaf.id).bubble).toBe('我们平常都待在这里');
+    const saved = world.capture();
+    world.dispose();
+    world = make('sky', saved);
+    expect(world.capture().sky!.elapsed).toBeCloseTo(saved.sky!.elapsed);
+    advance(33000);
+    expect(world.activity).toBe('done');
+  });
+  it('sky: a tap waits for its gesture feedback before continuing without cancelling', () => {
+    world = make('sky');
+    advance(5000);
+    const leaf = item('actor-sprout');
+    world.down(leaf.id, leaf.x, leaf.y);
+    world.up();
+    const before = world.capture().sky!.elapsed;
+    advance(300);
+    expect(world.capture().sky!.elapsed).toBeCloseTo(before);
+    advance(4000);
+    expect(world.capture().sky!.elapsed).toBeGreaterThan(before);
+    expect(world.activity).toBe('playing');
   });
   it('sky: a detached balloon takes away lift and makes the suspended glass fall', () => {
     world = make('sky');
@@ -182,7 +635,7 @@ describe('homepage physical scenes', () => {
     }
     expect(item('sky-screen').y - before).toBeGreaterThan(80);
     expect(tilt).toBeGreaterThan(0.03);
-    expect(world.activity).toBe('interrupted');
+    expect(world.activity).toBe('playing');
   });
   it('sky: popped balloons leave only particles and never persistent fragments', () => {
     world = make('sky');
@@ -199,7 +652,7 @@ describe('homepage physical scenes', () => {
     expect(
       world.capture().items.some((i) => i.fragment?.source === 'sky-balloon-0'),
     ).toBe(false);
-    expect(world.activity).toBe('interrupted');
+    expect(world.activity).toBe('playing');
   });
   it('keeps one sprout owner while transferring between homepage physics adapters', () => {
     world = make('sky');

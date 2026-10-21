@@ -408,11 +408,17 @@ export default function Composer({
         </button>
         <button className="compose-send" disabled={busy || paused}>
           <span>
-            {paused
-              ? t.submissionsPaused
-              : busy
-                ? t.submitting
-                : c.action[kind]}
+            {paused ? (
+              t.submissionsPaused
+            ) : busy ? (
+              <LoadingState
+                inline
+                kind={kind === 'letter' ? 'story' : 'garden'}
+                label={t.submitting}
+              />
+            ) : (
+              c.action[kind]
+            )}
           </span>
           <span className="compose-send-icon">
             <Icon
@@ -433,3 +439,4 @@ export default function Composer({
     </form>
   );
 }
+import { LoadingState } from '../../components/LoadingState';

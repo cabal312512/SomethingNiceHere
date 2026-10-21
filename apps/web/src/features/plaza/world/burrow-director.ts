@@ -1,5 +1,6 @@
 import type { SceneHost } from './scene-host';
 
+import { updateCordStrain } from './elastic-cord';
 import {
   companionCatalog,
   type CompanionKind,
@@ -515,12 +516,17 @@ export class BurrowDirector {
         const stretch = distance - joint.length;
         if (held) {
           const target = this.grip!;
-          const pulling =
-            Math.hypot(target.x - joint.x, target.y - item.h * 0.37 - joint.y) >
-            joint.length * 1.16;
-          joint.pull = pulling
-            ? (joint.pull ?? 0) + h.dt * 1000
-            : Math.max(0, (joint.pull ?? 0) - h.dt * 2000);
+          joint.pull =
+            updateCordStrain(
+              (joint.pull ?? 0) / 1000,
+              Math.hypot(
+                target.x - joint.x,
+                target.y - item.h * 0.37 - joint.y,
+              ),
+              joint.length,
+              joint.length * 0.16,
+              h.dt,
+            ) * 1000;
           // A small visible stretch remains while the pointer keeps applying tension.
           const excess = Math.max(0, distance - joint.length * 1.22);
           b.x -= nx * excess;

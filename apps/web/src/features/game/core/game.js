@@ -594,6 +594,15 @@ class Game {
   addEntryToy() {
     if (this.preset === 'entry') addEntryToy(this);
   }
+  setEntryMushroom(visible) {
+    if (this.preset !== 'entry') return;
+    this.settings.entryMushroom = visible;
+    if (!visible) {
+      for (const e of [...(this.actorWorld?.actors ?? [])])
+        if (e.actorKind === 'moss' && this.entities.has(e.id))
+          this.actorWorld.burst(e);
+    } else this.actorWorld?.spawnActor('moss', 0, true);
+  }
   setTool(id) {
     if (!this.profile.tools.includes(id)) return false;
     this.cancelPointers();
@@ -749,7 +758,15 @@ class Game {
   }
   damage(e, amount, p, source = 'hammer') {
     if (!this.entities.has(e.id)) return;
-    if (e.workshopActor && !this.actorWorld?.hurt(e, p, source)) return;
+    if (e.workshopActor && !this.actorWorld?.canHurt(e)) return;
+    const result = this.vitality.settle(
+      String(e.id),
+      { kind: source, amount },
+      this.time * 1000,
+    );
+    if (!result.accepted || !(amount > 0)) return;
+    const applied = result.damage;
+    if (e.workshopActor) this.actorWorld.hurt(e, p, source);
     if (e.structure && e.body?.group) this.releaseKit(e.structure);
     this.wakeStructure(e);
     if (e.bomb) {
@@ -757,12 +774,6 @@ class Game {
       this.remove(e);
       return;
     }
-    const applied = this.vitality.apply(
-      String(e.id),
-      { kind: source, amount },
-      this.time * 1000,
-    );
-    if (!applied) return;
     if (specialToys.damageSpecialToy(this, e, applied, p, source)) return;
     e.flash = 1;
     if (e.hp <= 0) {

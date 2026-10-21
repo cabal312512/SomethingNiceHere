@@ -12,6 +12,7 @@ import {
 } from '../../companions/companion-effects';
 import { laserTiming } from '../../companions/companion-combat';
 import { paintCompanionLaser } from '../../companions/companion-combat-paint';
+import { updateCordStrain } from './elastic-cord';
 type SkyHost = Pick<
   SceneHost,
   | 'height'
@@ -37,11 +38,13 @@ type SkyHost = Pick<
   cancel(): void;
 };
 type Tether = {
+  strain?: number;
   balloon: string;
   load: string;
   offset: number;
   length: number;
 };
+export type SkySnapshot = { elapsed: number; leafPaused: boolean };
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 const smooth = (v: number) => {
@@ -73,6 +76,10 @@ export class SkyDirector {
     duration: number;
   };
   private tethers: Tether[] = [];
+  private elapsed = 0;
+  private lastTime = 0;
+  private leafPaused = false;
+  private returning?: { x: number; y: number; start: number };
   constructor(private host: SkyHost) {}
   private prop(
     entity: Omit<CoreEntity, 'tone' | 'expression'>,
@@ -204,7 +211,10 @@ export class SkyDirector {
     this.actor('sprout', -65, h.height * 0.49);
     this.restore();
   }
-  restore() {
+  restore(snapshot?: SkySnapshot) {
+    this.elapsed = snapshot?.elapsed ?? this.host.time;
+    this.lastTime = this.host.time;
+    this.leafPaused = snapshot?.leafPaused ?? false;
     this.tethers = [
       ...Array.from({ length: 5 }, (_, i) => ({
         balloon: `sky-balloon-${i}`,
@@ -220,6 +230,9 @@ export class SkyDirector {
       })),
     ];
     this.caught = this.host.cues.has(129);
+  }
+  capture(): SkySnapshot {
+    return { elapsed: this.elapsed, leafPaused: this.leafPaused };
   }
   private endpoints(tether: Tether) {
     const { items } = this.host,
@@ -253,9 +266,15 @@ export class SkyDirector {
       const dx = to.x - from.x,
         dy = to.y - from.y,
         length = Math.hypot(dx, dy) || 1;
-      if (length > tether.length + 170) {
+      tether.strain = updateCordStrain(
+        tether.strain ?? 0,
+        length,
+        tether.length,
+        170,
+        h.dt,
+      );
+      if (tether.strain > 0.12) {
         balloon.detached = true;
-        if (tether.load === 'sky-screen') this.interrupt();
         h.changed();
         continue;
       }
@@ -300,6 +319,12 @@ export class SkyDirector {
   ) {
     if (this.host.held(item)) return;
     const b = item.body;
+    if (item.actor === 'sprout' && this.returning) {
+      const blend = smooth((this.host.time - this.returning.start) / 600);
+      x = this.returning.x + (x - this.returning.x) * blend;
+      y = this.returning.y + (y - this.returning.y) * blend;
+      if (blend >= 1) this.returning = undefined;
+    }
     b.vx = (x - b.x) / Math.max(0.008, this.host.dt);
     b.vy = (y - b.y) / Math.max(0.008, this.host.dt);
     b.x = x;
@@ -322,6 +347,11 @@ export class SkyDirector {
       }
   }
   interrupt() {
+    // Generic world interactions cannot cancel this introduction.
+    if (this.host.items.has('sky-screen')) return;
+    this.cancelIntroduction();
+  }
+  private cancelIntroduction() {
     if (this.host.activity !== 'playing') return;
     this.highlight.clear();
     this.beam = undefined;
@@ -365,28 +395,49 @@ export class SkyDirector {
       h.finish({ comet: 'disappointed', sprout: 'surprised' });
       return true;
     }
-    if (
-      h.activity === 'playing' &&
-      (item.id === 'sky-screen' ||
-        item.actor === 'sprout' ||
-        this.tethers.some(
-          (t) => t.balloon === item.id && t.load === 'sky-screen',
-        ))
-    ) {
-      this.interrupt();
+    if (h.activity === 'playing' && item.actor === 'sprout') {
+      this.pauseLeaf(item);
       return true;
     }
     return false;
   }
   damaged(item: CoreItem) {
-    if (
-      item.id === 'sky-screen' ||
-      this.tethers.some((t) => t.balloon === item.id && t.load === 'sky-screen')
-    )
-      this.interrupt();
+    if (this.host.activity === 'playing' && item.actor === 'sprout')
+      this.pauseLeaf(item);
   }
   broken(item: CoreItem) {
-    if (!this.host.cues.has(128)) this.damaged(item);
+    if (item.id === 'sky-screen' && !this.host.cues.has(128))
+      this.cancelIntroduction();
+  }
+  private pauseLeaf(item: CoreItem) {
+    this.leafPaused = true;
+    this.highlight.clear();
+    this.returning = undefined;
+    item.bubble = undefined;
+    item.bubbleUntil = 0;
+    this.host.changed();
+  }
+  private advance(leaf: CoreItem) {
+    const h = this.host,
+      delta = h.time - this.lastTime;
+    this.lastTime = h.time;
+    if (this.leafPaused) {
+      if (
+        h.held(leaf) ||
+        h.time < Math.max(leaf.until, leaf.hitUntil, leaf.bubbleUntil)
+      )
+        return false;
+      this.leafPaused = false;
+      this.returning = { x: leaf.body.x, y: leaf.body.y, start: h.time };
+      // Repeat the interrupted sentence rather than skipping it or resuming silently.
+      if (this.elapsed < skyTiming.entry) h.cues.delete(99);
+      else
+        h.cues.delete(
+          100 + Math.floor((this.elapsed - skyTiming.entry) / skyTiming.line),
+        );
+    }
+    this.elapsed += Math.max(0, delta);
+    return true;
   }
   directs(item: CoreItem) {
     return !!item.scripted;
@@ -395,7 +446,12 @@ export class SkyDirector {
     const h = this.host,
       leaf = h.items.get('actor-sprout');
     if (!leaf || h.activity !== 'playing') return;
-    const t = h.time,
+    if (!h.items.has('sky-screen') && !h.cues.has(128)) {
+      this.interrupt();
+      return;
+    }
+    if (!this.advance(leaf)) return;
+    const t = this.elapsed,
       layout = skyLayout(h.height),
       panel = h.items.get('sky-screen');
     const tourEnd = skyTiming.entry + homeTour.length * skyTiming.line;
@@ -403,18 +459,6 @@ export class SkyDirector {
     const attack = arrival + skyTiming.starEntry;
     const exit = attack + skyTiming.laser + 80;
     if (t < tourEnd) {
-      if (
-        !panel ||
-        panel.detached ||
-        this.tethers.some(
-          (t) =>
-            t.load === 'sky-screen' &&
-            (!h.items.has(t.balloon) || h.items.get(t.balloon)!.detached),
-        )
-      ) {
-        this.interrupt();
-        return;
-      }
       const enter = smooth(t / 1800);
       this.pose(
         leaf,
@@ -463,7 +507,7 @@ export class SkyDirector {
         emitCometTrail(
           h.particles,
           { ...star.body, w: star.w, h: star.h },
-          t,
+          h.time,
           h.dt * 1000,
           t < attack || t > exit,
         );
@@ -477,7 +521,8 @@ export class SkyDirector {
             start: attack,
             duration: skyTiming.laser,
           };
-          if (panel && t > attack + laserTiming.charge) panel.hitUntil = t + 80;
+          if (panel && t > attack + laserTiming.charge)
+            panel.hitUntil = h.time + 80;
           if (
             panel &&
             t >= attack + laserTiming.charge + 600 &&
@@ -526,7 +571,8 @@ export class SkyDirector {
       ctx.stroke();
     }
     ctx.restore();
-    if (this.beam) paintCompanionLaser(ctx, this.beam, h.time, 1000, h.height);
+    if (this.beam)
+      paintCompanionLaser(ctx, this.beam, this.elapsed, 1000, h.height);
   }
   dispose() {
     this.highlight.clear();

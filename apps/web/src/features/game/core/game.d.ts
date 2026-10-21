@@ -38,6 +38,7 @@ export class Game {
     settings?: {
       sound?: boolean;
       lowPower?: boolean;
+      entryMushroom?: boolean;
       profile?: 'entry' | 'workshop';
       locale?: Locale;
       random?: () => number;
@@ -61,6 +62,7 @@ export class Game {
   setTool(tool: Tool): boolean;
   loadPreset(preset: Preset | 'entry'): void;
   addEntryToy(): void;
+  setEntryMushroom(visible: boolean): void;
   setGravity(x: number, y: number): void;
   queueSpawn(options: {
     material: Material;

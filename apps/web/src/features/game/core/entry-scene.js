@@ -153,6 +153,7 @@ export function tickEntryScene(game) {
   );
   if (
     !hasMushroom &&
+    game.settings.entryMushroom !== false &&
     (game.random ?? Math.random)() < 0.25 &&
     game.actorWorld?.spawnActor('moss', 0, true)
   )

@@ -148,12 +148,55 @@ export function Empty({
   );
 }
 
-export function Loading() {
+export function Loading({
+  compact = false,
+  label = '正在读取',
+}: { compact?: boolean; label?: string } = {}) {
   return (
-    <div className="loading" role="status">
-      <span />
-      正在读取
-    </div>
+    <span
+      className={`admin-loading${compact ? ' admin-loading-compact' : ''}`}
+      role="status"
+    >
+      <svg
+        viewBox="0 0 120 80"
+        aria-hidden="true"
+        fill="none"
+        strokeLinecap="round"
+      >
+        <ellipse cx="60" cy="71" rx="31" ry="3" fill="#799e95" opacity=".1" />
+        {[0, 1, 2].map((n) => (
+          <g className={`admin-load-paper admin-load-paper-${n}`} key={n}>
+            <rect
+              x={31 + n * 8}
+              y={15 - n * 5}
+              width="48"
+              height="51"
+              rx="7"
+              fill={['#edf3f0', '#f6f3e9', '#fff'][n]}
+              stroke="#bdd0c7"
+            />
+            <path
+              d={`M${41 + n * 8} ${29 - n * 5}h21m-21 7h27m-27 7h16`}
+              stroke="#9cb8af"
+              strokeWidth="1.5"
+            />
+          </g>
+        ))}
+        <path
+          className="admin-load-spark"
+          d="m92 12 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"
+          fill="#b8c7ab"
+        />
+      </svg>
+      <span>
+        {label}
+        <span className="admin-load-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+      </span>
+    </span>
   );
 }
 

@@ -48,11 +48,13 @@ export function CoreWorld({
   memory,
   suspended = false,
   engineRef,
+  onSceneChange,
 }: {
   locale: Locale;
   memory: RefObject<CoreMemory>;
   suspended?: boolean;
   engineRef?: RefObject<World | null>;
+  onSceneChange?: (scene: CoreScene) => void;
 }) {
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
@@ -67,6 +69,8 @@ export function CoreWorld({
     scene: CoreScene;
   }>({ items: [], height: 600, scene: 'meadow' });
   const localeRef = useRef(locale);
+  const sceneChangeRef = useRef(onSceneChange);
+  sceneChangeRef.current = onSceneChange;
   localeRef.current = locale;
   useLayoutEffect(() => {
     if (!host.current || !canvas.current) return;
@@ -74,7 +78,10 @@ export function CoreWorld({
     const engine = new World(
       host.current,
       canvas.current,
-      (items, height, scene) => setView({ items, height, scene }),
+      (items, height, scene) => {
+        setView({ items, height, scene });
+        sceneChangeRef.current?.(scene);
+      },
       localeRef.current,
       memory.current.snapshot,
       memory.current.selectedScene ?? initialPlazaScene(),
@@ -200,7 +207,13 @@ export function CoreWorld({
         <canvas className="core-particles" ref={canvas} aria-hidden="true" />
         <div className="core-shadows" aria-hidden="true">
           {view.items
-            .filter((item) => !item.actor && view.scene !== 'sky')
+            .filter(
+              (item) =>
+                !item.actor &&
+                view.scene !== 'sky' &&
+                view.scene !== 'cloud-room' &&
+                view.scene !== 'raft',
+            )
             .map((item) => (
               <span
                 key={item.id}
@@ -278,6 +291,7 @@ export function CoreWorld({
                     variant={item.variant}
                     expression={item.expression}
                     sceneHeight={view.height}
+                    tone={item.tone}
                   />
                 ) : null}
               </div>

@@ -75,6 +75,12 @@ export class WorkshopActorWorld {
   /** Scene entry and preview respawns use the same entity creation and attributes. */
   spawnActor(kind, n = 0, fromAbove = false) {
     if (
+      this.entry &&
+      kind === 'moss' &&
+      this.game.settings.entryMushroom === false
+    )
+      return false;
+    if (
       this.actors.some(
         (e) => e.actorKind === kind && this.game.entities.has(e.id),
       )
@@ -705,13 +711,12 @@ export class WorkshopActorWorld {
       )
     );
   }
+  canHurt(e) {
+    return this.game.time - (e.lastActorHit ?? -10) >= 0.14;
+  }
+  // Called only after the world's damage authority accepts the hit.
   hurt(e, point, source = 'hammer') {
     const g = this.game;
-    if (g.vitality.statuses.isInvulnerable(String(e.id), g.time * 1000)) {
-      e.actor.expression = 'surprised';
-      return false;
-    }
-    if (g.time - (e.lastActorHit ?? -10) < 0.14) return false;
     e.lastActorHit = g.time;
     if (e.actorKind === 'calculator')
       calculatorReaction(e.body).hit(g.time * 1000);

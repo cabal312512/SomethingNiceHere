@@ -13,6 +13,22 @@ export type DamagePacket = {
   amount?: number;
   seconds?: number;
 };
+/** Accepted presentation hits and rounded fractional hits are distinct from protection. */
+export type DamageResult = {
+  readonly accepted: boolean;
+  readonly damage: number;
+  readonly mode: 'blocked' | 'damage' | 'presentation';
+};
+export const blockedDamage: DamageResult = {
+  accepted: false,
+  damage: 0,
+  mode: 'blocked',
+};
+export const presentationDamage: DamageResult = {
+  accepted: true,
+  damage: 0,
+  mode: 'presentation',
+};
 export type EntityLife = {
   readonly maxHp: number;
   readonly defense: number;
@@ -87,21 +103,21 @@ export class EntityDamage {
     return this.buffs.defense(id, this.get(id)?.defense ?? 1, now);
   }
   apply(id: string, packet: DamagePacket, now: number) {
+    return this.settle(id, packet, now).damage;
+  }
+  settle(id: string, packet: DamagePacket, now: number): DamageResult {
+    // Disabling numerical settlement is an explicit authored-performance mode.
+    if (!this.enabled) return presentationDamage;
     const entry = this.members.get(id);
-    if (
-      !this.enabled ||
-      !entry ||
-      entry.life.hp <= 0 ||
-      this.statuses.isInvulnerable(id, now)
-    )
-      return 0;
+    if (!entry || entry.life.hp <= 0 || this.statuses.isInvulnerable(id, now))
+      return blockedDamage;
     const base =
       packet.amount ??
       skillDamage[packet.kind as keyof typeof skillDamage] ??
       0;
     const amount =
       Math.max(0, base * (packet.seconds ?? 1)) * this.defense(id, now);
-    if (!Number.isFinite(amount)) return 0;
+    if (!Number.isFinite(amount)) return blockedDamage;
     const accumulated = amount + (entry.integral ? entry.damageRemainder : 0);
     const damage = Math.min(
       entry.life.hp,
@@ -111,7 +127,7 @@ export class EntityDamage {
       entry.damageRemainder = accumulated - Math.floor(accumulated);
     entry.life.hp -= damage;
     if (damage > 0) this.changes.add(id);
-    return damage;
+    return { accepted: true, damage, mode: 'damage' };
   }
   heal(id: string, amount: number) {
     const entry = this.members.get(id);

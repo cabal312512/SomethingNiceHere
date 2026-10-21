@@ -156,15 +156,12 @@
   border-style: dashed;
 }
 .relay-entry-status.is-loading .relay-status-symbol svg {
-  display: none;
+  width: 29px;
+  height: 23px;
+  max-width: none;
 }
 .relay-entry-status.is-loading .relay-status-symbol::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1px solid #83b3c54f;
-  border-top-color: #5196ad;
+  content: none;
 }
 .relay-entry-status.is-invited {
   color: #927034;
@@ -317,9 +314,6 @@
 .plaza-relay-entry:is(:hover, :focus-within) .relay-entry-wing-light {
   animation: relay-entry-shine 2.6s ease-out infinite;
 }
-.relay-entry-status.is-loading .relay-status-symbol::before {
-  animation: relay-status-spin 1.2s linear infinite;
-}
 .relay-entry-status.is-invited .relay-status-symbol::after {
   animation: relay-status-pulse 2.6s ease-in-out infinite;
 }
@@ -364,11 +358,6 @@
   }
   50% {
     transform: translate(-1px, 2px) skewY(-8deg);
-  }
-}
-@keyframes relay-status-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 @keyframes relay-status-pulse {

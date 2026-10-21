@@ -11,7 +11,13 @@ import {
 } from './SkyArt';
 import { PondBackdrop, PondForeground } from './PondArt';
 import { TreeArt } from './TreeArt';
+import { CloudRoomPropArt, CloudRoomBackdrop } from './CloudRoomArt';
+import { isCloudRoomProp } from './cloud-room-layout';
 import { PondDockArt, PondBucketArt } from './PondDockArt';
+import { RaftBackdrop, RaftPropArt } from './RaftArt';
+import { isRaftProp } from './raft-layout';
+import { isSeaProp } from './sea-life';
+import { SeaLifeArt } from './SeaLifeArt';
 import {
   CompanionFace,
   type CompanionExpression,
@@ -29,14 +35,28 @@ export function PropArt({
   variant = 0,
   expression = 'idle',
   sceneHeight = 600,
+  tone = 0,
 }: {
   kind: PropKind;
   color: string;
   variant?: number;
   expression?: CompanionExpression;
   sceneHeight?: number;
+  tone?: number;
 }) {
   const id = useId().replace(/:/g, '');
+  if (isSeaProp(kind))
+    return <SeaLifeArt kind={kind} color={color} variant={variant} />;
+  if (isRaftProp(kind)) return <RaftPropArt kind={kind} />;
+  if (isCloudRoomProp(kind))
+    return (
+      <CloudRoomPropArt
+        kind={kind}
+        color={color}
+        variant={variant}
+        lit={tone > 0}
+      />
+    );
   if (kind === 'tree') return <TreeArt />;
   if (kind === 'pond-dock') return <PondDockArt height={sceneHeight} />;
   if (kind === 'pond-bucket') return <PondBucketArt />;
@@ -963,8 +983,10 @@ export function WorldBackdrop({
 }) {
   const id = useId().replace(/:/g, '');
   if (scene === 'burrow') return <BurrowBackdrop height={h} />;
+  if (scene === 'cloud-room') return <CloudRoomBackdrop height={h} />;
   if (scene === 'sky') return <SkyBackdrop height={h} />;
   if (scene === 'pond') return <PondBackdrop height={h} />;
+  if (scene === 'raft') return <RaftBackdrop height={h} />;
   const floor = h - groundDepth;
   return (
     <svg className="core-backdrop" viewBox={`0 0 1000 ${h}`} aria-hidden="true">
@@ -1051,6 +1073,8 @@ export function WorldForeground({
     floor = h - groundDepth;
   if (scene === 'burrow') return <BurrowFloor height={h} />;
   if (scene === 'sky') return null;
+  if (scene === 'cloud-room') return null;
+  if (scene === 'raft') return null;
   if (scene === 'pond') return <PondForeground height={h} />;
   return (
     <svg

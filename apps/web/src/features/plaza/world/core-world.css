@@ -25,6 +25,83 @@
   transform-origin: 0 0;
   isolation: isolate;
 }
+.core-world-raft::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: #f1f5ff;
+  opacity: var(--raft-flash, 0);
+}
+.sea-kelp {
+  animation: sea-kelp-drift 3.4s ease-in-out infinite alternate;
+}
+.sea-fish-body {
+  transform: scaleX(var(--sea-facing, 1));
+  transform-origin: 50px 50px;
+}
+.sea-fish-tail {
+  transform-origin: 32px 49px;
+  animation: sea-tail 0.55s ease-in-out infinite alternate;
+}
+@keyframes sea-tail {
+  from {
+    transform: scaleX(0.72);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes sea-kelp-drift {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+  }
+}
+.dream-inner-glow {
+  opacity: 0.19;
+  animation: dream-bottle-breathe 3.4s ease-in-out infinite;
+  transform-origin: 40px 62px;
+}
+.dream-vessel[data-lit='true'] .dream-inner-glow {
+  opacity: 0.9;
+}
+.dream-mote {
+  animation: dream-mote-twinkle 2.9s ease-in-out infinite;
+}
+.dream-liquid-bubbles {
+  animation: dream-liquid-drift 3.6s ease-in-out infinite;
+}
+.dream-vessel[data-lit='true'] .dream-mote {
+  filter: drop-shadow(0 0 2px currentColor);
+}
+@keyframes dream-bottle-breathe {
+  50% {
+    transform: scale(0.89, 0.94);
+    opacity: 0.4;
+  }
+}
+@keyframes dream-mote-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  48% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.6;
+  }
+}
+@keyframes dream-liquid-drift {
+  50% {
+    transform: translateY(-2px);
+    opacity: 0.6;
+  }
+}
 .pond-water-bubble {
   animation: pond-bubble 4.1s ease-in-out infinite;
 }

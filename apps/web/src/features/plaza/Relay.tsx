@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@snh/api-client';
 import type { Locale } from '@snh/contracts';
@@ -621,6 +622,14 @@ export default function Relay({
             </button>
           </div>
           <div className="relay-story-list" aria-busy={libraryBusy}>
+            {libraryBusy && (
+              <LoadingState
+                kind="story"
+                label={t.loading}
+                compact={true}
+                inline={!!library}
+              />
+            )}
             {library?.items.map((s) => (
               <button
                 key={s.id}
@@ -764,7 +773,11 @@ export default function Relay({
                       !draft.body.trim()
                     }
                   >
-                    {busy ? t.saving : t.send}
+                    {busy ? (
+                      <LoadingState inline kind="story" label={t.saving} />
+                    ) : (
+                      t.send
+                    )}
                     <Icon name="arrow" size={17} />
                   </button>
                 </div>
@@ -850,10 +863,14 @@ export default function Relay({
                   </>
                 ) : (
                   <div className="relay-empty">
-                    <PlazaArt kind="relay" />
-                    <p role="status">
-                      {readerBusy || !ready ? t.loading : t.emptyReading}
-                    </p>
+                    {readerBusy || !ready ? (
+                      <LoadingState kind="story" label={t.loading} />
+                    ) : (
+                      <>
+                        <PlazaArt kind="relay" />
+                        <p role="status">{t.emptyReading}</p>
+                      </>
+                    )}
                   </div>
                 )}
               </section>
@@ -980,7 +997,15 @@ export default function Relay({
                             className="relay-primary"
                             disabled={busy || !enabled || !body.trim()}
                           >
-                            {busy ? t.saving : t.send}
+                            {busy ? (
+                              <LoadingState
+                                inline
+                                kind="story"
+                                label={t.saving}
+                              />
+                            ) : (
+                              t.send
+                            )}
                             <Icon name="arrow" size={16} />
                           </button>
                         </div>

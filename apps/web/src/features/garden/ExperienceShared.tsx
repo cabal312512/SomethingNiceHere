@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/LoadingState';
 import { useEffect, useLayoutEffect, useRef, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -6,15 +7,25 @@ import { uiCopy, originLabel } from '../../lib/ui-copy';
 import { Icon } from '../../components/Icon';
 import type { DiscoveryState, ExperienceProps } from './use-discovery';
 export function EmptyState({ state }: { state: DiscoveryState }) {
+  if (state.busy)
+    return (
+      <LoadingState
+        kind={
+          state.query.kind === 'letter'
+            ? 'story'
+            : state.query.kind === 'found'
+              ? 'game'
+              : 'garden'
+        }
+        label={state.t.loading}
+      />
+    );
   return (
     <div className="experience-empty" role="status">
-      <span
-        className={`waiting-orb ${state.busy ? 'is-waiting' : ''}`}
-        aria-hidden="true"
-      >
+      <span className="waiting-orb" aria-hidden="true">
         <Icon name="spark" size={28} />
       </span>
-      <p>{state.busy ? state.t.loading : state.t.empty}</p>
+      <p>{state.t.empty}</p>
     </div>
   );
 }

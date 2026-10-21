@@ -1,3 +1,4 @@
+import { settleContactDamage } from '../entities/contact-damage';
 import { EntityDamage } from '../entities/damage';
 import {
   companionHitWindow,
@@ -8,7 +9,6 @@ import { paintEntityBuffs } from '../entities/buff-paint';
 import {
   companionAttributes,
   objectHealth,
-  impactDamage,
   sceneProtection,
 } from '@snh/contracts/entity-attributes';
 import type { HabitatEntity, HabitatItem as Item } from './habitat-types';
@@ -595,6 +595,19 @@ export class HabitatWorld {
     source?: Body,
   ) {
     if (this.time - item.lastHit < 350 || !this.items.has(item.id)) return;
+    const result = settleContactDamage(
+      this.vitality,
+      item.id,
+      speed,
+      this.time,
+      item.member ? 'companion' : item.type === 'machine' ? 'brick' : 'wood',
+      {
+        scale: this.scale,
+        sourceMass: source?.mass,
+        targetMass: item.body.mass,
+      },
+    );
+    if (!result.accepted) return;
     item.lastHit = this.time;
     this.speak(item, 'hurt');
     item.excursion = undefined;
@@ -613,16 +626,6 @@ export class HabitatWorld {
       );
       item.hitUntil = feedback.flashUntil;
     }
-    const amount = impactDamage(
-      speed,
-      item.member ? 'companion' : item.type === 'machine' ? 'brick' : 'wood',
-      {
-        scale: this.scale,
-        sourceMass: source?.mass,
-        targetMass: item.body.mass,
-      },
-    );
-    this.vitality.apply(item.id, { kind: 'collision', amount }, this.time);
     if (item.member && item.member.hp <= 0) this.pendingDeaths.add(item);
     if (item.object && item.object.hp <= 0) this.pendingBreaks.add(item);
     if (item.type === 'machine') {

@@ -27,6 +27,28 @@ const actor = (
   team: number,
 ): Combatant => ({ kind, id: kind, x, y: 200, size: 50, vx: 0, vy: 0, team });
 describe('one entity damage authority', () => {
+  it('distinguishes blocked hits, accumulated fractional damage, and authored presentation', () => {
+    const d = new EntityDamage();
+    d.bind('integer', { hp: 100 }, { maxHp: 100, integral: true });
+    expect(d.settle('integer', { kind: 'collision', amount: 0.4 }, 0)).toEqual({
+      accepted: true,
+      damage: 0,
+      mode: 'damage',
+    });
+    d.statuses.grantInvulnerability('integer', 'test');
+    expect(d.settle('integer', { kind: 'collision', amount: 10 }, 1)).toEqual({
+      accepted: false,
+      damage: 0,
+      mode: 'blocked',
+    });
+    d.enabled = false;
+    expect(d.settle('integer', { kind: 'collision', amount: 10 }, 2)).toEqual({
+      accepted: true,
+      damage: 0,
+      mode: 'presentation',
+    });
+    expect(d.get('integer')!.hp).toBe(100);
+  });
   it('uses one species table, binds existing HP directly, and isolates worlds with equal local ids', () => {
     for (const kind of Object.keys(
       companionAttributes,
@@ -130,6 +152,41 @@ describe('one entity damage authority', () => {
   });
 });
 describe('buff application at accepted skill hits', () => {
+  it('blocks all negative feedback and knockback under invulnerability while preserving performance hits', () => {
+    for (const mode of [
+      'invulnerable',
+      'shield',
+      'prism',
+      'disabled',
+      'visual',
+    ] as const) {
+      const d =
+        mode === 'visual' ? undefined : new EntityDamage(mode !== 'disabled');
+      const c = new CompanionCombat(d),
+        target = actor('calculator', 200, 1);
+      d?.ensure(target.kind, target.kind);
+      if (mode === 'invulnerable')
+        d!.statuses.grantInvulnerability(target.kind, 'scene');
+      if (mode === 'shield') c.shields.grant(target, target, 0);
+      if (mode === 'prism') c.prisms.grant(target, 0);
+      // Force a burn roll to succeed if this incorrectly reaches the post-hit path.
+      c.step(0, 0, [target], [], () => 0);
+      const accepted = c.receiveImpact(
+        target,
+        { kind: 'flame', amount: 100, force: 120, source: { x: 100, y: 200 } },
+        100,
+      );
+      const presentation = mode === 'disabled' || mode === 'visual';
+      expect(accepted).toBe(presentation);
+      expect(c.flashUntil(target.kind) > 100).toBe(presentation);
+      expect(c.buffs.has(target.kind, 'burning', 100)).toBe(presentation);
+      expect(!!c.takeImpulse(target.kind)).toBe(presentation);
+      expect(d?.get(target.kind)?.hp ?? companionAttributes.calculator.hp).toBe(
+        companionAttributes.calculator.hp,
+      );
+      c.stop();
+    }
+  });
   it('routes existing burn and physical damage through both shield policies, including a frame crossing expiry', () => {
     for (const kind of ['shield', 'prism'] as const) {
       const d = new EntityDamage(),

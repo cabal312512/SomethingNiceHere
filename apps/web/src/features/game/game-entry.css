@@ -241,3 +241,10 @@
     border-radius: 8px;
   }
 }
+.game-entry-stage > .loading-state {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  pointer-events: none;
+  z-index: 6;
+}

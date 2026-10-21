@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/LoadingState';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Locale } from '@snh/contracts';
 import { api, ApiError } from '@snh/api-client';
@@ -300,7 +301,12 @@ export default function Journal({
         </header>
         {(!loaded || error || (journalEnabled && !!accountId && !writable)) && (
           <div className="j-notice" role={error ? 'alert' : 'status'}>
-            {error || (!loaded ? t.entryLoading : t.readonly)}
+            {error ||
+              (!loaded ? (
+                <LoadingState inline kind="journal" label={t.entryLoading} />
+              ) : (
+                t.readonly
+              ))}
             {error && (
               <button
                 onClick={() => {
@@ -433,13 +439,15 @@ export default function Journal({
                 className={`j-save-state ${saved ? 'is-saved' : ''}`}
                 role="status"
               >
-                {busy
-                  ? t.saving
-                  : saved || (!dirty && version !== null)
-                    ? t.saved
-                    : dirty
-                      ? t.unsaved
-                      : ''}
+                {busy ? (
+                  <LoadingState inline kind="journal" label={t.saving} />
+                ) : saved || (!dirty && version !== null) ? (
+                  t.saved
+                ) : dirty ? (
+                  t.unsaved
+                ) : (
+                  ''
+                )}
               </span>
               <button
                 className="j-save"

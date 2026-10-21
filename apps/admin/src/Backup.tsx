@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AdminError, explain, request } from './api';
 import './backup.css';
+import { Loading } from './AdminUI';
 
 type TableCount = { name: string; rows: number };
 type BackupSummary = {
@@ -324,7 +325,7 @@ export default function Backup({ csrf }: { csrf: string }) {
           </button>
         </div>
         {loading ? (
-          <p role="status">正在读取数据量…</p>
+          <Loading compact label="正在读取数据量" />
         ) : summary ? (
           <>
             <p className="backup-meta">

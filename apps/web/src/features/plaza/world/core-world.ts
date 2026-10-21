@@ -1,3 +1,4 @@
+import { settleContactDamage } from '../../entities/contact-damage';
 import { hoverCalculator } from '../../companions/calculator-behavior';
 import {
   emitCompanionHit,
@@ -5,7 +6,6 @@ import {
 } from '../../companions/companion-reactions';
 import {
   companionAttributes,
-  impactDamage,
   sceneProtection,
 } from '@snh/contracts/entity-attributes';
 import { EntityDamage } from '../../entities/damage';
@@ -19,7 +19,12 @@ import { arePageCompanionsBlocked } from '../../companions/page-companions/prefe
 import { Physics, type Body } from '../../game/core/physics.js';
 import { BurrowDirector } from './burrow-director';
 import { SkyDirector } from './sky-director';
+import { CloudRoomDirector } from './cloud-room-director';
+import { isCloudRoomProp } from './cloud-room-layout';
 import { PondDirector } from './pond-director';
+import { RaftDirector } from './raft-director';
+import { createRaftBody } from './raft-body';
+import { isSeaProp } from './sea-life';
 import { MeadowDirector } from './meadow-director';
 import { BeachDirector } from './beach-director';
 import type { ActivityHost } from './activity-host';
@@ -145,7 +150,9 @@ export class CoreWorld {
   private dt = 1 / 120;
   private burrow?: BurrowDirector;
   private sky?: SkyDirector;
+  private cloudRoom?: CloudRoomDirector;
   private pond?: PondDirector;
+  private raft?: RaftDirector;
   private meadow?: MeadowDirector;
   private beach?: BeachDirector;
   constructor(
@@ -172,8 +179,12 @@ export class CoreWorld {
       this.burrow = new BurrowDirector(this.createSceneHost());
     if (this.scene === 'sky')
       this.sky = new SkyDirector(this.createSceneHost());
+    if (this.scene === 'cloud-room')
+      this.cloudRoom = new CloudRoomDirector(this.createSceneHost());
     if (this.scene === 'pond')
       this.pond = new PondDirector(this.createSceneHost());
+    if (this.scene === 'raft')
+      this.raft = new RaftDirector(this.createSceneHost());
     if (this.scene === 'meadow')
       this.meadow = new MeadowDirector(this.createActivityHost());
     if (this.scene === 'beach')
@@ -181,8 +192,10 @@ export class CoreWorld {
     if (snapshot) this.restore(snapshot);
     else this.populate();
     if (snapshot) this.burrow?.rebuildTerrain();
-    if (snapshot) this.sky?.restore();
+    if (snapshot) this.sky?.restore(snapshot.sky);
+    if (snapshot) this.cloudRoom?.restore(snapshot.cloudRoom, snapshot.height);
     if (snapshot) this.pond?.restore(snapshot.pond);
+    if (snapshot) this.raft?.restore(snapshot.raft, snapshot.height);
     this.world.onImpact = (a, b, speed, point) => {
       const ia = this.bodies.get(a),
         ib = this.bodies.get(b);
@@ -263,6 +276,9 @@ export class CoreWorld {
       finish: (final?: Partial<Record<CompanionKind, CompanionExpression>>) =>
         this.finishActivity(final),
       held: (item: Item) => this.grip?.item === item,
+      release: (item: Item) => {
+        if (this.grip?.item === item) this.up(true);
+      },
       destroy: (item: Item) => this.fracture(item),
       remove: (item: Item) => {
         this.vitality.forget(item.id);
@@ -331,8 +347,8 @@ export class CoreWorld {
     this.world.resize(1000, this.height);
     this.world.bounds[0]!.y = this.floor + 50;
     this.world.bounds[0]!.sync();
-    this.world.ceiling = 0;
-    this.world.bounds[3]!.y = -50;
+    this.world.ceiling = this.scene === 'cloud-room' ? 16 : 0;
+    this.world.bounds[3]!.y = this.world.ceiling - 50;
     this.world.bounds[3]!.sync();
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(this.host.clientWidth * dpr));
@@ -343,6 +359,7 @@ export class CoreWorld {
     if (preserve && Math.abs(oldHeight - this.height) > 0.5) {
       this.up(true);
       const ratio = this.height / oldHeight;
+      this.cloudRoom?.resize(ratio);
       for (const item of this.items.values()) {
         const b = item.body;
         b.y = clamp(b.y * ratio, item.h * 0.5, this.floor - item.h * 0.5);
@@ -357,6 +374,7 @@ export class CoreWorld {
     }
     this.burrow?.rebuildTerrain();
     this.pond?.rebuildTerrain();
+    this.raft?.resize();
   }
   private add(
     entity: CoreEntity,
@@ -383,6 +401,8 @@ export class CoreWorld {
     };
     const shape = (anchored: boolean) => {
       const settings = { ...options, static: anchored };
+      const raftBody = createRaftBody(entity, x, y, settings);
+      if (raftBody) return raftBody;
       if (entity.prop === 'pond-dock') {
         const w = entity.w,
           h = entity.h,
@@ -576,6 +596,14 @@ export class CoreWorld {
     return item;
   }
   private populate() {
+    if (this.raft) {
+      this.raft.populate();
+      return;
+    }
+    if (this.cloudRoom) {
+      this.cloudRoom.populate();
+      return;
+    }
     if (this.pond) {
       this.pond.populate();
       return;
@@ -708,6 +736,9 @@ export class CoreWorld {
       vitalityVersion: 3,
       scene: this.scene,
       pond: this.pond?.capture(),
+      sky: this.sky?.capture(),
+      cloudRoom: this.cloudRoom?.capture(),
+      raft: this.raft?.capture(),
       height: this.height,
       time: this.time,
       activity: this.activity,
@@ -751,7 +782,10 @@ export class CoreWorld {
       this.activity !== 'playing' &&
       !item.away &&
       !item.arrival &&
-      this.grip?.item !== item
+      this.grip?.item !== item &&
+      !this.cloudRoom?.hanging(item) &&
+      !this.cloudRoom?.performing &&
+      !this.raft?.performing
     );
   }
   private viewportPoint(item: Item) {
@@ -1035,6 +1069,14 @@ export class CoreWorld {
     }
   }
   private director() {
+    if (this.raft) {
+      this.raft.step();
+      return;
+    }
+    if (this.cloudRoom) {
+      this.cloudRoom.step();
+      return;
+    }
     if (this.activity !== 'playing') return;
     if (this.pond) this.pond.direct();
     else if (this.sky) this.sky.direct();
@@ -1059,6 +1101,7 @@ export class CoreWorld {
   }
   private interrupt(silent = false) {
     if (this.activity !== 'playing') return;
+    if (this.cloudRoom || this.raft) return; // These scenes own their interaction and continuation rules.
     if (this.sky) {
       this.sky.interrupt();
       return;
@@ -1161,6 +1204,7 @@ export class CoreWorld {
         i.arrival = undefined;
         this.setExpression(i, 'looking');
       }
+      if (this.raft?.controls(i)) continue;
       if (i.floats && !i.cloud) {
         b.force(0, -this.world.gravity / i.mass);
         b.vx *= Math.exp(-0.8 * this.dt);
@@ -1209,7 +1253,8 @@ export class CoreWorld {
       if (
         this.pond?.controls(i) ||
         this.burrow?.actor(i) ||
-        this.sky?.directs(i)
+        this.sky?.directs(i) ||
+        this.cloudRoom?.controls(i)
       )
         continue;
       if (i.actor === 'calculator') {
@@ -1431,7 +1476,9 @@ export class CoreWorld {
         this.mill();
         this.burrow?.hinges();
         this.sky?.physics();
+        this.cloudRoom?.physics();
         this.pond?.physics();
+        this.raft?.physics();
         this.world.step(this.dt);
         this.vitality.step(this.time);
         for (const id of this.vitality.takeChanges()) {
@@ -1534,11 +1581,14 @@ export class CoreWorld {
     this.up(true);
     const item = this.items.get(id);
     if (!item || item.arrival || item.away) return;
+    if (this.raft?.blocksInteraction(item)) return;
+    this.raft?.interact(item);
     if (this.burrow?.down(item, x, y)) return;
     this.pond?.interact(item);
     this.sceneInteraction(item, rotor);
     const said =
       this.sky?.interact(item) ||
+      this.cloudRoom?.interact(item) ||
       this.commonSpeech(item, 'grab', this.activity === 'playing');
     item.placedAt = item.restingAt = undefined;
     item.excursion = undefined;
@@ -1760,6 +1810,7 @@ export class CoreWorld {
       i.cloud.x = b.x;
       i.cloud.y = b.y;
     }
+    this.raft?.dropped(i);
     if (!cancel && g.moved && i.actor === 'pebble' && this.burrow) {
       i.placedAt = this.time;
       i.bubble = undefined;
@@ -1800,10 +1851,19 @@ export class CoreWorld {
       i.body.impulse(key === 'ArrowLeft' ? -110 : 110, 0);
   }
   private damage(i: Item, speed: number, source?: Body) {
-    this.sky?.damaged(i);
-    this.pond?.interact(i);
     if (i.fragment || this.time - i.lastHit < 330 || !this.items.has(i.id))
       return;
+    const result = settleContactDamage(
+      this.vitality,
+      i.id,
+      speed,
+      this.time,
+      i.actor ? 'companion' : i.material,
+      { sourceMass: source?.mass, targetMass: i.body.mass },
+    );
+    if (!result.accepted) return;
+    this.sky?.damaged(i);
+    this.pond?.interact(i);
     const said = this.commonSpeech(i, 'hurt', this.activity === 'playing');
     i.excursion = undefined;
     if (
@@ -1822,17 +1882,6 @@ export class CoreWorld {
     i.until = this.time + 900;
     if (i.actor || i.prop === 'sun') this.setExpression(i, 'hurt');
     if (i.cloud) this.wake(i);
-    this.vitality.apply(
-      i.id,
-      {
-        kind: 'collision',
-        amount: impactDamage(speed, i.actor ? 'companion' : i.material, {
-          sourceMass: source?.mass,
-          targetMass: i.body.mass,
-        }),
-      },
-      this.time,
-    );
     if (i.actor) {
       const feedback = emitCompanionHit(
         this.companionParticles,
@@ -1856,6 +1905,8 @@ export class CoreWorld {
   private fracture(i: Item) {
     if (!this.items.has(i.id)) return;
     this.sky?.broken(i);
+    this.cloudRoom?.broken(i);
+    this.raft?.broken(i);
     if (this.grip?.item === i) this.up(true);
     this.vitality.forget(i.id);
     this.items.delete(i.id);
@@ -1922,6 +1973,12 @@ export class CoreWorld {
         this.random,
       );
       this.burst(i.body.x, i.body.y, '#efffff', 8, 50);
+    } else if (i.prop && isSeaProp(i.prop)) {
+      // Organic seabed pieces dissolve in their local burst rather than turning into wood blocks.
+    } else if (i.prop && isCloudRoomProp(i.prop)) {
+      // Luminous vessels release their own light in the director; other collectibles leave a few glints.
+      if (i.prop !== 'dream-jar' && i.prop !== 'dream-elixir')
+        this.burst(i.body.x, i.body.y, i.color, 10, 80);
     } else if (i.prop) {
       // Use the original scene size, so responsive scaling does not change the debris count.
       const count = clamp(
@@ -2022,7 +2079,19 @@ export class CoreWorld {
     ctx?.clearRect(0, 0, 1000, this.height);
     if (ctx) this.burrow?.paintFixtures(ctx);
     if (ctx) this.sky?.paint(ctx);
+    if (ctx) this.cloudRoom?.paint(ctx);
     if (ctx) this.pond?.paint(ctx);
+    if (this.raft) {
+      this.host.style.setProperty(
+        '--raft-darkness',
+        String(this.raft.weather.darkness),
+      );
+      this.host.style.setProperty(
+        '--raft-flash',
+        String(this.raft.weather.flash * 0.68),
+      );
+      if (ctx) this.raft.paint(ctx);
+    }
     if (ctx && !this.vitality.buffs.empty)
       paintEntityBuffs(
         ctx,
@@ -2208,7 +2277,9 @@ export class CoreWorld {
   }
   dispose() {
     this.sky?.dispose();
+    this.cloudRoom?.dispose();
     this.pond?.dispose();
+    this.raft?.dispose();
     this.up(true);
     this.disposed = true;
     cancelAnimationFrame(this.frame);

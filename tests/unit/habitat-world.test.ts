@@ -300,6 +300,9 @@ describe('companion scene physics', () => {
       { action: 'draw', version: null, offset: 0 },
       () => 0,
     );
+    // Use a vulnerable species: the habitat's core sprout is intentionally invulnerable.
+    state.members[0]!.kind = 'plum';
+    state.members[0]!.hp = companionCatalog.plum.hp;
     world.load(state);
     advance(100);
     const member = world.capture()!.members[0]!;
@@ -317,5 +320,33 @@ describe('companion scene physics', () => {
     advance(2700);
     expect(entities.find((e) => e.id === member.id)!.bubble).toBeUndefined();
     world.up(true);
+  });
+  it('does not produce hurt speech, particles or interruption for the protected core sprout', () => {
+    const state = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0,
+    );
+    world.load(state);
+    advance(100);
+    const leaf = [...world['items'].values()].find(
+      (item) => item.member?.kind === 'sprout',
+    )!;
+    const before = {
+      hp: leaf.member!.hp,
+      expression: leaf.expression,
+      lastHit: leaf.lastHit,
+      hitUntil: leaf.hitUntil,
+      particles: world['particles'].length,
+    };
+    world['damage'](leaf, 900, leaf.body);
+    expect({
+      hp: leaf.member!.hp,
+      expression: leaf.expression,
+      lastHit: leaf.lastHit,
+      hitUntil: leaf.hitUntil,
+      particles: world['particles'].length,
+    }).toEqual(before);
+    expect(leaf.bubble).toBeUndefined();
   });
 });

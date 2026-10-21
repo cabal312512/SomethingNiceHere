@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@snh/api-client';
 import {
@@ -315,6 +316,9 @@ export default function Pocket({
           <p>{items.length ? q.noMatch : q.empty}</p>
         </div>
       )}
+      {busy && !visible.length && (
+        <LoadingState compact kind="pocket" label={t.loading} />
+      )}
       <div className="pocket-post-list">
         {visible.map((item) => (
           <article className="pocket-post" key={item.id}>
@@ -524,9 +528,7 @@ export default function Pocket({
           </header>
           <div className="workspace-card-body">
             {busy && !context && (
-              <p className="loading" role="status">
-                {t.loading}
-              </p>
+              <LoadingState kind="pocket" label={t.loading} />
             )}
             {!context && !busy && (
               <button className="button secondary" onClick={() => void load()}>

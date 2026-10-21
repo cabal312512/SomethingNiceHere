@@ -65,9 +65,6 @@
     inset 0 2px 3px #fff,
     0 20px 25px -17px #126d9752;
 }
-.waiting-orb.is-waiting {
-  animation: orb-breathe 2s ease-in-out infinite;
-}
 .source-note {
   display: flex;
   justify-content: space-between;
@@ -716,7 +713,32 @@
   transition: opacity 0.2s;
 }
 .is-fetching {
-  opacity: 0.65;
+  position: relative;
+  opacity: 0.83;
+}
+.is-fetching::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 3px;
+  height: 2px;
+  border-radius: 99px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #b2e8d5,
+    #f5e3b3,
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: content-fetching 1.8s ease-in-out infinite;
+}
+@keyframes content-fetching {
+  to {
+    background-position: -200% 0;
+  }
 }
 .patch-board {
   position: relative;
@@ -1139,11 +1161,6 @@
   margin-top: 22px;
 }
 
-@keyframes orb-breathe {
-  50% {
-    transform: translateY(-5px) scale(1.03);
-  }
-}
 @media (max-width: 1100px) {
   .borrow-experience {
     grid-template-columns: minmax(185px, 0.72fr) minmax(0, 1.28fr);

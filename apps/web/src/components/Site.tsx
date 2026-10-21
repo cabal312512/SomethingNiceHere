@@ -1,3 +1,4 @@
+import { LoadingState } from './LoadingState';
 import {
   lazy,
   Suspense,
@@ -493,15 +494,18 @@ export default function Site({ locale }: { locale: Locale }) {
               className="scene-stage"
               aria-busy={changingRoom}
             >
+              {changingRoom && (
+                <div className="scene-loading-hint">
+                  <LoadingState inline label={t.loading} />
+                </div>
+              )}
               <>
                 {pocketOpen ? (
                   <section key="pocket" className="garden pocket-stage">
                     <ChunkBoundary message={t.error} retry={t.retry}>
                       <Suspense
                         fallback={
-                          <p className="loading" role="status">
-                            {t.loading}
-                          </p>
+                          <LoadingState kind="pocket" label={t.loading} />
                         }
                       >
                         <PocketView
@@ -518,9 +522,7 @@ export default function Site({ locale }: { locale: Locale }) {
                     <ChunkBoundary message={t.error} retry={t.retry}>
                       <Suspense
                         fallback={
-                          <p className="loading" role="status">
-                            {t.loading}
-                          </p>
+                          <LoadingState kind="game" label={t.loading} />
                         }
                       >
                         <WorkshopView
@@ -592,9 +594,7 @@ export default function Site({ locale }: { locale: Locale }) {
                     <Suspense
                       fallback={
                         <section className="garden">
-                          <p className="loading" role="status">
-                            {t.loading}
-                          </p>
+                          <LoadingState kind="canvas" label={t.loading} />
                         </section>
                       }
                     >
@@ -609,9 +609,7 @@ export default function Site({ locale }: { locale: Locale }) {
                     <Suspense
                       fallback={
                         <section className="garden">
-                          <p className="loading" role="status">
-                            {t.loading}
-                          </p>
+                          <LoadingState kind="journal" label={t.loading} />
                         </section>
                       }
                     >
@@ -629,9 +627,7 @@ export default function Site({ locale }: { locale: Locale }) {
                     <Suspense
                       fallback={
                         <section className="garden">
-                          <p className="loading" role="status">
-                            {t.loading}
-                          </p>
+                          <LoadingState kind="story" label={t.loading} />
                         </section>
                       }
                     >
@@ -782,11 +778,7 @@ export default function Site({ locale }: { locale: Locale }) {
             >
               <ChunkBoundary key={dialog} message={t.error} retry={t.retry}>
                 <Suspense
-                  fallback={
-                    <p className="loading" role="status">
-                      {t.loading}
-                    </p>
-                  }
+                  fallback={<LoadingState kind="sky" label={t.loading} />}
                 >
                   {dialog === 'compose' ? (
                     <FeatureGate

@@ -15,7 +15,7 @@ import type { DamageKind } from './combat/battle-attributes';
 import { aftermathTiming } from './combat/aftermath-timing';
 import { clearCalculatorWeapon } from './calculator-weapon';
 import { EntityBuffs } from '../entities/buffs';
-import { companionHitWindow } from './companion-reactions';
+import { CombatHitResponse } from './combat/hit-response';
 export * from './combat/model';
 import {
   combatCooldowns,
@@ -59,10 +59,8 @@ export class CompanionCombat {
   readonly waves: CombatWave[] = [];
   readonly dashes = new CometDashes();
   readonly replicas = new CalculatorReplicas();
-  private impulses = new Map<CombatId, CombatPoint>();
+  private readonly hits = new CombatHitResponse();
   private cooldowns = new Map<string, number>();
-  private hurt = new Map<CombatId, number>();
-  private flash = new Map<CombatId, number>();
   private active = true;
   private nextStormBloom = 0;
   private hitRandom: () => number = Math.random;
@@ -77,9 +75,7 @@ export class CompanionCombat {
     return this.shields.protects(kind, now) || this.prisms.protects(kind, now);
   }
   takeImpulse(kind: CombatId) {
-    const impulse = this.impulses.get(kind);
-    this.impulses.delete(kind);
-    return impulse;
+    return this.hits.takeImpulse(kind);
   }
   ready(action: CombatAction, now: number, owner: CombatId = ownerOf[action]) {
     return (
@@ -93,9 +89,7 @@ export class CompanionCombat {
     this.buffs.forget(id);
     for (const key of this.cooldowns.keys())
       if (key.startsWith(`${id}:`)) this.cooldowns.delete(key);
-    this.hurt.delete(id);
-    this.flash.delete(id);
-    this.impulses.delete(id);
+    this.hits.forget(id);
     this.calculators.retire(id);
     for (let n = this.attacks.length - 1; n >= 0; n--)
       if (this.attacks[n]!.owner === id) this.attacks.splice(n, 1);
@@ -154,9 +148,7 @@ export class CompanionCombat {
     if (action === 'seeker') return this.launchSeeker(from, target, now);
     if (action === 'shield') {
       this.shields.grant(from, target, now);
-      this.hurt.delete(combatId(target));
-      this.flash.delete(combatId(target));
-      this.impulses.delete(combatId(target));
+      this.hits.forget(combatId(target));
       return true;
     }
     if (action === 'dash' || action === 'crossfire') {
@@ -263,14 +255,14 @@ export class CompanionCombat {
   feedback(kind: CombatId, now: number) {
     return this.calculators.units.get(kind)?.fault.active(now)
       ? ('crying' as const)
-      : now < (this.hurt.get(kind) ?? 0)
+      : now < (this.hits.hurt.get(kind) ?? 0)
         ? ('hurt' as const)
         : this.shields.casting(kind, now)
           ? ('determined' as const)
           : ('excited' as const);
   }
   flashUntil(kind: CombatId) {
-    return this.flash.get(kind) ?? 0;
+    return this.hits.flash.get(kind) ?? 0;
   }
   /** Physical-world adapters can submit measured impacts through the same defense policy. */
   receiveImpact(
@@ -296,12 +288,10 @@ export class CompanionCombat {
     this.attacks.length = this.blasts.length = 0;
     this.auras.length = 0;
     this.waves.length = 0;
-    this.hurt.clear();
-    this.flash.clear();
+    this.hits.clear();
     this.cooldowns.clear();
     this.dashes.clear();
     this.shields.clear();
-    this.impulses.clear();
     this.prisms.clear();
     this.calculators.clear();
     this.replicas.clear();
@@ -365,31 +355,17 @@ export class CompanionCombat {
       this.shields.absorb(target, now, source)
     )
       return false;
-    this.vitality?.apply(combatId(target), { kind, seconds, amount }, now);
+    const result = this.vitality?.settle(
+      combatId(target),
+      { kind, seconds, amount },
+      now,
+    );
+    if (result && !result.accepted) return false;
     if (kind === 'flame')
       this.buffs.tryBurn(combatId(target), now, seconds, this.hitRandom);
     if (target.kind === 'calculator')
       this.calculators.unit(target).fault.hit(now, this.hitRandom);
-    const feedback = companionHitWindow(now);
-    this.hurt.set(combatId(target), feedback.hurtUntil);
-    this.flash.set(combatId(target), feedback.flashUntil);
-    if (force && source) {
-      const dx = target.x - source.x,
-        dy = target.y - source.y,
-        distance = Math.hypot(dx, dy) || 1;
-      const impulse = this.impulses.get(combatId(target)) ?? { x: 0, y: 0 };
-      impulse.x += (dx / distance) * force;
-      impulse.y += (dy / distance) * force;
-      // Several simultaneous effects should not accumulate unbounded velocities.
-      const scale = Math.min(
-        1,
-        (target.size * combatKnockback.limit) /
-          (Math.hypot(impulse.x, impulse.y) || 1),
-      );
-      impulse.x *= scale;
-      impulse.y *= scale;
-      this.impulses.set(combatId(target), impulse);
-    }
+    this.hits.hit(target, now, source, force);
     return true;
   }
   private burst(

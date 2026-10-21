@@ -19,6 +19,8 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 /** Buoyancy acts on existing bodies; water never creates a second simulation. */
 export class ShallowWater {
   readonly ripples: Ripple[] = [];
+  /** Scene weather scales the shared surface; existing regions retain their original waves. */
+  waveStrength = 1;
   readonly impacts: WaterImpact[] = [];
   private contacts = new WeakMap<
     Body,
@@ -31,18 +33,19 @@ export class ShallowWater {
     public region: WaterRegion,
     private splash?: (x: number, power: number, y: number) => void,
   ) {}
-  private surface(x: number, now: number) {
+  surfaceAt(x: number, now: number) {
     const n =
       ((x - this.region.left) / (this.region.right - this.region.left)) * 40;
     return (
       this.region.surface +
-      Math.sin(n * 0.42 + now * 0.0025) * 6 +
-      Math.sin(n * 0.76 - now * 0.0011) * 2.4
+      (Math.sin(n * 0.42 + now * 0.0025) * 6 +
+        Math.sin(n * 0.76 - now * 0.0011) * 2.4) *
+        this.waveStrength
     );
   }
   touchesSurface(body: Body, radius: number, now: number) {
     const r = this.region,
-      y = this.surface(body.x, now);
+      y = this.surfaceAt(body.x, now);
     return (
       body.x >= r.left &&
       body.x <= r.right &&
@@ -64,7 +67,7 @@ export class ShallowWater {
       this.contacts.delete(body);
       return false;
     }
-    const depth = body.y + radius - this.surface(body.x, now);
+    const depth = body.y + radius - this.surfaceAt(body.x, now);
     const state = this.contacts.get(body) ?? { wet: false, last: -10000 };
     const wet = depth > 0;
     if (wet) {
@@ -87,7 +90,7 @@ export class ShallowWater {
         if (impact) {
           this.impacts.push({
             x: body.x,
-            y: this.surface(body.x, now),
+            y: this.surfaceAt(body.x, now),
             radius,
             power,
             start: now,
@@ -105,17 +108,21 @@ export class ShallowWater {
     if (x < this.region.left || x > this.region.right) return;
     this.ripples.push({ x, start: now, power });
     if (this.ripples.length > 24) this.ripples.shift();
-    this.splash?.(x, power, this.surface(x, now));
+    this.splash?.(x, power, this.surfaceAt(x, now));
   }
-  paint(ctx: CanvasRenderingContext2D, now: number) {
+  paint(
+    ctx: CanvasRenderingContext2D,
+    now: number,
+    projectSurface?: (x: number) => number,
+  ) {
     const r = this.region;
     ctx.save();
     ctx.beginPath();
     ctx.rect(
       r.left,
-      r.surface - 12,
+      r.surface - 12 * Math.max(1, this.waveStrength),
       r.right - r.left,
-      r.bottom - r.surface + 12,
+      r.bottom - r.surface + 12 * Math.max(1, this.waveStrength),
     );
     ctx.clip();
     ctx.strokeStyle = '#d9ffff';
@@ -124,7 +131,7 @@ export class ShallowWater {
     ctx.beginPath();
     for (let n = 0; n <= 40; n++) {
       const x = r.left + ((r.right - r.left) * n) / 40;
-      const y = this.surface(x, now);
+      const y = projectSurface ? projectSurface(x) : this.surfaceAt(x, now);
       if (n) ctx.lineTo(x, y);
       else ctx.moveTo(x, y);
     }
@@ -146,7 +153,7 @@ export class ShallowWater {
         r.left +
         ((now * 0.025 + (n * (r.right - r.left)) / 3) %
           (r.right - r.left - 28));
-      const y = this.surface(x, now);
+      const y = projectSurface ? projectSurface(x) : this.surfaceAt(x, now);
       ctx.beginPath();
       ctx.moveTo(x - 9, y + 2);
       ctx.quadraticCurveTo(x, y - 3, x + 12, y);
@@ -189,7 +196,7 @@ export class ShallowWater {
     now: number,
   ) {
     if (!this.touchesSurface(body, radius, now)) return;
-    const y = this.surface(body.x, now);
+    const y = this.surfaceAt(body.x, now);
     const pulse = Math.sin(now * 0.004 + body.x) * 2;
     ctx.save();
     ctx.lineCap = 'round';

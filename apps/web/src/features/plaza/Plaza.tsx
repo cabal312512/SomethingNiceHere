@@ -17,6 +17,8 @@ import { CoreWorld } from './world/CoreWorld';
 import type { CoreMemory, CoreWorld as World } from './world/core-world';
 import PageCompanions from '../companions/page-companions/PageCompanions';
 import { GameEntry } from '../game/GameEntry.tsx';
+import type { CoreScene } from './world/scenes';
+import { LoadingMark } from '../../components/LoadingState';
 
 export default function Plaza({
   locale,
@@ -42,6 +44,9 @@ export default function Plaza({
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [settingsOverlay, setSettingsOverlay] = useState(false);
+  const [coreScene, setCoreScene] = useState<CoreScene | undefined>(
+    coreMemory.current.snapshot?.scene ?? coreMemory.current.selectedScene,
+  );
   const coreEngine = useRef<World | null>(null);
   const serverOffset = useRef(0);
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
@@ -154,6 +159,7 @@ export default function Plaza({
             memory={coreMemory}
             engineRef={coreEngine}
             suspended={suspended || settingsOverlay}
+            onSceneChange={setCoreScene}
           />
         </section>
         <JournalEntry locale={locale} onOpen={onJournal} />
@@ -161,6 +167,9 @@ export default function Plaza({
           locale={locale}
           onOpen={onGame}
           suspended={suspended || settingsOverlay}
+          mushroom={
+            !coreScene || !['raft', 'burrow', 'pond'].includes(coreScene)
+          }
         />
         <SettingsArea
           locale={locale}
@@ -246,22 +255,26 @@ export default function Plaza({
               aria-label={`${t.next} · ${statusLabel}`}
             >
               <span className="relay-status-symbol" aria-hidden="true">
-                <Icon
-                  name={
-                    entryState === 'invited'
-                      ? 'letter'
-                      : entryState === 'writing'
-                        ? 'clock'
-                        : entryState === 'guest'
-                          ? 'pocket'
-                          : entryState === 'error'
-                            ? 'refresh'
-                            : entryState === 'paused'
-                              ? 'pause'
-                              : 'spark'
-                  }
-                  size={13}
-                />
+                {entryState === 'loading' ? (
+                  <LoadingMark kind="story" />
+                ) : (
+                  <Icon
+                    name={
+                      entryState === 'invited'
+                        ? 'letter'
+                        : entryState === 'writing'
+                          ? 'clock'
+                          : entryState === 'guest'
+                            ? 'pocket'
+                            : entryState === 'error'
+                              ? 'refresh'
+                              : entryState === 'paused'
+                                ? 'pause'
+                                : 'spark'
+                    }
+                    size={13}
+                  />
+                )}
               </span>
               <span role="status" aria-live="polite">
                 {statusLabel}

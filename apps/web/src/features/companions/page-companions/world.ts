@@ -436,13 +436,13 @@ export class PageCompanionWorld {
     point: PagePoint = actor.body,
   ) {
     if (this.phase === 'intro' || !actor.visible) return 0;
-    const applied = this.contacts.hit(
+    const result = this.contacts.settle(
       actor.kind,
       speed,
       this.time,
       actor.size / 48,
     );
-    if (!applied) return 0;
+    if (!result.accepted) return 0;
     const feedback = emitCompanionHit(
       this.particles,
       actor.kind,
@@ -453,7 +453,7 @@ export class PageCompanionWorld {
     actor.hitUntil = Math.max(actor.hitUntil ?? 0, feedback.flashUntil);
     actor.expression = 'hurt';
     actor.reactionUntil = feedback.hurtUntil;
-    return applied;
+    return result.damage;
   }
   private contactHit(actor: PageActor, speed: number) {
     if (!this.hurtByContact(actor, speed)) return;

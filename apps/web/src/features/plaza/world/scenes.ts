@@ -1,7 +1,18 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { BurrowProp } from './burrow-layout';
+import type { CloudRoomProp } from './cloud-room-layout';
+import type { RaftProp } from './raft-layout';
+import type { SeaProp } from './sea-life';
 
-export const coreScenes = ['meadow', 'beach', 'burrow', 'sky', 'pond'] as const;
+export const coreScenes = [
+  'meadow',
+  'beach',
+  'burrow',
+  'sky',
+  'pond',
+  'cloud-room',
+  'raft',
+] as const;
 export type CoreScene = (typeof coreScenes)[number];
 
 export function anotherScene(
@@ -14,6 +25,9 @@ export function anotherScene(
 export const groundDepth = 16;
 export type PropKind =
   | BurrowProp
+  | CloudRoomProp
+  | RaftProp
+  | SeaProp
   | 'sky-screen'
   | 'sky-balloon'
   | 'sky-charm'
@@ -71,6 +85,8 @@ type SceneActor = {
   asleep?: boolean;
 };
 export const sceneActors: Record<CoreScene, SceneActor[]> = {
+  raft: [],
+  'cloud-room': [],
   pond: [],
   sky: [],
   burrow: [],
@@ -87,6 +103,8 @@ export const sceneActors: Record<CoreScene, SceneActor[]> = {
   ],
 };
 export const sceneProps: Record<CoreScene, SceneProp[]> = {
+  raft: [],
+  'cloud-room': [],
   pond: [],
   sky: [],
   burrow: [],

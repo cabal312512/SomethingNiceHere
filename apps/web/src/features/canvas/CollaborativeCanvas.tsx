@@ -1,3 +1,4 @@
+import { LoadingMark, LoadingState } from '../../components/LoadingState';
 import { useRef, useState, type CSSProperties } from 'react';
 import type { Locale } from '@snh/contracts';
 import {
@@ -463,7 +464,7 @@ export default function CollaborativeCanvas({
         </span>
         <h1>{t.title}</h1>
         <span className={`canvas-connection is-${room.status}`} role="status">
-          <i />
+          {room.status === 'online' ? <i /> : <LoadingMark kind="canvas" />}
           {
             t[
               room.status === 'online'
@@ -651,7 +652,13 @@ export default function CollaborativeCanvas({
                       else setTool('place');
                     }}
                   >
-                    {notePending ? t.pending : selected ? t.update : t.place}
+                    {notePending ? (
+                      <LoadingState inline kind="canvas" label={t.pending} />
+                    ) : selected ? (
+                      t.update
+                    ) : (
+                      t.place
+                    )}
                     <Icon name="plus" size={13} />
                   </button>
                 )}

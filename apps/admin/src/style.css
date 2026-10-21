@@ -223,22 +223,74 @@ summary {
   font-size: 12px;
   margin: 9px 0;
 }
-.loading {
+.admin-loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 9px;
   min-height: 180px;
   color: var(--muted);
   font-size: 12px;
 }
-.loading > span {
-  width: 15px;
-  height: 15px;
-  border: 2px solid #e5e5e5;
-  border-top-color: #7c7c7c;
+.admin-loading > svg {
+  width: 120px;
+  height: 80px;
+}
+.admin-loading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-loading-compact {
+  display: inline-flex;
+  flex-direction: row;
+  min-height: 44px;
+  gap: 3px;
+  font-size: 12px;
+}
+.admin-loading-compact > svg {
+  width: 53px;
+  height: 37px;
+}
+.admin-load-paper {
+  animation: admin-load-float 2.4s ease-in-out infinite;
+}
+.admin-load-paper-1 {
+  animation-delay: -0.25s;
+}
+.admin-load-paper-2 {
+  animation-delay: -0.5s;
+}
+.admin-load-spark {
+  animation: admin-load-shine 2.4s ease-in-out infinite;
+}
+.admin-load-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.admin-load-dots i {
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  background: #9cb5aa;
+  animation: admin-load-shine 1.4s ease-in-out infinite;
+}
+.admin-load-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.admin-load-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes admin-load-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes admin-load-shine {
+  50% {
+    opacity: 0.3;
+  }
 }
 .empty {
   display: grid;
