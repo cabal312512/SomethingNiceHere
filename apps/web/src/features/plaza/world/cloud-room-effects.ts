@@ -16,13 +16,15 @@ export function emitCloudRoomShatter(
   // Spread directions evenly so a dense explosion reads as scattered light, not one solid flower.
   for (let n = 0; n < 84; n++) {
     const angle = ((n + random() * 0.8) * Math.PI * 2) / 84,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle),
       speed = (70 + random() * 240) * scale,
       life = 650 + random() * 850;
     particles.push({
-      x: x + Math.cos(angle) * item.w * 0.16,
-      y: y + Math.sin(angle) * item.h * 0.16,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
+      x: x + cos * item.w * 0.16,
+      y: y + sin * item.h * 0.16,
+      vx: cos * speed,
+      vy: sin * speed,
       life,
       max: life,
       color: n % 5 === 0 ? '#f5ffff' : color,
@@ -93,13 +95,15 @@ export function emitCloudRoomLight(
   if (!burst) {
     for (let n = 0; n < (elixir ? 5 : 1); n++) {
       const angle = random() * Math.PI * 2,
+        cos = Math.cos(angle),
+        sin = Math.sin(angle),
         speed = (elixir ? 105 : 65) + random() * (elixir ? 90 : 55),
         life = 1300 + random() * (elixir ? 700 : 400);
       particles.push({
-        x: item.body.x + Math.cos(angle) * item.w * 0.38,
-        y: item.body.y + Math.sin(angle) * item.h * 0.3,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 8,
+        x: item.body.x + cos * item.w * 0.38,
+        y: item.body.y + sin * item.h * 0.3,
+        vx: cos * speed,
+        vy: sin * speed - 8,
         life,
         max: life,
         color: elixir

@@ -763,12 +763,69 @@ describe('homepage physical scenes', () => {
     advance(6200);
     const mushroom = item('welcome-mushroom');
     world.down(mushroom.id, mushroom.x, mushroom.y);
-    expect(world.capture().activity).toBe('interrupted');
+    expect(world.capture().activity).toBe('playing');
+    expect(world.capture().cues).toContain(110);
+    expect(world.capture().cues).not.toContain(111);
     expect(item(mushroom.id).toss).toBeUndefined();
     expect(item(mushroom.id).fixed).toBe(false);
     world.up();
     advance(300);
     expect(item(mushroom.id).y).not.toBeCloseTo(mushroom.y);
+  });
+  it('burrow: interrupting the welcome leaves the hatch performance running, including after reload', () => {
+    world = make('burrow');
+    advance(3000);
+    const moss = item('actor-moss');
+    world.down(moss.id, moss.x, moss.y);
+    world.up();
+    expect(item('actor-sprout').expression).not.toBe('surprised');
+    const snapshot = world.capture();
+    world.dispose();
+    world = make('burrow', snapshot);
+    advance(8500);
+    expect(world.capture().cues).not.toContain(101);
+    expect(world.capture().cues).toContain(104);
+    expect(Math.abs(item('hatch').angle)).toBeLessThan(0.1);
+    expect(item('actor-sprout').expression).toBe('glowing');
+    advance(10000);
+    expect(world.activity).toBe('done');
+    expect(item('actor-pebble').expression).toBe('disappointed');
+  });
+  it.each(['actor-sprout', 'actor-pebble', 'hatch'])(
+    'burrow: touching %s releases only the doorway track',
+    (id) => {
+      world = make('burrow');
+      advance(3000);
+      const target = item(id);
+      world.down(id, target.x, target.y);
+      world.up();
+      expect(world.capture().cues).toContain(111);
+      expect(world.capture().cues).not.toContain(110);
+      advance(4600);
+      expect(item('welcome-mushroom').support?.id).toBe('plate');
+      expect(item('actor-moss').bubble).toBe('！');
+      advance(4000);
+      expect(world.capture().cues).not.toContain(104);
+      expect(world.capture().cues).toContain(112);
+      expect(world.activity).toBe('playing');
+    },
+  );
+  it('burrow: a destroyed welcome actor does not stop the doorway, and a destroyed guest does not stop the welcome', () => {
+    for (const [id, retainedCue, cancelledCue] of [
+      ['actor-lantern', 104, 101],
+      ['actor-pebble', 101, 104],
+    ] as const) {
+      if (world) world.dispose();
+      world = make('burrow');
+      advance(1000);
+      const target = world.items.get(id)!;
+      target.hp = 1;
+      Reflect.get(world, 'damage').call(world, target, 1500);
+      advance(11000);
+      expect(world.items.has(id)).toBe(false);
+      expect(world.capture().cues).toContain(retainedCue);
+      expect(world.capture().cues).not.toContain(cancelledCue);
+    }
   });
   it('burrow: surface props yield to the rolling guest and real door impacts flash without causing damage', () => {
     world = make('burrow');

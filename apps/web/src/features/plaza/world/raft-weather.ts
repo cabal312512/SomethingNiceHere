@@ -16,6 +16,31 @@ const rainSeeds = Array.from({ length: 190 }, (_, n) => ({
   phase: fraction(Math.sin(n * 269.5 + 183.3) * 29171.213),
   speed: 0.58 + fraction(Math.sin(n * 419.2 + 19.1) * 17341.127) * 0.3,
 }));
+type Hull = {
+  x: number;
+  y: number;
+  half: number;
+  shoulder: number;
+  slope: number;
+  limit: number;
+};
+function hullAt(water: ShallowWater, raft?: CoreItem): Hull | undefined {
+  if (!raft) return;
+  return {
+    x: raft.body.x,
+    y: raft.body.y + raft.h * 0.3,
+    half: raft.w * 0.49 * Math.max(0.4, Math.cos(raft.body.angle)),
+    shoulder: Math.max(25, raft.w * 0.09),
+    slope: Math.tan(Math.max(-0.6, Math.min(0.6, raft.body.angle))),
+    limit: water.region.surface + 40,
+  };
+}
+function displacedSurface(base: number, x: number, hull?: Hull) {
+  if (!hull) return base;
+  const blend = smooth((hull.half - Math.abs(x - hull.x)) / hull.shoulder),
+    bottom = Math.min(hull.limit, hull.y + (x - hull.x) * hull.slope);
+  return base + (Math.max(base, bottom) - base) * blend;
+}
 /** Hull displacement blends into open waves over a rounded shoulder, with no vertical clipping edge. */
 export function raftWaterline(
   water: ShallowWater,
@@ -23,27 +48,21 @@ export function raftWaterline(
   now: number,
   raft?: CoreItem,
 ) {
-  const base = water.surfaceAt(x, now);
-  if (!raft) return base;
-  const b = raft.body,
-    half = raft.w * 0.49 * Math.max(0.4, Math.cos(b.angle)),
-    inset = half - Math.abs(x - b.x),
-    blend = smooth(inset / Math.max(25, raft.w * 0.09));
-  const hull = Math.min(
-    water.region.surface + 40,
-    b.y +
-      raft.h * 0.3 +
-      (x - b.x) * Math.tan(Math.max(-0.6, Math.min(0.6, b.angle))),
-  );
-  return base + (Math.max(base, hull) - base) * blend;
+  return displacedSurface(water.surfaceAt(x, now), x, hullAt(water, raft));
 }
-/** A slanted rain ray stops at the first visible cloud, using its current rotated silhouette. */
-export function rainEnd(
-  x: number,
-  bottom: number,
-  clouds: readonly CoreItem[],
-) {
-  let end = bottom;
+type RainCloud = {
+  x: number;
+  c: number;
+  s: number;
+  rx: number;
+  ry: number;
+  oy: number;
+  dx: number;
+  dy: number;
+  a: number;
+};
+function prepareRainClouds(clouds: readonly CoreItem[], out: RainCloud[] = []) {
+  let count = 0;
   for (const cloud of clouds) {
     if (cloud.away || cloud.hp <= 0) continue;
     const b = cloud.body,
@@ -51,20 +70,48 @@ export function rainEnd(
       s = Math.sin(b.angle),
       rx = cloud.w * 0.44,
       ry = cloud.h * 0.25,
-      ox = x - b.x,
-      oy = -b.y - cloud.h * 0.055,
-      px = (ox * c + oy * s) / rx,
-      py = (-ox * s + oy * c) / ry,
       dx = (rainSlope * c + s) / rx,
-      dy = (-rainSlope * s + c) / ry,
-      a = dx * dx + dy * dy,
-      q = px * dx + py * dy,
-      discriminant = q * q - a * (px * px + py * py - 1);
+      dy = (-rainSlope * s + c) / ry;
+    const shape = out[count] ?? (out[count] = {} as RainCloud);
+    shape.x = b.x;
+    shape.c = c;
+    shape.s = s;
+    shape.rx = rx;
+    shape.ry = ry;
+    shape.oy = -b.y - cloud.h * 0.055;
+    shape.dx = dx;
+    shape.dy = dy;
+    shape.a = dx * dx + dy * dy;
+    count++;
+  }
+  out.length = count;
+  return out;
+}
+function preparedRainEnd(
+  x: number,
+  bottom: number,
+  clouds: readonly RainCloud[],
+) {
+  let end = bottom;
+  for (const cloud of clouds) {
+    const ox = x - cloud.x,
+      px = (ox * cloud.c + cloud.oy * cloud.s) / cloud.rx,
+      py = (-ox * cloud.s + cloud.oy * cloud.c) / cloud.ry,
+      q = px * cloud.dx + py * cloud.dy,
+      discriminant = q * q - cloud.a * (px * px + py * py - 1);
     if (discriminant < 0) continue;
-    const hit = (-q - Math.sqrt(discriminant)) / a;
+    const hit = (-q - Math.sqrt(discriminant)) / cloud.a;
     if (hit >= 0) end = Math.min(end, hit);
   }
   return end;
+}
+/** A slanted rain ray stops at the first visible cloud, using its current rotated silhouette. */
+export function rainEnd(
+  x: number,
+  bottom: number,
+  clouds: readonly CoreItem[],
+) {
+  return preparedRainEnd(x, bottom, prepareRainClouds(clouds));
 }
 
 /** Weather painting and the existing buoyancy simulation share one moving water surface. */
@@ -74,6 +121,8 @@ export class RaftWeather {
   storm = 0;
   darkness = 0;
   flash = 0;
+  private readonly rainClouds: RainCloud[] = [];
+  private readonly surfaceSamples = new Map<number, number>();
   constructor(
     height: number,
     private particles: CompanionParticle[],
@@ -141,7 +190,18 @@ export class RaftWeather {
     clouds: CoreItem[],
     raft?: CoreItem,
   ) {
-    const surface = this.water.region.surface;
+    const surface = this.water.region.surface,
+      hull = hullAt(this.water, raft);
+    // One paint owns these samples; time, hull and water state are fixed until it returns.
+    this.surfaceSamples.clear();
+    const sampleSurface = (x: number) => {
+      let y = this.surfaceSamples.get(x);
+      if (y === undefined) {
+        y = displacedSurface(this.water.surfaceAt(x, now), x, hull);
+        this.surfaceSamples.set(x, y);
+      }
+      return y;
+    };
     // Only light ribbons remain decorative; sea life is painted by interactive world entities.
     ctx.save();
     ctx.beginPath();
@@ -165,7 +225,7 @@ export class RaftWeather {
     ctx.save();
     ctx.beginPath();
     for (let x = 0; x <= 1000; x += 12.5) {
-      const y = raftWaterline(this.water, x, now, raft);
+      const y = sampleSurface(x);
       if (x) ctx.lineTo(x, y);
       else ctx.moveTo(x, y);
     }
@@ -177,9 +237,10 @@ export class RaftWeather {
     crest.addColorStop(1, '#80dce31a');
     ctx.fillStyle = crest;
     ctx.fill();
-    this.water.paint(ctx, now, (x) => raftWaterline(this.water, x, now, raft));
+    this.water.paint(ctx, now, sampleSurface);
     ctx.restore();
     if (this.rain > 0) {
+      prepareRainClouds(clouds, this.rainClouds);
       ctx.save();
       ctx.lineCap = 'round';
       const travel = height + 100,
@@ -188,7 +249,7 @@ export class RaftWeather {
         const seed = rainSeeds[n]!,
           start = seed.x * width - height * rainSlope,
           y = ((now * seed.speed + seed.phase * travel) % travel) - 80,
-          stop = rainEnd(start, height, clouds),
+          stop = preparedRainEnd(start, height, this.rainClouds),
           length = 17 + (n % 4) * 5,
           bottom = Math.min(y + length, stop);
         if (bottom <= Math.max(0, y)) continue;
@@ -223,6 +284,8 @@ export class RaftWeather {
     }
   }
   dispose() {
+    this.rainClouds.length = 0;
+    this.surfaceSamples.clear();
     this.water.clear();
   }
 }

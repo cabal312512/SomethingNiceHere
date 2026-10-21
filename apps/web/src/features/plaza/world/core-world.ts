@@ -1,3 +1,9 @@
+import {
+  paintStyle,
+  paintData,
+  paintClass,
+  resetPaintStyles,
+} from '../../../lib/scene-dom';
 import { settleContactDamage } from '../../entities/contact-damage';
 import { hoverCalculator } from '../../companions/calculator-behavior';
 import {
@@ -866,6 +872,7 @@ export class CoreWorld {
   bind(id: string, node: HTMLElement | null, shadow = false) {
     const item = this.items.get(id);
     if (!item) return;
+    if (node) resetPaintStyles(node);
     if (shadow) item.shadow = node;
     else item.node = node;
     this.paint(item);
@@ -1102,7 +1109,7 @@ export class CoreWorld {
   }
   private interrupt(silent = false) {
     if (this.activity !== 'playing') return;
-    if (this.cloudRoom || this.raft) return; // These scenes own their interaction and continuation rules.
+    if (this.cloudRoom || this.raft || this.burrow) return; // These scenes own their interaction and continuation rules.
     if (this.sky) {
       this.sky.interrupt();
       return;
@@ -1557,24 +1564,42 @@ export class CoreWorld {
           : i.arrival
             ? clamp((progress - 0.38) / 0.5, 0, 1)
             : 1;
-      i.node.style.transform = `translate3d(${(b.x - i.w / 2).toFixed(2)}px,${(b.y - i.h / 2).toFixed(2)}px,0) rotate(${b.angle.toFixed(4)}rad) scale(${0.72 + visibility * 0.28})`;
-      i.node.style.opacity = String(visibility);
-      i.node.style.visibility = visibility < 0.01 ? 'hidden' : 'visible';
-      i.node.style.pointerEvents = i.arrival || i.away ? 'none' : '';
-      i.node.tabIndex = i.arrival || i.away || i.fragment ? -1 : 0;
-      i.node.dataset.arrival = i.arrival ? 'arriving' : 'present';
-      i.node.dataset.detached = String(!!i.detached);
-      i.node.classList.toggle('is-hit', this.time < i.hitUntil);
-      i.node.classList.toggle('is-held', this.grip?.item === i);
-      i.node.dataset.motion =
+      paintStyle(
+        i.node,
+        'transform',
+        `translate3d(${(b.x - i.w / 2).toFixed(2)}px,${(b.y - i.h / 2).toFixed(2)}px,0) rotate(${b.angle.toFixed(4)}rad) scale(${0.72 + visibility * 0.28})`,
+      );
+      paintStyle(i.node, 'opacity', String(visibility));
+      paintStyle(
+        i.node,
+        'visibility',
+        visibility < 0.01 ? 'hidden' : 'visible',
+      );
+      paintStyle(i.node, 'pointerEvents', i.arrival || i.away ? 'none' : '');
+      const tabIndex = i.arrival || i.away || i.fragment ? -1 : 0;
+      if (i.node.tabIndex !== tabIndex) i.node.tabIndex = tabIndex;
+      paintData(i.node, 'arrival', i.arrival ? 'arriving' : 'present');
+      paintData(i.node, 'detached', String(!!i.detached));
+      paintClass(i.node, 'is-hit', this.time < i.hitUntil);
+      paintClass(i.node, 'is-held', this.grip?.item === i);
+      paintData(
+        i.node,
+        'motion',
         i.cloud?.mode ??
-        (i.actor === 'sprout' && this.time < i.until ? i.mode : 'hop');
+          (i.actor === 'sprout' && this.time < i.until ? i.mode : 'hop'),
+      );
     }
     if (i.shadow) {
       const lift = clamp((this.floor - b.y - i.h * 0.4) / this.height, 0, 0.7);
-      i.shadow.style.transform = `translate3d(${b.x - i.w * 0.32}px,${this.floor - 3}px,0) scale(${1 - lift * 0.65},${1 + lift * 0.6})`;
-      i.shadow.style.opacity = String(
-        i.floats ? 0.08 : clamp(0.22 - lift * 0.35, 0.04, 0.22),
+      paintStyle(
+        i.shadow,
+        'transform',
+        `translate3d(${b.x - i.w * 0.32}px,${this.floor - 3}px,0) scale(${1 - lift * 0.65},${1 + lift * 0.6})`,
+      );
+      paintStyle(
+        i.shadow,
+        'opacity',
+        String(i.floats ? 0.08 : clamp(0.22 - lift * 0.35, 0.04, 0.22)),
       );
     }
   }
@@ -1597,8 +1622,7 @@ export class CoreWorld {
       !this.pond &&
       !item.cloud &&
       (item.actor ||
-        sceneProps[this.scene].some((p) => p.id === id && p.activity) ||
-        this.burrow?.isEssential(item))
+        sceneProps[this.scene].some((p) => p.id === id && p.activity))
     )
       this.interrupt(said);
     if (item.cloud) this.wake(item);
@@ -1863,14 +1887,14 @@ export class CoreWorld {
     if (!result.accepted) return;
     this.sky?.damaged(i);
     this.pond?.interact(i);
+    this.burrow?.interact(i);
     const said = this.commonSpeech(i, 'hurt', this.activity === 'playing');
     i.excursion = undefined;
     if (
       !this.pond &&
       this.activity === 'playing' &&
       ((i.actor && !i.cloud) ||
-        sceneProps[this.scene].some((p) => p.id === i.id && p.activity) ||
-        this.burrow?.isEssential(i))
+        sceneProps[this.scene].some((p) => p.id === i.id && p.activity))
     )
       this.interrupt(said);
     this.unlock(i);

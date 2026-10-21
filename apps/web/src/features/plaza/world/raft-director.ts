@@ -43,6 +43,7 @@ function jump(t: number, period: number, height: number) {
 }
 /** The environment has an unconditional clock. Entity choreography only addresses living, available residents. */
 export class RaftDirector {
+  private readonly rainClouds: CoreItem[] = [];
   readonly weather: RaftWeather;
   private sea: SeaLife;
   private layout: ReturnType<typeof raftLayout>;
@@ -672,11 +673,14 @@ export class RaftDirector {
     }
   }
   paint(ctx: CanvasRenderingContext2D) {
+    this.rainClouds.length = 0;
+    for (const item of this.host.items.values())
+      if (item.prop === 'cloud') this.rainClouds.push(item);
     this.weather.paint(
       ctx,
       this.host.time,
       this.host.height,
-      [...this.host.items.values()].filter((i) => i.prop === 'cloud'),
+      this.rainClouds,
       this.raft,
     );
   }
@@ -710,6 +714,7 @@ export class RaftDirector {
   }
   dispose() {
     this.weather.dispose();
+    this.rainClouds.length = 0;
     this.attachments = [];
     this.released.clear();
   }

@@ -43,9 +43,13 @@ export class ShallowWater {
         this.waveStrength
     );
   }
-  touchesSurface(body: Body, radius: number, now: number) {
-    const r = this.region,
-      y = this.surfaceAt(body.x, now);
+  touchesSurface(
+    body: Body,
+    radius: number,
+    now: number,
+    y = this.surfaceAt(body.x, now),
+  ) {
+    const r = this.region;
     return (
       body.x >= r.left &&
       body.x <= r.right &&
@@ -67,7 +71,8 @@ export class ShallowWater {
       this.contacts.delete(body);
       return false;
     }
-    const depth = body.y + radius - this.surfaceAt(body.x, now);
+    const surface = this.surfaceAt(body.x, now);
+    const depth = body.y + radius - surface;
     const state = this.contacts.get(body) ?? { wet: false, last: -10000 };
     const wet = depth > 0;
     if (wet) {
@@ -86,11 +91,11 @@ export class ShallowWater {
         const power = impact
           ? clamp(((entrySpeed - 110) / 220) * Math.sqrt(radius / 24), 0.8, 2.8)
           : clamp(Math.abs(entrySpeed) / 190, 0.35, 1.2);
-        this.ripple(body.x, now, power);
+        this.ripple(body.x, now, power, surface);
         if (impact) {
           this.impacts.push({
             x: body.x,
-            y: this.surfaceAt(body.x, now),
+            y: surface,
             radius,
             power,
             start: now,
@@ -104,11 +109,11 @@ export class ShallowWater {
     this.contacts.set(body, state);
     return wet;
   }
-  ripple(x: number, now: number, power = 0.7) {
+  ripple(x: number, now: number, power = 0.7, surface?: number) {
     if (x < this.region.left || x > this.region.right) return;
     this.ripples.push({ x, start: now, power });
     if (this.ripples.length > 24) this.ripples.shift();
-    this.splash?.(x, power, this.surfaceAt(x, now));
+    this.splash?.(x, power, surface ?? this.surfaceAt(x, now));
   }
   paint(
     ctx: CanvasRenderingContext2D,
@@ -195,8 +200,8 @@ export class ShallowWater {
     radius: number,
     now: number,
   ) {
-    if (!this.touchesSurface(body, radius, now)) return;
     const y = this.surfaceAt(body.x, now);
+    if (!this.touchesSurface(body, radius, now, y)) return;
     const pulse = Math.sin(now * 0.004 + body.x) * 2;
     ctx.save();
     ctx.lineCap = 'round';

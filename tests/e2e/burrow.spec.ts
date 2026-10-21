@@ -168,3 +168,50 @@ for (const size of [
     expect(errors).toEqual([]);
   });
 }
+
+for (const width of [1440, 390]) {
+  for (const track of ['welcome', 'doorway'] as const) {
+    test(`underground ${track} interaction leaves the other performance running at ${width}px`, async ({
+      page,
+    }) => {
+      test.setTimeout(60000);
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      await seedCoreScene(page, 'burrow');
+      await page.clock.install();
+      await page.goto('/?place=plaza');
+      const core = page.locator('.core-world[data-scene="burrow"]');
+      await expect(core).toBeVisible();
+      await core.scrollIntoViewIfNeeded();
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await page.clock.runFor(1800);
+      const target = core.locator(
+        `[data-core-id="actor-${track === 'welcome' ? 'moss' : 'pebble'}"]`,
+      );
+      const box = (await target.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.clock.runFor(8500);
+      await expect(core).toHaveAttribute('data-activity', 'playing');
+      if (track === 'welcome') {
+        await expect(
+          core.locator('[data-core-id="actor-sprout"] .companion-art'),
+        ).toHaveAttribute('data-expression', 'glowing');
+        const angle = await core
+          .locator('[data-core-id="hatch"]')
+          .evaluate((node) => {
+            const matrix = new DOMMatrix(getComputedStyle(node).transform);
+            return Math.abs(Math.atan2(matrix.m12, matrix.m11));
+          });
+        expect(angle).toBeLessThan(0.1);
+      } else {
+        await expect(
+          core.locator('[data-core-id="actor-moss"] .companion-art'),
+        ).toHaveAttribute('data-expression', 'looking');
+        await expect(
+          core.locator('[data-core-id="actor-lantern"] .companion-art'),
+        ).toHaveAttribute('data-expression', 'shy');
+      }
+    });
+  }
+}

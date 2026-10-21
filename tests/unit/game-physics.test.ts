@@ -3,6 +3,74 @@ import { Physics } from '../../apps/web/src/features/game/core/physics.js';
 import { pinRigidBody } from '../../apps/web/src/features/game/core/rigid-grip.js';
 
 describe('shared game physics', () => {
+  it('keeps reused collision workspaces equivalent to fresh ones through resizing, removal and reset', () => {
+    const make = () => {
+      const world = new Physics.World(450, 350);
+      for (let n = 0; n < 18; n++) {
+        const body =
+          n % 2
+            ? Physics.Body.circle(
+                35 + (n % 6) * 60,
+                40 + Math.floor(n / 6) * 55,
+                15,
+              )
+            : Physics.Body.rectangle(
+                35 + (n % 6) * 60,
+                40 + Math.floor(n / 6) * 55,
+                32,
+                23,
+              );
+        body.vx = n % 2 ? -70 : 100;
+        world.add(body);
+      }
+      return world;
+    };
+    const warm = make(),
+      cold = make(),
+      hits = [[], []] as number[][][];
+    [warm, cold].forEach((world, index) => {
+      world.onImpact = (_a, _b, speed, point) =>
+        hits[index]!.push([speed, point.x, point.y]);
+    });
+    for (let frame = 0; frame < 600; frame++) {
+      for (const world of [warm, cold]) {
+        if (frame === 100) world.resize(410, 320);
+        if (frame === 180) world.bodies[2]!.scale(1.3);
+        if (frame === 260) world.remove(world.bodies[3]!);
+        if (frame === 400) {
+          world.clear();
+          world.add(Physics.Body.circle(60, 50, 20));
+        }
+        if (frame % 120 === 0) world.bodies[0]!.impulse(60, -200);
+      }
+      Reflect.set(cold, '_cells', new Map());
+      Reflect.set(cold, '_cellLists', []);
+      Reflect.set(cold, '_collisionPairs', []);
+      Reflect.set(cold, '_seenPairs', new Set());
+      warm.step(1 / 120);
+      cold.step(1 / 120);
+      const state = (world: typeof warm) =>
+        world.bodies.map((b) => [
+          b.x,
+          b.y,
+          b.vx,
+          b.vy,
+          b.angle,
+          b.omega,
+          Reflect.get(b, 'sleep'),
+          b.sleeping,
+        ]);
+      expect(state(warm)).toEqual(state(cold));
+      expect(Reflect.get(warm, 'pairs')).toBe(Reflect.get(cold, 'pairs'));
+      expect(hits[0]).toEqual(hits[1]);
+      hits[0]!.length = hits[1]!.length = 0;
+    }
+    warm.clear();
+    expect(Reflect.get(warm, '_cells').size).toBe(0);
+    expect(Reflect.get(warm, '_cellLists')).toHaveLength(0);
+    expect(Reflect.get(warm, '_collisionPairs')).toHaveLength(0);
+  });
+
   it('pins the grabbed point immediately, including a rotated body', () => {
     const body = Physics.Body.rectangle(25, 30, 20, 12);
     body.angle = Math.PI / 3;

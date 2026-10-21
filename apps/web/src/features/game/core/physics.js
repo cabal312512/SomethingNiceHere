@@ -792,6 +792,10 @@ class World {
     this.bounds = [];
     this.floorInset = 15;
     this.ceiling = 36;
+    this._cells = new Map();
+    this._cellLists = [];
+    this._collisionPairs = [];
+    this._seenPairs = new Set();
     this.resize(w, h);
   }
   resize(w, h) {
@@ -825,17 +829,24 @@ class World {
   clear() {
     this.bodies = [];
     this.soft = [];
+    this._cells = new Map();
+    this._cellLists = [];
+    this._collisionPairs = [];
+    this._seenPairs = new Set();
   }
   step(dt) {
+    const rigidDamp = Math.exp(-0.12 * dt),
+      softDamp = Math.exp(-0.65 * dt),
+      angularDamp = Math.exp(-0.6 * dt);
     for (const b of this.bodies) {
       if (!b.static && !b.sleeping) {
         b.vx += (this.gravityX + b.fx * b.invMass) * dt;
         b.vy += (this.gravity + b.fy * b.invMass) * dt;
         b.omega += b.torque * b.invInertia * dt;
-        const damp = Math.exp(-(b.soft ? 0.65 : 0.12) * dt);
+        const damp = b.soft ? softDamp : rigidDamp;
         b.vx *= damp;
         b.vy *= damp;
-        b.omega *= Math.exp(-0.6 * dt);
+        b.omega *= angularDamp;
         const speed = Math.hypot(b.vx, b.vy);
         if (speed > 1150) {
           b.vx *= 1150 / speed;
@@ -850,10 +861,29 @@ class World {
       b.fx = b.fy = b.torque = 0;
     }
     for (const s of this.soft) s.solve(dt);
-    const cells = new Map(),
-      pairs = [],
-      seen = new Set(),
-      size = 48;
+    // Each grid coordinate is clamped to [-1, ceil(size / 48)]; the stride
+    // therefore gives unique numeric keys without allocating cell-name strings.
+    // Cell and pair traversal order stays identical to the original broad phase.
+    const cells = this._cells,
+      cellLists = this._cellLists,
+      pairs = this._collisionPairs,
+      seen = this._seenPairs,
+      size = 48,
+      maxCellX = Math.ceil(this.width / size),
+      maxCellY = Math.ceil(this.height / size),
+      columns = maxCellX + 2;
+    cells.clear();
+    seen.clear();
+    let usedCells = 0,
+      usedPairs = 0;
+    const addPair = (a, b) => {
+      const pair = pairs[usedPairs];
+      if (pair) {
+        pair[0] = a;
+        pair[1] = b;
+      } else pairs[usedPairs] = [a, b];
+      usedPairs++;
+    };
     for (const b of this.bodies) {
       if (
         !Number.isFinite(b.x + b.y + b.vx + b.vy + b.angle) ||
@@ -866,16 +896,29 @@ class World {
         b.sync();
       }
       const q = b.aabb;
-      if (![q.minX, q.maxX, q.minY, q.maxY].every(Number.isFinite)) continue;
+      if (
+        !Number.isFinite(q.minX) ||
+        !Number.isFinite(q.maxX) ||
+        !Number.isFinite(q.minY) ||
+        !Number.isFinite(q.maxY)
+      )
+        continue;
       const x0 = Math.max(-1, Math.floor(q.minX / size)),
-        x1 = Math.min(Math.ceil(this.width / size), Math.floor(q.maxX / size)),
+        x1 = Math.min(maxCellX, Math.floor(q.maxX / size)),
         y0 = Math.max(-1, Math.floor(q.minY / size)),
-        y1 = Math.min(Math.ceil(this.height / size), Math.floor(q.maxY / size));
+        y1 = Math.min(maxCellY, Math.floor(q.maxY / size));
       if (x1 - x0 > 60 || y1 - y0 > 60) continue;
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
-          const key = x + ':' + y,
-            cell = cells.get(key) || [];
+          const key = (y + 1) * columns + x + 1,
+            existing = cells.get(key);
+          let cell = existing;
+          if (!cell) {
+            cell = cellLists[usedCells] ?? (cellLists[usedCells] = []);
+            cell.length = 0;
+            usedCells++;
+            cells.set(key, cell);
+          }
           for (const other of cell) {
             if (
               (b.group && b.group === other.group) ||
@@ -895,11 +938,10 @@ class World {
               Math.min(b.id, other.id) + ':' + Math.max(b.id, other.id);
             if (!seen.has(pk)) {
               seen.add(pk);
-              pairs.push([b, other]);
+              addPair(b, other);
             }
           }
           cell.push(b);
-          cells.set(key, cell);
         }
       if (!b.sleeping && !b.externalBounds)
         for (const wall of this.bounds) {
@@ -911,9 +953,11 @@ class World {
             a.maxY + 2 >= o.minY &&
             o.maxY + 2 >= a.minY
           )
-            pairs.push([b, wall]);
+            addPair(b, wall);
         }
     }
+    pairs.length = usedPairs;
+    cellLists.length = usedCells;
     this.pairs = pairs.length;
     for (let iter = 0; iter < 4; iter++)
       for (const [a, b] of pairs) {

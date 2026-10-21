@@ -1,3 +1,4 @@
+import { paintStyle, paintData, paintClass } from '../../../lib/scene-dom';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { companionCatalog } from '@snh/contracts/companions';
@@ -164,7 +165,7 @@ function PageCompanionLayer({
     const update = (time: number) => {
       if (disposed) return;
       const modal = !!document.querySelector('dialog[open]');
-      root.style.display = modal ? 'none' : '';
+      paintStyle(root, 'display', modal ? 'none' : '');
       if (!document.hidden && !modal) {
         if (time > nextLayout) {
           resize();
@@ -177,26 +178,37 @@ function PageCompanionLayer({
         travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
         if (homeRef.current)
-          root.dataset.presence = world.isHolding
-            ? 'held'
-            : world.actors.some((a) => a.visible)
-              ? 'outside'
-              : 'inside';
-        root.dataset.phase = world.phase;
-        root.dataset.eventStage = world.eventStage ?? '';
-        root.dataset.activeSkills = world.activeSkills.join(' ');
+          paintData(
+            root,
+            'presence',
+            world.isHolding
+              ? 'held'
+              : world.actors.some((a) => a.visible)
+                ? 'outside'
+                : 'inside',
+          );
+        paintData(root, 'phase', world.phase);
+        paintData(root, 'eventStage', world.eventStage ?? '');
+        paintData(root, 'activeSkills', world.activeSkills.join(' '));
         if (world.encounter)
-          root.dataset.encounter = world.encounter.battling
-            ? 'battling'
-            : 'idle';
-        let changed = false;
+          paintData(
+            root,
+            'encounter',
+            world.encounter.battling ? 'battling' : 'idle',
+          );
+        let next: CompanionExpression[] | undefined;
         for (const [i, node] of replicaNodes.entries()) {
           const replica = world.replicas[i];
-          node.style.visibility = replica ? 'visible' : 'hidden';
+          paintStyle(node, 'visibility', replica ? 'visible' : 'hidden');
           if (replica) {
-            node.style.width = node.style.height = `${replica.size}px`;
-            node.style.transform = `translate3d(${replica.x - replica.size / 2}px,${replica.y - replica.size / 2}px,0)`;
-            node.dataset.entity = replica.id;
+            paintStyle(node, 'width', `${replica.size}px`);
+            paintStyle(node, 'height', `${replica.size}px`);
+            paintStyle(
+              node,
+              'transform',
+              `translate3d(${replica.x - replica.size / 2}px,${replica.y - replica.size / 2}px,0)`,
+            );
+            paintData(node, 'entity', String(replica.id));
             syncCalculatorWeapon(
               node,
               replica.visualKey ?? replica,
@@ -204,31 +216,37 @@ function PageCompanionLayer({
             );
           }
         }
-        const next = [...expressions];
         for (const [i, actor] of world.actors.entries()) {
           const node = nodes[i]!,
             b = actor.body;
-          node.classList.toggle('is-hit', world.time < (actor.hitUntil ?? 0));
-          node.style.visibility =
+          paintClass(node, 'is-hit', world.time < (actor.hitUntil ?? 0));
+          paintStyle(
+            node,
+            'visibility',
             actor.visible && world.time >= (actor.appearAt ?? 0)
               ? 'visible'
-              : 'hidden';
-          if (actor.instance) node.dataset.companionId = actor.instance.id;
-          node.style.width = node.style.height = `${actor.size}px`;
+              : 'hidden',
+          );
+          if (actor.instance) paintData(node, 'companionId', actor.instance.id);
+          paintStyle(node, 'width', `${actor.size}px`);
+          paintStyle(node, 'height', `${actor.size}px`);
           const life = world.vitality.get(actor.kind);
           if (life) {
             const hp = String(Math.ceil(life.hp));
             if (node.dataset.hp !== hp) node.dataset.hp = hp;
           }
-          node.style.transform = `translate3d(${b.x - actor.size / 2}px,${b.y - actor.size / 2}px,0) rotate(${b.angle}rad)`;
+          paintStyle(
+            node,
+            'transform',
+            `translate3d(${b.x - actor.size / 2}px,${b.y - actor.size / 2}px,0) rotate(${b.angle}rad)`,
+          );
           if (actor.kind === 'calculator')
             syncCalculatorWeapon(node, b, world.time, b.angle);
           if (expressions[i] !== actor.expression) {
-            next[i] = actor.expression;
-            changed = true;
+            (next ??= [...expressions])[i] = actor.expression;
           }
         }
-        if (changed) {
+        if (next) {
           expressions = next;
           setFaces(next);
         }

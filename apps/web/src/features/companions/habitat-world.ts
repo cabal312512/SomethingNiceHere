@@ -1,3 +1,4 @@
+import { paintStyle, paintClass } from '../../lib/scene-dom';
 import { settleContactDamage } from '../entities/contact-damage';
 import { EntityDamage } from '../entities/damage';
 import {
@@ -779,7 +780,7 @@ export class HabitatWorld {
   private paint(item: Item) {
     this.paintBubble(item);
     if (!item.node) return;
-    item.node.classList.toggle('is-hit', this.time < (item.hitUntil ?? 0));
+    paintClass(item.node, 'is-hit', this.time < (item.hitUntil ?? 0));
     if (item.member?.kind === 'calculator')
       syncCalculatorWeapon(item.node, item.body, this.time, item.body.angle);
     const b = item.body,
@@ -787,7 +788,11 @@ export class HabitatWorld {
         item.type === 'companion' && this.held?.item !== item
           ? Math.max(0.9, Math.min(1.09, 1 - b.vy * 0.00022))
           : 1;
-    item.node.style.transform = `translate3d(${b.x - item.w / 2}px,${b.y - item.h / 2}px,0) rotate(${(b.angle * 180) / Math.PI}deg) scale(${1 / squish},${squish})`;
+    paintStyle(
+      item.node,
+      'transform',
+      `translate3d(${b.x - item.w / 2}px,${b.y - item.h / 2}px,0) rotate(${(b.angle * 180) / Math.PI}deg) scale(${1 / squish},${squish})`,
+    );
   }
   private trick(item: Item) {
     const kind = item.member!.kind,

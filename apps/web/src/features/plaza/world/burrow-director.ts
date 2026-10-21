@@ -17,6 +17,19 @@ import {
 import { driveCompanionRoll } from '../../companions/companion-locomotion.js';
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+// Saved with the existing scene cues so interrupted tracks also stay released after reload.
+const interrupted = { welcome: 110, doorway: 111 } as const;
+type BurrowTrack = keyof typeof interrupted;
+const doorwayItems = new Set(['actor-sprout', 'actor-pebble', 'hatch']);
+const welcomeItems = new Set([
+  'actor-moss',
+  'actor-lantern',
+  'welcome-mushroom',
+  'table',
+  'plate',
+  'left-bench',
+  'right-bench',
+]);
 const lines = {
   zh: ['欢迎！', '！', '谢谢'],
   en: ['Welcome!', '!', 'Thanks.'],
@@ -667,6 +680,7 @@ export class BurrowDirector {
     ctx.restore();
   }
   down(item: CoreItem, x: number, y: number) {
+    this.interact(item);
     if (!item.joint || item.joint.detached) return false;
     this.grip = {
       item,
@@ -737,15 +751,46 @@ export class BurrowDirector {
     this.lastDoorHit = this.host.time;
     this.host.showImpact(hatch, point, speed);
   }
-  isEssential(item: CoreItem) {
-    return ['table', 'plate', 'welcome-mushroom', 'hatch'].includes(item.id);
+  private playing(track: BurrowTrack) {
+    return (
+      this.host.activity === 'playing' &&
+      !this.host.cues.has(interrupted[track])
+    );
+  }
+  private track(item: CoreItem): BurrowTrack | undefined {
+    if (doorwayItems.has(item.id)) return 'doorway';
+    if (welcomeItems.has(item.id)) return 'welcome';
+  }
+  interact(item: CoreItem) {
+    const track = this.track(item);
+    if (track) this.cancel(track);
+  }
+  private cancel(track: BurrowTrack) {
+    if (!this.playing(track)) return;
+    const h = this.host;
+    h.cues.add(interrupted[track]);
+    for (const item of h.items.values()) {
+      if (this.track(item) !== track) continue;
+      if (item.toss) {
+        item.toss = undefined;
+        h.unlock(item);
+        item.body.group = 0;
+      }
+      if (item.orbit) item.orbit.until = h.time;
+      if (item.actor) {
+        item.next = h.time + 2200 + h.random() * 2000;
+        item.until = h.time + 1600;
+        h.expression(item, 'surprised');
+      }
+    }
+    h.changed();
   }
   get controls() {
     const hatch = this.host.items.get('hatch');
     return hatch &&
       this.host.time >= 9500 &&
       this.host.time < 11900 &&
-      this.host.activity === 'playing'
+      this.playing('doorway')
       ? [hatch]
       : [];
   }
@@ -755,23 +800,29 @@ export class BurrowDirector {
     h.guide(item.id, x, y);
   }
   direct() {
+    if (this.playing('welcome')) this.welcome();
+    if (this.playing('doorway')) this.doorway();
+    if (this.host.time > 21000)
+      this.host.finish(
+        this.playing('doorway') ? { pebble: 'disappointed' } : {},
+      );
+  }
+  private welcome() {
     const h = this.host,
       t = h.time,
-      { floor, ceiling } = this.layout,
+      { floor } = this.layout,
       u = this.unit;
     const lantern = h.items.get('actor-lantern'),
       moss = h.items.get('actor-moss'),
-      sprout = h.items.get('actor-sprout'),
-      pebble = h.items.get('actor-pebble'),
       mushroom = h.items.get('welcome-mushroom'),
       plate = h.items.get('plate');
-    if (!lantern || !moss || !sprout || !plate) {
-      h.finish();
+    if (!lantern || !moss || !mushroom || !plate) {
+      this.cancel('welcome');
       return;
     }
     const seat = h.items.get('right-bench');
     if (!seat) {
-      h.finish();
+      this.cancel('welcome');
       return;
     }
     const seatY = seat.body.y - seat.h * 0.45 - lantern.h * 0.38;
@@ -787,24 +838,6 @@ export class BurrowDirector {
           Math.sin(progress * Math.PI) * 32 * u,
       );
     }
-    this.position(
-      sprout,
-      222 + Math.sin(t * 0.0011) * 8,
-      floor - 155 * u + Math.sin(t * 0.0016) * 5,
-    );
-    if (t < 11900)
-      h.expression(
-        sprout,
-        t < 5000
-          ? 'looking'
-          : t < 7200
-            ? 'content'
-            : t < 8500
-              ? 'happy'
-              : t < 9500
-                ? 'wink'
-                : 'glowing',
-      );
     this.cue(100, 2700, () => {
       h.say(lantern, lines[h.locale][0], true);
       h.expression(lantern, 'happy');
@@ -863,13 +896,44 @@ export class BurrowDirector {
     this.cue(103, 7800, () => {
       h.expression(moss, 'scared');
       moss.until = t + 4000;
-      h.expression(sprout, 'happy');
       h.expression(lantern, 'shy');
     });
+    this.cue(112, 9500, () => {
+      h.expression(moss, 'looking');
+    });
+  }
+  private doorway() {
+    const h = this.host,
+      t = h.time,
+      { floor, ceiling } = this.layout,
+      u = this.unit;
+    const sprout = h.items.get('actor-sprout'),
+      pebble = h.items.get('actor-pebble');
+    if (!sprout || !pebble || !h.items.has('hatch')) {
+      this.cancel('doorway');
+      return;
+    }
+    this.position(
+      sprout,
+      222 + Math.sin(t * 0.0011) * 8,
+      floor - 155 * u + Math.sin(t * 0.0016) * 5,
+    );
+    if (t < 11900)
+      h.expression(
+        sprout,
+        t < 5000
+          ? 'looking'
+          : t < 7200
+            ? 'content'
+            : t < 8500
+              ? 'happy'
+              : t < 9500
+                ? 'wink'
+                : 'glowing',
+      );
     this.cue(104, 9500, () => {
       sprout.orbit = { next: t + 18000, until: t + 3000 };
       h.expression(sprout, 'glowing');
-      h.expression(moss, 'looking');
     });
     if (pebble) {
       const doorX =
@@ -900,12 +964,16 @@ export class BurrowDirector {
       if (pebble.body.y > ceiling && t < 13200)
         pebble.body.vy -= h.world.gravity * h.dt; // Interference may bring it inside; the authored walk never teleports it back out.
     }
-    if (t > 21000) h.finish({ pebble: 'disappointed' });
   }
   actor(item: CoreItem) {
     const h = this.host,
       b = item.body;
-    if (!item.actor || h.activity === 'playing' || h.time < item.thrownUntil)
+    const track = this.track(item);
+    if (
+      !item.actor ||
+      (track && this.playing(track)) ||
+      h.time < item.thrownUntil
+    )
       return false;
     const { floor, ceiling, surface } = this.layout;
     if (item.actor === 'pebble') {
