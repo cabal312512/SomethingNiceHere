@@ -90,7 +90,7 @@ test('entrance, garden focus and receipt work without a login screen', async ({
     path: '.cache/previews/garden-desktop.png',
     fullPage: true,
   });
-  await page.getByRole('button', { name: '去看看 · 借我十分钟' }).click();
+  await page.getByRole('button', { name: '去看看 · 活动推荐' }).click();
   await expect(page.locator('.result-body')).not.toBeEmpty();
   await page.getByRole('button', { name: '我去试试', exact: true }).click();
   await expect(page.locator('.focus-timer')).toBeVisible();
@@ -121,7 +121,7 @@ test('clean contributions publish automatically and can be removed by their owne
   page,
 }) => {
   await page.goto('/?place=garden');
-  await page.getByRole('button', { name: '去看看 · 今天捡到了什么' }).click();
+  await page.getByRole('button', { name: '去看看 · 日常分享' }).click();
   await page.getByRole('button', { name: '留下一个', exact: true }).click();
   await page.getByLabel('给它一个小标题').fill('E2E 今天的小发现');
   await page
@@ -156,7 +156,7 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?place=garden');
-  await page.getByRole('button', { name: '去看看 · 今天捡到了什么' }).click();
+  await page.getByRole('button', { name: '去看看 · 日常分享' }).click();
   await expect(page.locator('.result-body')).not.toBeEmpty();
   await page
     .getByRole('button', { name: '放进哪间展厅: 今天很漂亮', exact: true })
@@ -179,7 +179,7 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
   await expect(
     page.getByRole('button', { name: '被温柔对待', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: '去看看 · 快乐补丁' }).click();
+  await page.getByRole('button', { name: '去看看 · 趣味分享' }).click();
   await expect(page.locator('.bug-line')).toBeVisible();
   await expect(page.locator('.patch-recipe')).toHaveCount(0);
   await page
@@ -187,7 +187,7 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .first()
     .click();
   await expect(page.locator('.patch-recipe .result-body')).not.toBeEmpty();
-  await page.getByRole('button', { name: '去看看 · 以后有人会遇见' }).click();
+  await page.getByRole('button', { name: '去看看 · 未来留言' }).click();
   await expect(page.locator('.letter-sheet')).toHaveCount(0);
   await page
     .getByRole('button', { name: '拆开这封信', exact: true })
@@ -210,7 +210,7 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('.active-heading')).toContainText(
-    'Someday, someone',
+    'Future messages',
   );
   await page
     .getByRole('button', { name: 'Open this letter', exact: true })
@@ -413,12 +413,7 @@ test('four languages and constrained viewports keep the outer canvas fixed', asy
     await page.setViewportSize(viewport);
     await page.goto('/?place=garden');
     await expect(page.locator('.garden-grid')).toBeVisible();
-    for (const name of [
-      '借我十分钟',
-      '快乐补丁',
-      '今天捡到了什么',
-      '以后有人会遇见',
-    ]) {
+    for (const name of ['活动推荐', '趣味分享', '日常分享', '未来留言']) {
       if (
         !(await page
           .getByRole('button', { name: `去看看 · ${name}`, exact: true })

@@ -2,10 +2,10 @@ import { reviewLabels } from './review-labels';
 import type { AdminAction } from '@snh/contracts/admin';
 
 export const names = {
-  borrow: '借我十分钟',
-  found: '今天捡到了什么',
-  patch: '快乐补丁',
-  letter: '以后有人会遇见',
+  borrow: '活动推荐',
+  found: '日常分享',
+  patch: '趣味分享',
+  letter: '未来留言',
 };
 
 export const languageNames = {

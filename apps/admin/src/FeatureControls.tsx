@@ -5,6 +5,7 @@ import { Toggle } from './Controls';
 import { useData } from './use-admin-data';
 import { Loading, ErrorMessage } from './AdminUI';
 import type { View } from './admin-types';
+import { names } from './admin-labels';
 
 const groups: {
   title: string;
@@ -36,10 +37,10 @@ const groups: {
   {
     title: '小功能 · 分别控制',
     items: [
-      { id: 'borrow', name: '借我十分钟', hint: '停用此功能的详情卡片。' },
-      { id: 'found', name: '今天捡到了什么', hint: '停用此功能的详情卡片。' },
-      { id: 'patch', name: '快乐补丁', hint: '停用此功能的详情卡片。' },
-      { id: 'letter', name: '以后有人会遇见', hint: '停用此功能的详情卡片。' },
+      { id: 'borrow', name: names.borrow, hint: '停用此功能的详情卡片。' },
+      { id: 'found', name: names.found, hint: '停用此功能的详情卡片。' },
+      { id: 'patch', name: names.patch, hint: '停用此功能的详情卡片。' },
+      { id: 'letter', name: names.letter, hint: '停用此功能的详情卡片。' },
     ],
   },
 ];

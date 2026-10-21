@@ -95,10 +95,10 @@ test('hidden entry, login, review, controls and logout work together', async ({
     ).toBeVisible();
     await admin.getByRole('button', { name: '功能开放', exact: true }).click();
     await admin
-      .getByRole('switch', { name: '以后有人会遇见开放', exact: true })
+      .getByRole('switch', { name: '未来留言开放', exact: true })
       .click();
     await expect(
-      admin.getByRole('switch', { name: '以后有人会遇见开放', exact: true }),
+      admin.getByRole('switch', { name: '未来留言开放', exact: true }),
     ).toHaveAttribute('aria-checked', 'false');
     const blocked = await context.request.post('/api/contributions', {
       headers: userHeaders,
@@ -140,7 +140,7 @@ test('hidden entry, login, review, controls and logout work together', async ({
   }
   await admin.getByRole('button', { name: '退出登录', exact: true }).click();
   await expect(
-    admin.getByRole('heading', { name: '照看一点好事。' }),
+    admin.getByRole('heading', { name: '管理员登录' }),
   ).toBeVisible();
   expect((await context.request.get('/api/admin/items')).status()).toBe(403);
   expect(failures).toEqual([]);
