@@ -21,6 +21,7 @@ import { PocketEmblem } from './PocketEmblem';
 import { OriginIllustration } from './OriginIllustration';
 import './pocket.css';
 import './workspace.css';
+import './workspace-phone.css';
 import type { PocketSnapshot } from './pocket-resource';
 
 export default function Pocket({

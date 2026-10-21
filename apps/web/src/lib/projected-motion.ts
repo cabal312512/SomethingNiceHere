@@ -85,6 +85,7 @@ export function advanceProjectedMotion(
   size: number,
   project: Project,
   restitution = 0.72,
+  onImpact?: (normalSpeed: number) => void,
 ) {
   const start = project(body, size);
   body.x = start.x;
@@ -100,6 +101,15 @@ export function advanceProjectedMotion(
     body.x = hit.point.x;
     body.y = hit.point.y;
     if (!hit.normal) break;
+    onImpact?.(
+      Math.max(
+        0,
+        -(
+          (body.vx + impulse.x) * hit.normal.x +
+          (body.vy + impulse.y) * hit.normal.y
+        ),
+      ),
+    );
     if (reflectMotion(body, hit.normal, restitution, impulse))
       normal = hit.normal;
     remaining *= 1 - hit.fraction;

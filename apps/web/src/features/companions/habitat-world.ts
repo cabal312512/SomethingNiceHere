@@ -1,4 +1,9 @@
 import { EntityDamage } from '../entities/damage';
+import {
+  companionHitWindow,
+  emitCompanionHit,
+  emitCompanionDeath,
+} from './companion-reactions';
 import { paintEntityBuffs } from '../entities/buff-paint';
 import {
   companionAttributes,
@@ -15,7 +20,6 @@ import { syncCalculatorWeapon } from './calculator-weapon';
 import {
   emitCompanionAccent,
   emitCompanionBurst,
-  emitSproutSplash,
   paintCompanionParticles,
   paintSproutOrbit,
   paintSproutDash,
@@ -594,15 +598,20 @@ export class HabitatWorld {
     item.lastHit = this.time;
     this.speak(item, 'hurt');
     item.excursion = undefined;
-    item.node?.classList.add('is-hit');
-    setTimeout(() => item.node?.classList.remove('is-hit'), 180);
+    item.hitUntil = companionHitWindow(this.time).flashUntil;
     if (item.type === 'companion') {
       if (item.member!.kind === 'calculator')
         calculatorReaction(item.body).hit(this.time);
       item.expression = 'hurt';
       item.emoteUntil = this.time + 1100;
-      if (item.member!.kind === 'sprout')
-        this.splash(item.body.x, item.body.y, item.w);
+      const feedback = emitCompanionHit(
+        this.particles,
+        item.member!.kind,
+        { ...item.body, w: item.w, h: item.h, color: item.color },
+        this.time,
+        this.random,
+      );
+      item.hitUntil = feedback.flashUntil;
     }
     const amount = impactDamage(
       speed,
@@ -620,14 +629,11 @@ export class HabitatWorld {
       this.state!.machine!.hp = item.health ?? objectHealth.machine;
       if (item.health === 0) this.pendingMachineExplosion = true;
     }
-    this.spark(p.x, p.y, item.color, 5);
+    if (!item.member) this.spark(p.x, p.y, item.color, 5);
     this.publish();
     this.dirty();
   }
   private pendingBursts = new Set<Item>();
-  private splash(x: number, y: number, size: number) {
-    emitSproutSplash(this.particles, x, y, size, this.random);
-  }
   private pendingBreaks = new Set<Item>();
   private pendingDeaths = new Set<Item>();
   private explodeMachine() {
@@ -756,6 +762,7 @@ export class HabitatWorld {
   private paint(item: Item) {
     this.paintBubble(item);
     if (!item.node) return;
+    item.node.classList.toggle('is-hit', this.time < (item.hitUntil ?? 0));
     if (item.member?.kind === 'calculator')
       syncCalculatorWeapon(item.node, item.body, this.time, item.body.angle);
     const b = item.body,
@@ -907,7 +914,12 @@ export class HabitatWorld {
         this.state!.members = this.state!.members.map((m) =>
           m.id === item.id ? { ...item.member!, hp: 0 } : m,
         );
-        this.spark(item.body.x, item.body.y, item.color, 42);
+        emitCompanionDeath(
+          this.particles,
+          item.member!.kind,
+          { ...item.body, w: item.w, h: item.h, color: item.color },
+          this.random,
+        );
         this.remove(item);
         this.publish();
         this.dirty();

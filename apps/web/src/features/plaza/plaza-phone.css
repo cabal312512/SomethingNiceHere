@@ -1,0 +1,206 @@
+/* Phone cards keep a useful size; the garden scrolls instead of shrinking them. */
+@media (max-width: 600px) {
+  .garden.plaza-stage {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    scroll-padding-block: 16px;
+  }
+  .plaza-grid,
+  .plaza-grid:has(.plaza-preferences) {
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: clamp(218px, 31dvh, 290px) 164px 144px 136px auto;
+    gap: 12px;
+    padding-bottom: 3px;
+  }
+  .plaza-core {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .plaza-stage .plaza-core:has(.core-world),
+  .plaza-core .core-world {
+    touch-action: pan-y;
+  }
+  .plaza-core .core-entity {
+    touch-action: none;
+  }
+  .plaza-journal {
+    grid-area: 2 / 1 / 3 / 2;
+  }
+  .plaza-game {
+    grid-area: 2 / 2 / 3 / 3;
+  }
+  .plaza-small {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .plaza-canvas {
+    grid-area: 4 / 1 / 5 / 2;
+    padding: 12px;
+    gap: 8px;
+  }
+  .plaza-relay {
+    grid-area: 4 / 2 / 5 / 3;
+  }
+  .plaza-settings,
+  .plaza-preferences {
+    grid-area: 5 / 1 / 6 / -1;
+  }
+  .plaza-settings.settings-entrance {
+    height: 68px;
+    padding: 3px;
+  }
+  .settings-entrance .settings-gear-art {
+    width: 74px;
+    height: 60px;
+  }
+  .plaza-canvas h2 {
+    font-size: 14px;
+  }
+  .plaza-canvas .plaza-pending {
+    font-size: 10px;
+    white-space: normal;
+  }
+  .plaza-art-canvas {
+    width: 40%;
+  }
+  .canvas-entry .canvas-entry-heading {
+    padding: 11px 12px 0;
+  }
+  .canvas-entry .canvas-entry-heading h2 {
+    font-size: 14px;
+  }
+  .canvas-entry .canvas-entry-arrow {
+    width: 30px;
+    height: 30px;
+  }
+  .canvas-entry .canvas-entry-scene {
+    inset: 42px -3% 0;
+  }
+  .plaza-card-heading {
+    padding: 12px 12px 0;
+  }
+  .plaza-round-arrow {
+    width: 32px;
+    height: 32px;
+  }
+  .plaza-text-button {
+    width: 32px;
+    height: 30px;
+  }
+  .plaza-relay .plaza-relay-hint {
+    font-size: 11px;
+    line-height: 1.5;
+    padding-bottom: 10px;
+  }
+  .plaza-preferences {
+    min-height: 274px;
+    padding: 14px;
+    border-radius: 21px;
+  }
+  .preferences-topline {
+    font-size: 13px;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: nowrap;
+  }
+  .preferences-heading-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .preferences-language {
+    order: 0;
+    flex-basis: auto;
+    gap: 3px;
+  }
+  .preferences-language a {
+    min-width: 28px;
+    min-height: 30px;
+    font-size: 11px;
+  }
+  .preferences-close {
+    width: 32px;
+    height: 32px;
+    flex: none;
+  }
+  .preferences-content {
+    grid-template-rows: 52px 58px auto;
+    gap: 10px;
+    overflow: visible;
+  }
+  .music-toggle {
+    height: 44px;
+    flex-basis: 40px;
+    width: 40px;
+  }
+  .music-control label {
+    font-size: 12px;
+  }
+  .music-control label span {
+    font-size: 11px;
+  }
+  .music-control input[type='range'] {
+    height: 30px;
+  }
+  .preferences-companions {
+    min-height: 44px;
+    font-size: 12px;
+    padding: 8px 11px;
+    margin: 0;
+  }
+  .preferences-links {
+    gap: 8px;
+  }
+  .preferences-links button {
+    min-height: 42px;
+    padding: 8px;
+    gap: 6px;
+    font-size: 11px;
+    border-radius: 11px;
+  }
+  .preferences-links button > svg {
+    width: 15px;
+    height: 15px;
+  }
+  .preference-symbol {
+    width: 15px;
+    font-size: 16px;
+  }
+  .preferences-contact {
+    min-height: 215px;
+  }
+  .contact-card-content {
+    flex-direction: row;
+    justify-content: center;
+    gap: 18px;
+  }
+  .author-avatar {
+    width: 70px;
+    height: 70px;
+  }
+  .contact-details {
+    text-align: left;
+    min-width: 0;
+  }
+  .contact-details strong {
+    font-size: 14px;
+  }
+  .contact-links {
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .contact-links a {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+  .contact-links svg {
+    width: 20px;
+    height: 20px;
+  }
+  .contact-email {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}

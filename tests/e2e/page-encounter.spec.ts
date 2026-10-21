@@ -2,6 +2,7 @@ import { companionAttributes } from '../../packages/contracts/src/entity-attribu
 import { test, expect } from './fixtures';
 import { seedCoreScene } from './scene-setup';
 import { solidCompanionBounds } from './companion-geometry';
+import { summonCalculator } from './page-world';
 
 for (const width of [1440, 390]) {
   test(`a single test intruder battles only the outside workshop cohort at ${width}`, async ({
@@ -17,19 +18,21 @@ for (const width of [1440, 390]) {
     const layer = page.locator('.page-companions');
     await expect(layer).toHaveAttribute('data-preset', 'welcome');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    const summon = page.getByRole('button', { name: '召来小电', exact: true });
-    await expect(summon).toBeVisible();
-    await summon.click();
-    await summon.click();
+    expect(await summonCalculator(page)).toBe(true);
+    expect(await summonCalculator(page)).toBe(false);
     await page.clock.runFor(900);
     const calc = layer.locator('.page-companion[data-kind="calculator"]');
     await expect(calc).toBeVisible();
     await expect(calc).toHaveCount(1);
-    await expect(layer.locator('[data-kind="sprout"]')).toBeHidden();
+    await expect(
+      layer.locator('.page-companion[data-kind="sprout"]'),
+    ).toBeHidden();
     await expect(
       page.locator('.workshop-actor[data-actor-kind="sprout"]'),
     ).toBeVisible();
-    await page.getByRole('button', { name: '捏一捏', exact: true }).click();
+    await page
+      .getByRole('button', { name: '捏一捏', exact: true })
+      .press('Enter');
     await page.clock.runFor(3500);
     await expect(layer).toHaveAttribute('data-encounter', 'battling');
     await expect(
@@ -61,7 +64,9 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: `.cache/previews/page-encounter-${width}.png`,
     });
-    await page.getByRole('button', { name: '小小世界', exact: true }).click();
+    await page
+      .getByRole('button', { name: '小小世界', exact: true })
+      .press('Enter');
     await page.clock.runFor(800);
     await expect(
       layer.locator('.page-companion[data-kind="sprout"]'),
@@ -81,11 +86,12 @@ test('home intruder waits outside without waking the core actors', async ({
   await seedCoreScene(page, 'meadow');
   const clockStart = Date.now();
   await page.clock.install({ time: clockStart });
-  await page.clock.pauseAt(clockStart + 1000);
   await page.goto('/?place=plaza');
-  const summon = page.getByRole('button', { name: '召来小电', exact: true });
-  await expect(summon).toBeVisible();
-  await summon.click();
+  await expect(
+    page.locator('.page-companions[data-page="plaza"]'),
+  ).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
+  expect(await summonCalculator(page)).toBe(true);
   await page.clock.runFor(1800);
   const home = page.locator('.page-companions[data-page="plaza"]');
   await expect(

@@ -74,6 +74,12 @@
     radial-gradient(ellipse at 8% 90%, #d6ffe544, transparent 65%),
     linear-gradient(130deg, #efffff4d, #d8edff29);
 }
+/* On a phone settings occupy their own row. Desktop keeps the merged card. */
+@media (min-width: 601px) {
+  .plaza-grid:has(.plaza-preferences) > .plaza-canvas {
+    display: none;
+  }
+}
 :is(.scene-switching, .scene-card-switching) .plaza-preferences {
   view-transition-name: plaza-preferences;
 }
@@ -464,6 +470,7 @@
 .dialog.statement-dialog[open] {
   display: grid;
   place-items: center;
+  animation: none;
 }
 .dialog.statement-dialog::backdrop {
   background: #316d8130;
@@ -478,11 +485,32 @@
   padding: 25px 29px 27px;
   border: 1px solid #f3fff6e6;
   border-radius: 24px;
+  background: transparent;
+  border-color: transparent;
+  isolation: isolate;
+  animation: statement-paper-in 0.3s ease both;
+}
+.statement-dialog > .dialog-inner::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid #f3fff6e6;
+  border-radius: inherit;
   background: linear-gradient(130deg, #effbf5f5, #e3f7f6ed 55%, #e7f2f9f5);
   box-shadow:
     inset 0 2px 1px #fff,
     0 20px 75px #28557536;
-  animation: statement-paper-in 0.3s ease both;
+  transition: filter 0.45s ease;
+}
+.statement-dialog:has(.statement-companions[data-activity='photo'])
+  > .dialog-inner::before {
+  filter: brightness(0.81) saturate(0.82);
+}
+.statement-dialog:has(.statement-companions[data-activity='photo'])
+  :is(.dialog-body, .dialog-heading h2) {
+  pointer-events: none;
 }
 .statement-dialog .dialog-heading {
   margin-bottom: 13px;
@@ -705,6 +733,7 @@
   user-select: none;
   cursor: grab;
   will-change: transform;
+  transition: none;
 }
 .statement-companion:active {
   cursor: grabbing;
@@ -835,21 +864,101 @@
     font-size: 8px;
   }
   .statement-dialog > .dialog-inner {
-    width: calc(100% - 76px);
-    max-height: 65dvh;
-    padding: 18px 17px 20px;
+    width: calc(100% - 40px);
+    max-height: 66dvh;
+    padding: 20px;
     border-radius: 20px;
   }
   .statement-dialog .dialog-heading h2 {
-    font-size: 17px;
+    font-size: 18px;
+  }
+  .statement-dialog .dialog-heading {
+    gap: 12px;
+  }
+  .statement-dialog .dialog-heading .icon-button {
+    min-width: 36px;
+    height: 36px;
   }
   .statement-paper {
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .dependency-list > a {
+    min-height: 44px;
   }
   .dependency-list {
     grid-template-columns: 1fr;
   }
   .copyright-rights {
     font-size: 22px;
+  }
+}
+
+/* Behavior switches share a compact column; links retain their own full row. */
+.preferences-behavior {
+  display: grid;
+  gap: 5px;
+  align-content: center;
+  min-width: 0;
+}
+.preferences-behavior .preferences-companions {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 31px;
+}
+.preferences-companions small {
+  display: block;
+  font-size: 9px;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+@media (max-width: 600px) {
+  .preferences-behavior {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .preferences-behavior .preferences-companions {
+    min-height: 58px;
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+  .preferences-behavior .preferences-companions > span {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 601px) {
+  .preferences-content {
+    grid-template-rows: auto minmax(26px, 1fr);
+    gap: 5px 10px;
+  }
+  .preferences-behavior {
+    gap: 3px;
+  }
+  .preferences-behavior .preferences-companions {
+    min-height: 24px;
+    padding: 3px 6px;
+    line-height: 1.15;
+  }
+  .preferences-companions small {
+    margin-top: 1px;
+    font-size: 8px;
+    line-height: 1.1;
+  }
+  .preferences-links button {
+    flex-direction: row;
+    min-height: 26px;
+    padding: 3px 2px;
+    gap: 4px;
+    font-size: 10px;
+  }
+  .preferences-links button > svg {
+    flex: 0 0 13px;
+    width: 13px;
+    height: 13px;
+  }
+  .preferences-links .preference-symbol {
+    font-size: 14px;
+    flex-basis: 13px;
   }
 }

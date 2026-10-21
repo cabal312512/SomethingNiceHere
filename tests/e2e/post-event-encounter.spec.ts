@@ -1,6 +1,7 @@
 import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
 import { test, expect } from './fixtures';
 import { seedPageEvent } from './scene-setup';
+import { summonCalculator } from './page-world';
 
 for (const width of [1440, 390])
   test(`arrival hands off to a real three-versus-one battle at ${width}`, async ({
@@ -13,20 +14,18 @@ for (const width of [1440, 390])
     await seedPageEvent(page, 'bring-a-friend');
     const clockStart = Date.now();
     await page.clock.install({ time: clockStart });
-    await page.clock.pauseAt(clockStart + 1000);
     await page.goto('/?place=canvas');
-    const layer = page.locator('.page-companions'),
-      summon = page.getByRole('button', { name: '召来小电', exact: true });
+    const layer = page.locator('.page-companions');
     await expect(layer).toHaveAttribute('data-event', 'bring-a-friend');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
     await page.clock.runFor(32);
     await expect(layer).toHaveAttribute('data-phase', 'intro');
-    await expect(summon).toBeDisabled();
+    expect(await summonCalculator(page)).toBe(false);
     await page.clock.runFor(17000);
     await expect(layer).toHaveAttribute('data-phase', 'roam');
-    await expect(summon).toBeEnabled();
     const calc = layer.locator('.page-companion[data-kind="calculator"]');
     await expect(calc).toBeHidden();
-    await summon.click();
+    expect(await summonCalculator(page)).toBe(true);
     await page.clock.runFor(3500);
     await expect(calc).toBeVisible();
     await expect(layer).toHaveAttribute('data-encounter', 'battling');

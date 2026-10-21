@@ -47,7 +47,6 @@ export class MusicController {
   private startTimer?: ReturnType<typeof setTimeout>;
   private cancelFade?: () => void;
   private revision = 0;
-  private visible = true;
   private disposed = false;
   private listeners = new Set<() => void>();
   private snapshot: MusicSnapshot;
@@ -58,9 +57,9 @@ export class MusicController {
     private options: MusicOptions = {},
   ) {
     this.snapshot = {
-      enabled: false,
+      enabled: true,
       volume: 0.35,
-      status: track ? 'off' : 'unavailable',
+      status: track ? 'scheduled' : 'unavailable',
     };
   }
   getSnapshot = () => this.snapshot;
@@ -116,23 +115,17 @@ export class MusicController {
       /* Private browsing. */
     }
     this.applyVolume();
-    if (wasEnabled !== this.snapshot.enabled) {
+    if (wasEnabled !== this.snapshot.enabled || this.readyAt === undefined) {
       void this.sync();
       if (this.snapshot.status === 'scheduled') this.resume();
     }
-  }
-  setVisible(visible: boolean) {
-    if (this.visible === visible) return;
-    this.visible = visible;
-    void this.sync();
   }
   resume = () => {
     if (this.snapshot.status === 'waiting') void this.sync();
     else if (
       this.snapshot.status === 'scheduled' &&
       !this.primed &&
-      this.track &&
-      this.visible
+      this.track
     ) {
       // A real gesture can unlock this element silently before the 15-second deadline.
       const channel = this.getChannel(false);
@@ -159,7 +152,6 @@ export class MusicController {
     if (
       this.disposed ||
       !this.snapshot.enabled ||
-      !this.visible ||
       !this.options.interlude ||
       this.interludeActive
     )
@@ -270,7 +262,7 @@ export class MusicController {
       this.publish({ status: 'unavailable' });
       return;
     }
-    if (!this.snapshot.enabled || !this.visible) {
+    if (!this.snapshot.enabled) {
       this.background?.audio.pause();
       this.interlude?.audio.pause();
       if (this.background && !this.initialFadePending) this.background.gain = 1;
@@ -292,7 +284,6 @@ export class MusicController {
         this.disposed ||
         channel !== (isInterlude ? this.interlude : this.background) ||
         isInterlude !== this.interludeActive ||
-        !this.visible ||
         !this.snapshot.enabled
       )
         audio.pause();

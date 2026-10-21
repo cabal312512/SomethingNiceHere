@@ -21,6 +21,7 @@ export function Statements({
     frame = useRef<HTMLDivElement>(null);
   return createPortal(
     <Dialog
+      closeOnBackdrop={false}
       title={t[section]}
       closeLabel={t.dismiss}
       onClose={onClose}

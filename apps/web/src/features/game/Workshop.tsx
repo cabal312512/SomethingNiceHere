@@ -25,6 +25,7 @@ import type { PageCompanionWorld } from '../companions/page-companions/world';
 import type { CompanionKind } from '@snh/contracts/companions';
 import { useGravity } from './use-gravity';
 import './workshop.css';
+import './workshop-phone.css';
 const tools: Tool[] = [
   'hand',
   'knife',
@@ -76,6 +77,9 @@ export default function Workshop({
     [slow, setSlow] = useState(false),
     [automatic, setAutomatic] = useState(false),
     [tab, setTab] = useState<'spawn' | 'surprises' | 'gravity'>('spawn'),
+    [mobilePanel, setMobilePanel] = useState<'scenes' | 'tools' | 'create'>(
+      'scenes',
+    ),
     [material, setMaterial] = useState<Material>('jelly'),
     [shape, setShape] = useState<Shape>('circle'),
     [size, setSize] = useState(64),
@@ -241,7 +245,37 @@ export default function Workshop({
           worldRef={outside}
         />
       )}
-      <aside className="workshop-sidebar">
+      <aside className="workshop-sidebar" data-panel={mobilePanel}>
+        <nav className="workshop-panel-tabs" aria-label={t.title}>
+          {(['scenes', 'tools', 'create'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mobilePanel === id}
+              onClick={() => setMobilePanel(id)}
+            >
+              <WorkshopIcon
+                name={
+                  id === 'tools'
+                    ? tool
+                    : id === 'create'
+                      ? 'automatic'
+                      : 'surprises'
+                }
+                size={17}
+              />
+              {id === 'scenes' ? t.scene : id === 'tools' ? t.tools : t.add}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="workshop-mobile-back"
+            aria-label={t.close}
+            onClick={onClose}
+          >
+            <Icon name="back" size={16} />
+          </button>
+        </nav>
         <section className="workshop-card workshop-scenes" aria-label={t.scene}>
           <header className="workshop-titlebar">
             <span className="workshop-title-mark">

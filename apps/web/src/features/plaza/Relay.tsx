@@ -16,6 +16,7 @@ import { RelayEmblem } from './RelayEmblem';
 import { relayCopy, relayDuration } from './relay-copy';
 import './relay.css';
 import './relay-workspace.css';
+import './relay-phone.css';
 
 export type RelayDraft = {
   ownerId: string | null;

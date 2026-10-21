@@ -30,7 +30,7 @@ for (const width of [1440, 390]) {
       const cast = page.locator('.page-companions');
       await expect(cast).toHaveAttribute('data-event-stage', 'together');
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-      const actor = cast.locator(`[data-kind="${kind}"]`);
+      const actor = cast.locator(`.page-companion[data-kind="${kind}"]`);
       const original = (await actor.boundingBox())!;
       await page.mouse.move(
         original.x + original.width / 2,
@@ -66,8 +66,8 @@ for (const width of [1440, 390]) {
     await expect(cast).toHaveAttribute('data-event-stage', 'first-wait');
     await page.clock.runFor(5700);
     await expect(cast).toHaveAttribute('data-event-stage', 'second-wait');
-    const lamp = cast.locator('[data-kind="lantern"]'),
-      moss = cast.locator('[data-kind="moss"]');
+    const lamp = cast.locator('.page-companion[data-kind="lantern"]'),
+      moss = cast.locator('.page-companion[data-kind="moss"]');
     await expect(lamp).toBeVisible();
     await expect(moss).toBeVisible();
     await page.screenshot({
@@ -129,7 +129,7 @@ for (const width of [1440, 390]) {
     });
     expect(together).toBe(true);
     await page.screenshot({ path: `.cache/previews/quiet-pair-${width}.png` });
-    const fire = cast.locator('[data-kind="ember"]');
+    const fire = cast.locator('.page-companion[data-kind="ember"]');
     await fire.evaluate((el) => {
       (el as HTMLElement).style.pointerEvents = 'auto';
     });
@@ -138,12 +138,15 @@ for (const width of [1440, 390]) {
     await page.mouse.down();
     await page.clock.runFor(64);
     await expect(
-      cast.locator('[data-kind="plum"] svg.companion-art'),
+      cast.locator('.page-companion[data-kind="plum"] svg.companion-art'),
     ).toHaveAttribute('data-expression', 'surprised');
     await page.clock.runFor(1000);
     await page.mouse.up();
     await expect(cast).toHaveAttribute('data-phase', 'roam');
-    await expectGroundRoaming(page, cast.locator('[data-kind="plum"]'));
+    await expectGroundRoaming(
+      page,
+      cast.locator('.page-companion[data-kind="plum"]'),
+    );
   });
 }
 

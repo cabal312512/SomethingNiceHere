@@ -49,12 +49,22 @@ describe('site music timing and statement interlude', () => {
     return audio[0]!;
   }
 
-  it('defaults off and neither requests audio nor starts an interlude while disabled', async () => {
-    player.restore(null);
+  it('honors an explicit disabled preference without requesting audio', async () => {
+    player.restore(JSON.stringify({ enabled: false, volume: 0.35 }));
     await advance(30000);
     player.playInterlude();
     expect(player.getSnapshot().status).toBe('off');
     expect(audio).toHaveLength(0);
+  });
+
+  it('defaults on but retains the initial delay and fade', async () => {
+    player.restore(null);
+    expect(player.getSnapshot().enabled).toBe(true);
+    await advance(14999);
+    expect(audio).toHaveLength(0);
+    await advance(4501);
+    expect(audio[0]!.volume).toBe(0.35);
+    expect(audio[0]!.pause).not.toHaveBeenCalled();
   });
 
   it('waits 15 seconds, fades in once, and keeps the gain when changing the master volume', async () => {
@@ -72,8 +82,6 @@ describe('site music timing and statement interlude', () => {
     expect(background.volume).toBeCloseTo(0.4, 2);
     await advance(2250);
     expect(background.volume).toBe(0.8);
-    player.setVisible(false);
-    player.setVisible(true);
     await advance();
     expect(background.volume).toBe(0.8);
     expect(audio).toHaveLength(1);
@@ -165,8 +173,6 @@ describe('site music timing and statement interlude', () => {
     player.setPreferences({ enabled: true });
     await advance(660);
     audio[1]!.currentTime = 12;
-    player.setVisible(false);
-    player.setVisible(true);
     await advance();
     expect(audio[1]!.currentTime).toBe(12);
     expect(audio[1]!.volume).toBe(0.4);

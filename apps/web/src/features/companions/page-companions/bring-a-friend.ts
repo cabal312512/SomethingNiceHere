@@ -1,6 +1,7 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { PagePoint } from './obstacles';
 import type { AuthoredPageEvent, Frame } from './authored-events';
+import { eventStage } from './event-stage';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ease = (v: number) => {
   const p = clamp(v, 0, 1);
@@ -45,9 +46,13 @@ export class BringAFriend implements AuthoredPageEvent {
       plum = f.actors.find((a) => a.kind === 'plum')!;
     const t = f.time,
       small = f.width < 700,
+      stage = eventStage(f.width, f.height),
       cx = clamp(f.landing.x + f.landing.width * 0.5, 85, f.width - 85),
       ground = Math.max(105, f.landing.y) - ember.body.circle - 1,
-      hover = Math.max(small ? 38 : 65, ground - (small ? 62 : 105)),
+      hover = Math.max(
+        small ? stage.top + leaf.size / 2 : 65,
+        ground - (small ? 62 : 105),
+      ),
       gap = small ? 24 : 43;
     const leafX = mix(-70, cx - 5, t / 3600),
       leafY = mix(42, hover, t / 3600);
@@ -135,10 +140,10 @@ export class BringAFriend implements AuthoredPageEvent {
       if (t < 13400) {
         const points = [
           { x: cx + gap, y: hover - 18 },
-          { x: f.width - 35, y: 35 },
-          { x: f.width - 35, y: f.height - 38 },
-          { x: 35, y: f.height - 38 },
-          { x: 35, y: 35 },
+          { x: f.width - 35, y: stage.top + 35 },
+          { x: f.width - 35, y: stage.bottom - 38 },
+          { x: 35, y: stage.bottom - 38 },
+          { x: 35, y: stage.top + 35 },
           { x: cx - leaf.size * 1.15, y: hover },
         ];
         const progress = clamp((t - 10400) / 3000, 0, 0.999) * 5,

@@ -15,8 +15,6 @@ export const gameProfiles = {
       particles: config.maxParticles,
     },
     tools: config.tools.map(({ id }) => id).concat('spawn'),
-    collisionDamage: true,
-    permanentActors: false,
     bomb: { radius: 17, fuse: 1.45, power: 1, count: 4 },
   },
   entry: {
@@ -27,8 +25,6 @@ export const gameProfiles = {
     maxPixelRatio: 3,
     limits: { entities: 18, bodies: 50, softBodies: 0, particles: 60 },
     tools: ['hand', 'bomb'],
-    collisionDamage: false,
-    permanentActors: true,
     bomb: { radius: 9, fuse: 0.8, power: 0.55, count: 3 },
   },
 };

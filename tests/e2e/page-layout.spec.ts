@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { seedPageEvent } from './scene-setup';
+import { summonCalculator } from './page-world';
 
 for (const width of [1440, 390]) {
   test(`painted companions remain grabbable above controls at ${width}`, async ({
@@ -13,7 +14,7 @@ for (const width of [1440, 390]) {
     await expect(cast).toHaveAttribute('data-event', 'bring-a-friend');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.clock.runFor(3000);
-    const leaf = cast.locator('[data-kind="sprout"]'),
+    const leaf = cast.locator('.page-companion[data-kind="sprout"]'),
       box = (await leaf.boundingBox())!,
       center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await page.evaluate(({ x, y }) => {
@@ -106,13 +107,15 @@ test('workshop actors can be grabbed over scene controls and stop an encounter',
     placed.y + placed.height * 0.6,
   );
   await page.mouse.down();
-  await page.mouse.move(1130, 410);
+  // Stay above the independent physics frame; this checks grabbing over UI,
+  // not dragging through the scene's intentionally solid boundary.
+  await page.mouse.move(1130, 90);
   await page.clock.runFor(32);
   const grabbed = (await leaf.boundingBox())!;
   expect(Math.abs(grabbed.x + grabbed.width / 2 - 1130)).toBeLessThan(10);
   await page.mouse.up();
   await expect(layer).toHaveAttribute('data-preset', 'clay');
-  await page.getByRole('button', { name: '召来小电', exact: true }).click();
+  expect(await summonCalculator(page)).toBe(true);
   await page.clock.runFor(1800);
   await expect(layer).toHaveAttribute('data-encounter', 'battling');
   const body = (await leaf.boundingBox())!;

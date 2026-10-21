@@ -1,6 +1,7 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { PageActor } from './world';
+import { eventStage } from './event-stage';
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, p: number) => a + (b - a) * clamp(p);
 /** Brief airborne strides separated by a real landing pause, rather than a continuous sine wave. */
@@ -114,8 +115,8 @@ export class LanternWalk implements AuthoredPageEvent {
       const phase = (a === lamp ? lampStride : mossStride).lift,
         hop = phase * 1 * a.size * (a === moss ? 0.24 : wait ? 0.32 : 0.65),
         floor = Math.min(
-          f.height - 6 - a.body.circle,
-          f.height - a.size * 0.58,
+          eventStage(f.width, f.height).bottom - 6 - a.body.circle,
+          eventStage(f.width, f.height).bottom - a.size * 0.58,
         ),
         y = floor - hop;
       const outside = x < a.size * 0.58 || x > f.width - a.size * 0.58;

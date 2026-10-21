@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { seedPageEvent } from './scene-setup';
+import { summonCalculator } from './page-world';
 
 for (const width of [1440, 390]) {
   for (const event of ['endless-chase', 'brothers-tug'] as const) {
@@ -24,7 +25,7 @@ for (const width of [1440, 390]) {
       if (event === 'endless-chase') {
         await page.clock.runFor(9000);
         await expect(cast).toHaveAttribute('data-event-stage', 'chasing');
-        const cloud = cast.locator('[data-kind="cloud"]');
+        const cloud = cast.locator('.page-companion[data-kind="cloud"]');
         await cloud.evaluate((el) => {
           (el as HTMLElement).style.pointerEvents = 'auto';
         });
@@ -42,9 +43,7 @@ for (const width of [1440, 390]) {
         await page.clock.runFor(5000);
         expect(await cloud.boundingBox()).not.toEqual(held);
         await expect(cast).toHaveAttribute('data-event-stage', 'released');
-        await expect(
-          page.getByRole('button', { name: '召来小电', exact: true }),
-        ).toBeEnabled();
+        expect(await summonCalculator(page)).toBe(true);
         await page.screenshot({
           path: `.cache/previews/endless-chase-${width}.png`,
         });
@@ -58,7 +57,7 @@ for (const width of [1440, 390]) {
         await expect(cast).toHaveAttribute('data-event-stage', 'whirling');
         for (const kind of ['comet', 'sprout'])
           await expect(
-            cast.locator(`[data-kind="${kind}"] svg`),
+            cast.locator(`.page-companion[data-kind="${kind}"] svg`),
           ).toHaveAttribute('data-expression', 'straining');
         await page.screenshot({
           path: `.cache/previews/brothers-tug-ambush-${width}.png`,
@@ -86,9 +85,13 @@ for (const width of [1440, 390]) {
         });
         await page.clock.runFor(3500);
         await expect(cast).toHaveAttribute('data-phase', 'roam');
-        await expect(cast.locator('[data-kind="tide"]')).toBeVisible();
+        await expect(
+          cast.locator('.page-companion[data-kind="tide"]'),
+        ).toBeVisible();
         for (const kind of ['pebble', 'comet', 'sprout'])
-          await expect(cast.locator(`[data-kind="${kind}"]`)).toBeHidden();
+          await expect(
+            cast.locator(`.page-companion[data-kind="${kind}"]`),
+          ).toBeHidden();
         await page.screenshot({
           path: `.cache/previews/brothers-tug-ended-${width}.png`,
         });
@@ -126,7 +129,12 @@ for (const width of [1440, 390]) {
     const cast = page.locator('.page-companions');
     await expect(cast).toBeVisible();
     await expect(cast).toHaveAttribute('data-page', 'canvas');
-    await expect(cast.locator('.page-companion')).toHaveCount(4);
+    await expect(
+      cast.locator('.page-companion:not([data-kind="calculator"])'),
+    ).toHaveCount(4);
+    await expect(
+      cast.locator('.page-companion[data-kind="calculator"]'),
+    ).toBeHidden();
     await page.clock.install();
     await page.clock.runFor(3000);
     await page.screenshot({

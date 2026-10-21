@@ -21,7 +21,7 @@ for (const width of [1440, 390]) {
     await page.clock.install();
     await page.goto('/?place=canvas');
     const cast = page.locator('.page-companions');
-    const calc = cast.locator('[data-kind="calculator"].page-companion');
+    const calc = cast.locator('.page-companion[data-kind="calculator"]');
     const weapon = calc.locator('.calculator-weapon');
     await expect(cast).toHaveAttribute('data-event', 'calculator-ambush');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -86,10 +86,9 @@ for (const width of [1440, 390]) {
     await page.clock.runFor(32);
     await expect(cast).toHaveAttribute('data-event-stage', 'surprised');
     for (const kind of ['sprout', 'comet', 'calculator'])
-      await expect(cast.locator(`[data-kind="${kind}"] svg`)).toHaveAttribute(
-        'data-expression',
-        'surprised',
-      );
+      await expect(
+        cast.locator(`.page-companion[data-kind="${kind}"] svg`),
+      ).toHaveAttribute('data-expression', 'surprised');
     await page.clock.runFor(1100);
     await page.mouse.up();
     await expect(cast).toHaveAttribute('data-phase', 'roam');
@@ -119,7 +118,7 @@ for (const kind of ['sprout', 'comet', 'pebble']) {
     await expect(cast).toHaveAttribute('data-event', 'brothers-tug');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.clock.runFor(7200);
-    const person = cast.locator(`[data-kind="${kind}"]`);
+    const person = cast.locator(`.page-companion[data-kind="${kind}"]`);
     await person.evaluate((el) => {
       (el as HTMLElement).style.pointerEvents = 'auto';
     });
@@ -129,15 +128,16 @@ for (const kind of ['sprout', 'comet', 'pebble']) {
     await page.clock.runFor(32);
     await expect(cast).toHaveAttribute('data-event-stage', 'surprised');
     for (const name of ['sprout', 'comet', 'pebble'])
-      await expect(cast.locator(`[data-kind="${name}"] svg`)).toHaveAttribute(
-        'data-expression',
-        'surprised',
-      );
+      await expect(
+        cast.locator(`.page-companion[data-kind="${name}"] svg`),
+      ).toHaveAttribute('data-expression', 'surprised');
     await page.clock.runFor(1100);
     await page.mouse.up();
     await page.clock.runFor(4500);
     await expect(cast).toHaveAttribute('data-phase', 'roam');
     for (const name of ['sprout', 'comet', 'pebble'])
-      await expect(cast.locator(`[data-kind="${name}"]`)).toBeVisible();
+      await expect(
+        cast.locator(`.page-companion[data-kind="${name}"]`),
+      ).toBeVisible();
   });
 }

@@ -1,3 +1,4 @@
+import { StatementActivities } from './statement-activities';
 import {
   collectibleCompanionKinds,
   companionSize,
@@ -28,11 +29,17 @@ import {
   PageCardGeometry,
   walksOnCardTops,
 } from '../companions/page-companions/card-geometry';
+export const statementCompanionKinds: readonly CompanionKind[] = [
+  ...collectibleCompanionKinds,
+  'calculator',
+];
 export type RainActor = {
   kind: CompanionKind;
   body: Body;
   size: number;
   spawned: boolean;
+  anchor?: PhysicsPoint;
+  recoilUntil?: number;
   next: number;
   flight?: SproutExcursion;
   cloud?: CloudMotion;
@@ -57,6 +64,8 @@ type Grip = {
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 /** A small adapter over the workshop's physics and shared companion behaviours. */
 export class CompanionRain {
+  readonly activities: StatementActivities;
+  private readonly hasCalculator: boolean;
   readonly world = new Physics.World(1, 1);
   readonly actors: RainActor[];
   readonly particles: CompanionParticle[] = [];
@@ -71,10 +80,12 @@ export class CompanionRain {
   gatheringAction: 'jump' | 'accent' = 'accent';
   time = 0;
   constructor(private random = Math.random) {
+    this.activities = new StatementActivities(random);
+    this.hasCalculator = random() < 0.75;
     this.world.gravity = 640;
     this.world.ceiling = -300;
     this.world.floorInset = -250;
-    this.actors = collectibleCompanionKinds.map((kind, index) => ({
+    this.actors = statementCompanionKinds.map((kind, index) => ({
       kind,
       body: Physics.Body.circle(0, -100, companionSize(kind, 25), {
         bounce: 0.58,
@@ -118,6 +129,7 @@ export class CompanionRain {
           r = b.circle;
         if (
           walksOnCardTops(actor.kind) &&
+          !this.activities.controlled.has(actor.kind) &&
           b.x + r > frame.x &&
           b.x - r < frame.x + frame.width &&
           b.y + r > frame.y &&
@@ -138,7 +150,19 @@ export class CompanionRain {
       if (this.time - grip.movedAt > 80) grip.velocity = { x: 0, y: 0 };
     }
     const frame = this.frame;
-    if (this.time >= this.nextGathering) {
+    if (this.activities.needsInitialPhoto(this.time))
+      for (const id of this.grips.keys()) this.release(id, true);
+    this.activities.step({
+      actors: this.actors,
+      width: this.width,
+      height: this.height,
+      time: this.time,
+      dt,
+      held: this.grips.size > 0,
+      gravity: this.world.gravity,
+      particles: this.particles,
+    });
+    if (!this.activities.kind && this.time >= this.nextGathering) {
       this.gathering++;
       this.gatheringAction = this.gathering % 2 ? 'jump' : 'accent';
       this.nextGathering = this.time + 6500 + this.random() * 3500;
@@ -149,7 +173,12 @@ export class CompanionRain {
         'glowing',
       ];
       for (const [index, actor] of this.actors.entries()) {
-        if (!actor.spawned || actor.cloud?.mode === 'sleep') continue;
+        if (
+          !actor.spawned ||
+          actor.kind === 'calculator' ||
+          actor.cloud?.mode === 'sleep'
+        )
+          continue;
         actor.reaction =
           expressions[(index + this.gathering) % expressions.length]!;
         actor.reactionUntil = this.time + 1700;
@@ -165,14 +194,27 @@ export class CompanionRain {
     }
     for (const [index, actor] of this.actors.entries()) {
       const b = actor.body;
-      if (!actor.spawned && this.time >= 100 + index * 290) {
+      if (
+        !actor.spawned &&
+        (actor.kind !== 'calculator' || this.hasCalculator) &&
+        this.time >= 100 + index * 290
+      ) {
         actor.spawned = true;
         b.x =
           this.width / 2 +
           (this.random() - 0.5) * Math.min(170, this.width * 0.4);
         b.y = -actor.size;
-        b.vx = (this.random() - 0.5) * 230;
-        b.omega = (this.random() - 0.5) * 3;
+        if (actor.kind === 'calculator') {
+          const margin = actor.size * 0.7,
+            side = Math.floor(this.random() * 2);
+          const band = Math.min(this.width * 0.18, 150);
+          const inset = margin + this.random() * Math.max(0, band - margin);
+          b.x = side === 0 ? inset : this.width - inset;
+          b.y = margin + this.random() * (this.height - margin * 2);
+          actor.anchor = { x: b.x, y: b.y };
+        }
+        b.vx = actor.kind === 'calculator' ? 0 : (this.random() - 0.5) * 230;
+        b.omega = actor.kind === 'calculator' ? 0 : (this.random() - 0.5) * 3;
         b.sync();
         this.world.add(b);
       }
@@ -188,6 +230,20 @@ export class CompanionRain {
         actor.flight = undefined;
       }
       if ([...this.grips.values()].some((grip) => grip.body === b)) continue;
+      if (this.activities.controlled.has(actor.kind)) continue;
+      if (actor.kind === 'calculator') {
+        actor.anchor ??= { x: b.x, y: b.y };
+        const anchor = actor.anchor,
+          blend = 1 - Math.exp(-dt * 5);
+        b.vx += ((anchor.x - b.x) * 5 - b.vx) * blend;
+        b.vy += ((anchor.y - b.y) * 5 - b.vy) * blend;
+        b.vy -= this.world.gravity * dt;
+        b.omega += (-b.angle * 8 - b.omega * 4) * dt;
+        b.wake();
+        actor.flying = true;
+        actor.expression = 'unimpressed';
+        continue;
+      }
       actor.flying = false;
       actor.expression = 'idle';
       if (actor.kind === 'comet' && this.time > 4000) {
@@ -286,13 +342,47 @@ export class CompanionRain {
         if (
           actor.spawned &&
           walksOnCardTops(actor.kind) &&
+          !this.activities.controlled.has(actor.kind) &&
           ![...this.grips.values()].some((grip) => grip.body === actor.body)
         )
           this.cards.land(actor.body);
       for (const grip of this.grips.values()) pinRigidBody(grip);
     }
+    this.activities.applyPoses(this.actors);
+    const calculator = this.actors.find((a) => a.kind === 'calculator');
+    if (
+      calculator?.spawned &&
+      !this.activities.controlled.has('calculator') &&
+      ![...this.grips.values()].some((g) => g.body === calculator.body) &&
+      this.time >= (calculator.recoilUntil ?? 0)
+    ) {
+      if (calculator.recoilUntil) {
+        calculator.anchor = {
+          x: clamp(
+            calculator.body.x,
+            calculator.size / 2,
+            this.width - calculator.size / 2,
+          ),
+          y: clamp(
+            calculator.body.y,
+            calculator.size / 2,
+            this.height - calculator.size / 2,
+          ),
+        };
+        calculator.recoilUntil = undefined;
+      }
+      if (calculator.anchor)
+        Object.assign(calculator.body, calculator.anchor, {
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          omega: 0,
+        });
+      calculator.body.sync();
+    }
   }
   grab(pointer: number, kind: CompanionKind, point: PhysicsPoint) {
+    if (!this.activities.interrupt(this.actors, this.time)) return false;
     const actor = this.actors.find((a) => a.kind === kind)!;
     if (
       !actor.spawned ||
@@ -318,6 +408,7 @@ export class CompanionRain {
     actor.reaction = 'surprised';
     actor.reactionUntil = this.time + 1200;
     if (actor.cloud) wakeCloud(actor.cloud, this.time);
+    return true;
   }
   move(pointer: number, point: PhysicsPoint, elapsed: number) {
     const grip = this.grips.get(pointer);
@@ -334,6 +425,12 @@ export class CompanionRain {
     };
     pinRigidBody(grip);
   }
+  dispose() {
+    this.activities.dispose();
+    this.grips.clear();
+    this.world.clear();
+    this.particles.length = 0;
+  }
   release(pointer: number, cancelled = false) {
     const grip = this.grips.get(pointer);
     if (!grip) return;
@@ -341,6 +438,8 @@ export class CompanionRain {
     pinRigidBody(grip);
     this.grips.delete(pointer);
     const actor = this.actors.find((a) => a.body === grip.body)!;
+    if (actor.kind === 'calculator')
+      actor.anchor = { x: actor.body.x, y: actor.body.y };
     actor.reaction = 'happy';
     actor.reactionUntil = this.time + 1400;
   }

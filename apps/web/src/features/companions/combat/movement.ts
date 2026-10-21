@@ -6,6 +6,7 @@ import type { CombatKind } from './model';
 type MovementSpace = {
   width: number;
   height: number;
+  onBoundaryImpact?: (actor: Combatant, normalSpeed: number) => void;
   project(point: CombatPoint, size: number, kind?: CombatKind): CombatPoint;
 };
 const restitution = 0.78;
@@ -40,7 +41,7 @@ export function viewportContact(
 export function reboundCombatEdges(
   self: Combatant,
   impulse: CombatPoint,
-  space: Pick<MovementSpace, 'width' | 'height'>,
+  space: Pick<MovementSpace, 'width' | 'height' | 'onBoundaryImpact'>,
 ) {
   const c = self.contact ?? boxContact;
   let bounced = false;
@@ -59,6 +60,7 @@ export function reboundCombatEdges(
     const velocity = axis === 'x' ? 'vx' : 'vy',
       speed = self[velocity] + impulse[axis];
     if ((self[axis] <= min && speed < 0) || (self[axis] >= max && speed > 0)) {
+      space.onBoundaryImpact?.(self, Math.abs(speed));
       self[velocity] *= -restitution;
       impulse[axis] *= -restitution;
       bounced = true;
@@ -99,5 +101,6 @@ export function advanceCombatMotion(
       );
     },
     restitution,
+    (speed) => space.onBoundaryImpact?.(self, speed),
   );
 }

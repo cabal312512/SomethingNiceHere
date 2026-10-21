@@ -1,6 +1,7 @@
 import { steerCloud, wakeCloud } from '../cloud-behavior';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { CompanionKind } from '@snh/contracts/companions';
+import { eventStage } from './event-stage';
 // Contact coordinates follow the shared 100 × 110 artwork: cloud crown y=28,
 // sprout bottom y=95. Account for the SVG's vertical padding, not its box edges.
 export function cloudSeatOffset(cloudSize: number, riderSize: number) {
@@ -67,7 +68,11 @@ export class CloudPatrol implements AuthoredPageEvent {
       cloud.cloud.until = Infinity;
     }
     const [rx, ry] = route[this.waypoint]!;
-    const target = f.project({ x: f.width * rx, y: f.height * ry }, envelope);
+    const stage = eventStage(f.width, f.height);
+    const target = f.project(
+      { x: f.width * rx, y: stage.top + stage.height * ry },
+      envelope,
+    );
     if (
       Math.hypot(target.x - cloud.body.x, target.y - cloud.body.y) <
       Math.max(12, cloud.size * 0.35)

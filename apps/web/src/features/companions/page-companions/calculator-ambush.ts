@@ -3,6 +3,7 @@ import { CombatSession } from '../combat/session';
 import { combatId, type Combatant } from '../combat/model';
 import { paintCompanionCombat } from '../companion-combat-paint';
 import type { AuthoredPageEvent, Frame } from './authored-events';
+import { eventStage } from './event-stage';
 /** Only the entrance is authored. Once provoked, each fighter runs its own brain. */
 export class CalculatorAmbush implements AuthoredPageEvent {
   dispose() {
@@ -64,13 +65,14 @@ export class CalculatorAmbush implements AuthoredPageEvent {
     leaf.visible = star.visible = true;
     calc.visible = f.time >= 2700;
     if (f.time < 4600) {
+      const stage = eventStage(f.width, f.height);
       this.stage =
         f.time < 2700 ? 'chatting' : f.time < 4050 ? 'arrival' : 'surprised';
       const surprised = f.time >= 4050;
       f.pose(
         leaf,
         f.width * 0.2,
-        f.height * 0.22 + Math.sin(f.time * 0.002) * 5,
+        stage.top + stage.height * 0.22 + Math.sin(f.time * 0.002) * 5,
         surprised
           ? 'surprised'
           : Math.floor(f.time / 700) % 2
@@ -80,7 +82,7 @@ export class CalculatorAmbush implements AuthoredPageEvent {
       f.pose(
         star,
         f.width * 0.32,
-        f.height * 0.18 + Math.sin(f.time * 0.003 + 1) * 6,
+        stage.top + stage.height * 0.18 + Math.sin(f.time * 0.003 + 1) * 6,
         surprised
           ? 'surprised'
           : Math.floor(f.time / 900) % 2
@@ -96,7 +98,7 @@ export class CalculatorAmbush implements AuthoredPageEvent {
           f.width +
             calc.size * 1.5 +
             (f.width * 0.73 - f.width - calc.size * 1.5) * e,
-          f.height * 0.78 - e * f.height * 0.16,
+          stage.top + stage.height * (0.78 - e * 0.16),
           'unimpressed',
         );
         this.combat.calculators.unit({

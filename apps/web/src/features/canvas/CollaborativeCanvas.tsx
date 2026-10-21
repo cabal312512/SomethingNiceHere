@@ -18,6 +18,7 @@ import { CanvasArtPreview } from './CanvasArtPreview';
 import { CanvasEmblem } from './CanvasEmblem';
 import { useCanvasRoom } from './use-canvas-room';
 import './canvas.css';
+import './canvas-phone.css';
 const basic = [
   'ink',
   'pencil',

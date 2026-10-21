@@ -17,6 +17,7 @@ export type BattleSpace = {
   width: number;
   height: number;
   held?: string;
+  onBoundaryImpact?: (actor: Combatant, normalSpeed: number) => void;
   externallyMoved?: ReadonlySet<string>;
   objects?: readonly CombatObject[];
   navigate?(

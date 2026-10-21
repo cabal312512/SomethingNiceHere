@@ -11,6 +11,7 @@ import { SettingsArea } from '../settings/SettingsArea';
 import './plaza.css';
 import './relay-entry.css';
 import './small-entry.css';
+import './plaza-phone.css';
 import { JournalEntry } from '../journal/JournalEntry';
 import { CoreWorld } from './world/CoreWorld';
 import type { CoreMemory, CoreWorld as World } from './world/core-world';

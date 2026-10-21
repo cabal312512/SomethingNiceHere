@@ -1,0 +1,183 @@
+@media (max-width: 700px) {
+  .journal-layout {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 50px auto auto auto auto auto;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+  .j-header {
+    grid-area: 1 / 1;
+    max-width: none;
+  }
+  .j-wordmark.j-card {
+    max-width: none;
+  }
+  .j-wordmark .j-return {
+    min-height: 34px;
+    padding-inline: 10px;
+    font-size: 11px !important;
+  }
+  .j-feeling {
+    grid-area: 2 / 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 94px minmax(0, 1fr);
+    gap: 8px 12px;
+    padding: 14px;
+  }
+  .j-feeling .j-card-label {
+    grid-column: 1 / -1;
+  }
+  .j-feeling .j-orb {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    min-height: 100px;
+  }
+  .j-feeling .j-mood-picker {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    align-self: end;
+  }
+  .j-mood-picker button {
+    min-width: 0;
+    min-height: 34px;
+    padding: 0;
+  }
+  .j-mood-picker .j-mood-face {
+    width: 100%;
+    height: auto;
+    max-width: 30px;
+  }
+  .j-feeling .j-weather {
+    grid-column: 2;
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    align-self: start;
+  }
+  .j-weather button {
+    min-height: 34px;
+    padding: 4px 0;
+  }
+  .j-weather button svg {
+    width: 20px;
+  }
+  .j-feeling .j-charge {
+    grid-column: 1 / -1;
+  }
+  .j-card-label h2 {
+    font-size: 14px;
+  }
+  .j-card-label > span {
+    font-size: 10px;
+  }
+  .j-moments {
+    grid-area: 3 / 1;
+    min-height: 0;
+    padding: 14px;
+    gap: 12px;
+  }
+  .j-moments .j-activities {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .j-activities button {
+    min-height: 56px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 2px;
+  }
+  .j-activities button span {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .j-note textarea {
+    min-height: 84px;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .j-board-card {
+    grid-area: 4 / 1;
+    min-height: 465px;
+    padding: 14px;
+  }
+  .j-creative-toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  .j-creative-toolbar button {
+    width: 33px;
+    height: 34px;
+  }
+  .j-tool-options {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .j-stamp-tray {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .j-stamp-tray button {
+    flex: 0 0 32px;
+    min-height: 34px;
+  }
+  .j-memory {
+    grid-area: 5 / 1;
+    min-height: 244px;
+    margin-inline: 10px;
+  }
+  .j-memory small {
+    font-size: 9px;
+  }
+  .j-memory-foot > span {
+    font-size: 10px;
+  }
+  .j-memory-foot > button {
+    min-height: 34px;
+    font-size: 11px;
+  }
+  .j-memory-open,
+  .j-memory-open button,
+  .j-memory-open a {
+    font-size: 11px;
+  }
+  .j-calendar {
+    grid-area: 6 / 1;
+    min-height: 350px;
+  }
+  .j-calendar .j-days {
+    gap: 5px;
+  }
+  .j-calendar .j-days > button {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .j-month-nav button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 360px) {
+  .j-feeling {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 7px;
+    padding: 12px;
+  }
+  .j-mood-picker button,
+  .j-weather button {
+    min-height: 30px;
+  }
+  .j-creative-toolbar button {
+    width: 31px;
+    height: 32px;
+  }
+  .j-board-head-actions .j-save {
+    font-size: 10px !important;
+  }
+}

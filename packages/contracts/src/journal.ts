@@ -230,8 +230,8 @@ export type JournalView = {
   writable: boolean;
 };
 export const emptyJournal = (): JournalData => ({
-  mood: 'okay',
-  energy: 60,
+  mood: 'calm',
+  energy: 100,
   energyMode: 'continuous',
   weather: 'sun',
   activities: [],

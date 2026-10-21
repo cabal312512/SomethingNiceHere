@@ -13,6 +13,36 @@ function geometry() {
   return g;
 }
 describe('page card collision policy', () => {
+  it('keeps a pair on the same moving card without rerolling its seat during tab transitions', () => {
+    const g = geometry(),
+      support = {};
+    const surfaces = [
+      { ...card, identity: support },
+      { x: 450, y: 350, width: 380, height: 250, identity: {} },
+    ];
+    g.resize(900, 700, surfaces);
+    const random = () => 0.1;
+    let seat = g.pairSeat(100, 60, random);
+    expect(seat.support).toBe(support);
+    const start = seat.x;
+    for (let n = 1; n <= 40; n++) {
+      g.resize(900, 700, [
+        { ...surfaces[0]!, x: card.x + n, y: card.y - n },
+        surfaces[1]!,
+      ]);
+      seat = g.pairSeat(
+        100,
+        60,
+        () => {
+          throw new Error('seat must not reroll');
+        },
+        seat,
+      );
+      expect(seat.support).toBe(support);
+      expect(seat.x).toBeCloseTo(start + n);
+      expect(seat.y).toBe(card.y - n);
+    }
+  });
   it('does not report support while a short hop is still lifting off', () => {
     const g = geometry(),
       b = Physics.Body.circle(500, 700 - 6 - 20, 20);

@@ -1,3 +1,9 @@
+import {
+  traceProjectedTravel,
+  reflectMotion,
+} from '../../../lib/projected-motion';
+import { EntityDamage, type EntityLife } from '../../entities/damage';
+import { ContactDamage } from '../../entities/contact-damage';
 import { hoverCalculator } from '../calculator-behavior';
 import { calculatorReaction } from '../calculator-reaction';
 import { Physics, type Body } from '../../game/core/physics.js';
@@ -49,6 +55,9 @@ import {
 } from '../companion-effects';
 import { PageEncounter, type EncounterFrame } from './page-encounter';
 import type { CompanionContact } from '../companion-contact';
+import type { PageSpeech } from './page-speech';
+import { emitCompanionHit, emitCompanionDeath } from '../companion-reactions';
+import { clearCalculatorWeapon } from '../calculator-weapon';
 export const workshopPageCast = [
   'sprout',
   'cloud',
@@ -77,9 +86,11 @@ export type PageActor = {
   cloud?: CloudMotion;
   hitUntil?: number;
   contact?: CompanionContact;
+  speech?: PageSpeech;
 };
 type Grip = {
   body: Body;
+  pointer: PagePoint;
   target: {
     x: number;
     y: number;
@@ -99,6 +110,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const cardFlightGroup = 913;
 /** Shared page actors, interaction and rendering; authored scripts own only direction. */
 export class PageCompanionWorld {
+  readonly vitality: EntityDamage;
+  private contacts: ContactDamage;
   readonly physics = new Physics.World(1, 1);
   readonly actors: PageActor[];
   readonly particles: CompanionParticle[] = [];
@@ -186,6 +199,9 @@ export class PageCompanionWorld {
     if (mode === 'shared') this.script = createPageEvent(event);
     if (mode !== 'shared' || pageEncounterEvents.includes(event))
       this.encounter = new PageEncounter(mode !== 'shared');
+    this.vitality = this.encounter?.vitality ?? new EntityDamage();
+    this.contacts =
+      this.encounter?.contacts ?? new ContactDamage(this.vitality);
     if (mode !== 'shared') this.phase = 'roam';
     this.physics.gravity = 680;
     this.physics.ceiling = 4;
@@ -214,6 +230,9 @@ export class PageCompanionWorld {
       reactionUntil: 0,
       cloud: kind === 'cloud' ? cloudMotion(-90, 50) : undefined,
     }));
+    for (const a of this.actors) this.vitality.ensure(a.kind, a.kind);
+    if (mode !== 'shared')
+      this.vitality.statuses.grantInvulnerability('sprout', 'page-resident');
     const ensemble: readonly CompanionKind[] = pageEventCasts[event];
     this.performanceActors = this.actors.filter((a) =>
       ensemble.includes(a.kind),
@@ -259,7 +278,7 @@ export class PageCompanionWorld {
     this.physics.resize(width, height);
     this.cards.resize(width, height, surfaces);
     this.landing = surfaces
-      .filter((s) => !s.blocked)
+      .filter((s) => !s.blocked && s.y >= 100 && s.y < height - 35)
       .sort((a, b) => b.width * b.height - a.width * a.height)[0] ?? {
       x: width * 0.2,
       y: height * 0.4,
@@ -269,7 +288,7 @@ export class PageCompanionWorld {
     const baseSize = width < 700 ? 31 : clamp(width * 0.035, 43, 58);
     for (const actor of this.actors) {
       const size = companionSize(actor.kind, baseSize);
-      actor.body.scale(size / actor.size);
+      if (size !== actor.size) actor.body.scale(size / actor.size);
       actor.size = size;
       if (changed && this.phase !== 'intro') {
         actor.body.x = clamp(actor.body.x, size, width - size);
@@ -285,12 +304,28 @@ export class PageCompanionWorld {
   }
   resetHome() {
     this.release(true);
+    this.encounter?.interrupt(this.encounterFrame(0));
     for (const actor of this.actors) {
-      if (actor.kind !== 'sprout') continue;
       actor.visible = false;
       this.physics.remove(actor.body);
     }
     this.particles.length = 0;
+  }
+  adoptHomeCalculator(from: PagePoint, life: EntityLife) {
+    const actor = this.actors.find((a) => a.kind === 'calculator');
+    if (!actor?.visible) return;
+    this.vitality.bind('calculator', life, {
+      maxHp: life.maxHp,
+      defense: life.defense,
+      kind: 'calculator',
+    });
+    emitCompanionTransfer(
+      this.particles,
+      from,
+      actor.body,
+      actor.size,
+      'cloud',
+    );
   }
   enterHome(from: PagePoint) {
     const actor = this.actors[0]!;
@@ -388,11 +423,61 @@ export class PageCompanionWorld {
           passesGacha,
           actor.kind,
           true,
+          (speed) => this.contactHit(actor, speed),
         )
       ) {
         if (actor.kind === 'comet') this.comet.interrupt(actor.body);
       }
     }
+  }
+  private hurtByContact(
+    actor: PageActor,
+    speed: number,
+    point: PagePoint = actor.body,
+  ) {
+    if (this.phase === 'intro' || !actor.visible) return 0;
+    const applied = this.contacts.hit(
+      actor.kind,
+      speed,
+      this.time,
+      actor.size / 48,
+    );
+    if (!applied) return 0;
+    const feedback = emitCompanionHit(
+      this.particles,
+      actor.kind,
+      { ...point, w: actor.size, h: actor.size },
+      this.time,
+      this.random,
+    );
+    actor.hitUntil = Math.max(actor.hitUntil ?? 0, feedback.flashUntil);
+    actor.expression = 'hurt';
+    actor.reactionUntil = feedback.hurtUntil;
+    return applied;
+  }
+  private contactHit(actor: PageActor, speed: number) {
+    if (!this.hurtByContact(actor, speed)) return;
+    if (!this.vitality.alive(actor.kind)) {
+      if (this.encounter) this.encounter.retire(actor, this.encounterFrame(0));
+      else this.retire(actor);
+    }
+  }
+  private retire(actor: PageActor) {
+    if (!actor.visible) return;
+    actor.visible = false;
+    actor.hitUntil = 0;
+    actor.speech = undefined;
+    actor.plan = undefined;
+    clearCalculatorWeapon(actor.body);
+    // A dead body must not be pinned back to the raw pointer beyond the edge.
+    if (this.grip?.body === actor.body) this.grip = undefined;
+    this.physics.remove(actor.body);
+    emitCompanionDeath(
+      this.particles,
+      actor.kind,
+      { ...actor.body, w: actor.size, h: actor.size },
+      this.random,
+    );
   }
   configureWorkshop(
     roster: WorkshopCompanionRoster,
@@ -405,6 +490,9 @@ export class PageCompanionWorld {
   ) {
     this.release(true);
     this.encounter?.resetCohort(this.actors);
+    this.contacts.clear();
+    for (const a of this.actors) this.vitality.ensure(a.kind, a.kind);
+    this.vitality.statuses.grantInvulnerability('sprout', 'page-resident');
     this.particles.length = 0;
     this.locateInside = locateInside;
     this.transferFollowers = [];
@@ -749,6 +837,8 @@ export class PageCompanionWorld {
     const elapsed = Math.max(0, Math.min(0.25, dt));
     dt = Math.min(0.04, elapsed);
     this.time += elapsed * 1000;
+    for (const actor of this.actors)
+      if (actor.hitUntil && actor.hitUntil <= this.time) actor.hitUntil = 0;
     this.activeRopes.clear();
     if (this.phase === 'intro' && this.script) {
       this.script.step({
@@ -764,8 +854,8 @@ export class PageCompanionWorld {
         particles: this.particles,
         random: this.random,
         randomPosition: (size) => this.randomPosition(size),
-        pairSeat: (span, height) =>
-          this.cards.pairSeat(span, height, this.random),
+        pairSeat: (span, height, previous) =>
+          this.cards.pairSeat(span, height, this.random, previous),
         project: (point, size, kind) => this.safe(point, size, kind),
         navigate: (identity, from, goal, size, kind) =>
           this.navigate(identity, from, goal, size, kind),
@@ -797,6 +887,13 @@ export class PageCompanionWorld {
           rope.step(from, passenger.body, 0, length, dt, this.height, {
             pinnedPassenger: true,
           });
+        },
+        defeat: (actor) => {
+          const life = this.vitality.get(actor.kind);
+          if (life) life.hp = 0;
+          actor.visible = false;
+          this.physics.remove(actor.body);
+          if (this.grip?.body === actor.body) this.release(true);
         },
       });
       if (this.grip) pinRigidBody(this.grip);
@@ -902,6 +999,10 @@ export class PageCompanionWorld {
     if (this.particles.length > 180)
       this.particles.splice(0, this.particles.length - 180);
   }
+  pointerNear(point: PagePoint) {
+    if (this.phase === 'intro' && !this.grip)
+      this.script?.pointer?.(point, this.time, false);
+  }
   grab(
     kind: CompanionKind,
     point: {
@@ -910,7 +1011,12 @@ export class PageCompanionWorld {
     },
   ) {
     const actor = this.actors.find((i) => i.kind === kind);
-    if (!actor?.visible) return;
+    if (!actor?.visible) return false;
+    if (
+      this.phase === 'intro' &&
+      this.script?.pointer?.(point, this.time, true)
+    )
+      return false;
     if (this.phase !== 'intro')
       this.encounter?.interrupt(this.encounterFrame(0));
     if (this.phase === 'intro') this.script?.interact?.(this.time, kind);
@@ -925,6 +1031,7 @@ export class PageCompanionWorld {
       dy = point.y - b.y;
     this.grip = {
       body: b,
+      pointer: { ...point },
       target: point,
       local: {
         x: dx * Math.cos(b.angle) + dy * Math.sin(b.angle),
@@ -940,6 +1047,7 @@ export class PageCompanionWorld {
       1,
       this.random,
     );
+    return true;
   }
   move(
     point: {
@@ -950,13 +1058,51 @@ export class PageCompanionWorld {
   ) {
     if (!this.grip) return;
     this.grip.velocity = {
-      x: clamp((point.x - this.grip.target.x) / Math.max(0.016, dt), -900, 900),
-      y: clamp((point.y - this.grip.target.y) / Math.max(0.016, dt), -900, 900),
+      x: clamp(
+        (point.x - this.grip.pointer.x) / Math.max(0.016, dt),
+        -900,
+        900,
+      ),
+      y: clamp(
+        (point.y - this.grip.pointer.y) / Math.max(0.016, dt),
+        -900,
+        900,
+      ),
     };
     const actor = this.actors.find((a) => a.body === this.grip!.body);
-    this.grip.target = this.safe(point, actor?.size ?? 48, actor?.kind);
+    this.grip.pointer = { ...point };
+    const from = { x: this.grip.body.x, y: this.grip.body.y };
+    this.grip.target = { ...point };
     this.grip.movedAt = this.time;
     pinRigidBody(this.grip);
+    if (actor) {
+      const before = { x: actor.body.x, y: actor.body.y };
+      const travel = traceProjectedTravel(from, before, actor.size, (p, size) =>
+        this.safe(p, size, actor.kind),
+      );
+      Object.assign(actor.body, travel.point);
+      actor.body.sync();
+      if (travel.normal) {
+        this.contactHit(
+          actor,
+          Math.max(
+            0,
+            -(
+              actor.body.vx * travel.normal.x +
+              actor.body.vy * travel.normal.y
+            ),
+          ),
+        );
+        reflectMotion(actor.body, travel.normal, 0.72);
+        if (this.grip)
+          this.grip.velocity = { x: actor.body.vx, y: actor.body.vy };
+      }
+      this.constrain();
+      if (this.grip) {
+        this.grip.target.x += actor.body.x - before.x;
+        this.grip.target.y += actor.body.y - before.y;
+      }
+    }
   }
   release(cancelled = false) {
     if (!this.grip) return;
@@ -967,6 +1113,8 @@ export class PageCompanionWorld {
   }
   dispose() {
     this.encounter?.dispose();
+    this.vitality.clear();
+    this.contacts.clear();
     this.script?.dispose?.();
     this.release(true);
     this.physics.onImpact = null;
@@ -984,11 +1132,28 @@ export class PageCompanionWorld {
       particles: this.particles,
       random: this.random,
       randomPosition: (size) => this.randomPosition(size),
+      onBoundaryImpact: (actor, speed) => {
+        const resident = this.actors.find(
+          (a) => a.kind === (actor.id ?? actor.kind),
+        );
+        if (resident) this.hurtByContact(resident, speed, actor);
+      },
+      onDefeat: (actor) => this.retire(actor),
       project: (point, size, kind) => this.safe(point, size, kind),
       supports: (actor) => this.cards.supports(actor.body),
       navigate: (identity, from, goal, size, kind) =>
         this.navigate(identity, from, goal, size, kind),
     };
+  }
+  setPeaceful(value: boolean) {
+    this.encounter?.setPeaceful(value, this.encounterFrame(0));
+    if (
+      value &&
+      this.phase === 'intro' &&
+      ['companion-battle', 'calculator-ambush'].includes(this.event)
+    ) {
+      this.script?.interact?.(this.time);
+    }
   }
   spawnCalculator(interruptPerformance = false) {
     if (interruptPerformance && this.encounter && this.phase === 'intro') {

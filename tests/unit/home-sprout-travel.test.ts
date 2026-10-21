@@ -37,6 +37,24 @@ const overlapping = (x: number, y: number, radius: number, r: typeof core) =>
   y + radius > r.y &&
   y - radius < r.y + r.height;
 describe('homepage sprout ownership and boundaries', () => {
+  it('hands the pond calculator health to the outside actor once, then recalls it on leaving', () => {
+    const { world, port, travel } = create();
+    const life = { hp: 5678, maxHp: 6000, defense: 0.5 };
+    port.leaveCalculator = vi.fn(() => ({ from: { x: 680, y: 440 }, life }));
+    port.recallCalculator = vi.fn();
+    travel.step(world, port);
+    expect(world.spawnCalculator()).toBe(true);
+    travel.step(world, port);
+    travel.step(world, port);
+    expect(port.leaveCalculator).toHaveBeenCalledOnce();
+    expect(world.vitality.get('calculator')!.hp).toBe(life.hp);
+    world.vitality.apply('calculator', { kind: 'seeker' }, world.time);
+    expect(life.hp).toBeLessThan(5678);
+    travel.dispose(world);
+    expect(port.recallCalculator).toHaveBeenCalledOnce();
+    expect(world.actors.every((a) => !a.visible)).toBe(true);
+    world.dispose();
+  });
   it('does not leave during the performance, waits afterwards and can return on a later random decision', () => {
     const { world, port, travel } = create();
     const waiting = { ...port, canTravelSprout: false };

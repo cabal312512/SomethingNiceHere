@@ -117,6 +117,27 @@ describe('homepage physical scenes', () => {
     expect(cloud.h / leaf.h).toBeCloseTo(156 / 113);
     expect(cloud.w / cloud.h).toBeCloseTo(210 / 156);
   });
+  it('pond: transfers the existing calculator out of core physics and never revives a dead guest on recall', () => {
+    world = make('pond');
+    advance(35000);
+    const calculator = world.items.get('actor-calculator')!;
+    const departure = world.leaveCalculator()!;
+    expect(departure.life.hp).toBe(calculator.hp);
+    expect(calculator.away).toBe(true);
+    expect(world.world.bodies).not.toContain(calculator.body);
+    expect(world.leaveCalculator()).toBeUndefined();
+    departure.life.hp -= 100;
+    expect(calculator.hp).toBe(departure.life.hp);
+    world.recallCalculator();
+    expect(calculator.away).toBe(false);
+    expect(
+      world.world.bodies.filter((b) => b === calculator.body),
+    ).toHaveLength(1);
+    const second = world.leaveCalculator()!;
+    second.life.hp = 0;
+    world.recallCalculator();
+    expect(world.world.bodies).not.toContain(calculator.body);
+  });
   it('sky: five balloons keep the glass suspended until the one-round laser destroys it', () => {
     world = make('sky');
     const initial = item('sky-screen');
@@ -342,7 +363,7 @@ describe('homepage physical scenes', () => {
     expect(lamp.joint!.y).toBe(root.y);
     expect(lamp.joint!.detached).not.toBe(true);
     expect(lamp.fixed).toBe(false);
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 30 && !lamp.detached; n++) {
       sprout.thrownUntil = world.time + 1000;
       world.world.onImpact!(lamp.body, sprout.body, 850, {
         x: lamp.body.x,
@@ -353,7 +374,7 @@ describe('homepage physical scenes', () => {
     expect(lamp.detached).toBe(true);
     expect(lamp.fixed).toBe(false);
     expect(lamp.hp).toBeGreaterThan(0);
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < 40 && world.items.has('pendant'); n++) {
       sprout.thrownUntil = world.time + 1000;
       world.world.onImpact!(lamp.body, sprout.body, 850, {
         x: lamp.body.x,
@@ -468,7 +489,7 @@ describe('homepage physical scenes', () => {
     expect(item('mug').support?.id).toBe('table');
     advance(5000);
     expect(world.capture().cues).toContain(17);
-    expect(item('actor-sprout').expression).toBe('embarrassed');
+    expect(item('actor-sprout').expression).toBe('surprised');
     expect(item('plate').support?.id).toBe('table');
     for (const id of ['basket', 'mug']) {
       expect(item(id).support).toBeUndefined();

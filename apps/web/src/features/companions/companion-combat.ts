@@ -15,6 +15,7 @@ import type { DamageKind } from './combat/battle-attributes';
 import { aftermathTiming } from './combat/aftermath-timing';
 import { clearCalculatorWeapon } from './calculator-weapon';
 import { EntityBuffs } from '../entities/buffs';
+import { companionHitWindow } from './companion-reactions';
 export * from './combat/model';
 import {
   combatCooldowns,
@@ -369,8 +370,9 @@ export class CompanionCombat {
       this.buffs.tryBurn(combatId(target), now, seconds, this.hitRandom);
     if (target.kind === 'calculator')
       this.calculators.unit(target).fault.hit(now, this.hitRandom);
-    this.hurt.set(combatId(target), now + 420);
-    this.flash.set(combatId(target), now + 150);
+    const feedback = companionHitWindow(now);
+    this.hurt.set(combatId(target), feedback.hurtUntil);
+    this.flash.set(combatId(target), feedback.flashUntil);
     if (force && source) {
       const dx = target.x - source.x,
         dy = target.y - source.y,
@@ -415,7 +417,7 @@ export class CompanionCombat {
     );
     if (this.blasts.length > combatLimits.blasts) this.blasts.shift();
   }
-  private releaseWave(
+  releaseWave(
     owner: Combatant,
     now: number,
     actors: readonly Combatant[],
@@ -637,6 +639,7 @@ export class CompanionCombat {
       height: number;
       project?: (point: CombatPoint, size: number) => CombatPoint;
       held?: string;
+      onBoundaryImpact?: (actor: Combatant, normalSpeed: number) => void;
       objects?: readonly CombatObject[];
     },
   ) {

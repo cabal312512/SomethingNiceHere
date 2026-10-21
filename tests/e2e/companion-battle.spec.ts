@@ -100,7 +100,7 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: `.cache/previews/companion-battle-starstorm-${width}.png`,
     });
-    const fire = cast.locator('[data-kind="ember"]');
+    const fire = cast.locator('.page-companion[data-kind="ember"]');
     await fire.evaluate((el) => {
       (el as HTMLElement).style.pointerEvents = 'auto';
     });
@@ -111,10 +111,9 @@ for (const width of [1440, 390]) {
     await expect(cast).toHaveAttribute('data-event-stage', 'surprised');
     await expect(cast).toHaveAttribute('data-active-skills', '');
     for (const kind of ['sprout', 'ember', 'comet'])
-      await expect(cast.locator(`[data-kind="${kind}"] svg`)).toHaveAttribute(
-        'data-expression',
-        'surprised',
-      );
+      await expect(
+        cast.locator(`.page-companion[data-kind="${kind}"] svg`),
+      ).toHaveAttribute('data-expression', 'surprised');
     await page.screenshot({
       path: `.cache/previews/companion-battle-peace-${width}.png`,
     });
@@ -146,7 +145,7 @@ test('the star can cross the gacha card during the tug without being projected t
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.clock.runFor(5000);
   const gacha = (await page.locator('.j-memory').boundingBox())!;
-  const star = cast.locator('[data-kind="comet"]');
+  const star = cast.locator('.page-companion[data-kind="comet"]');
   await star.evaluate((el) => {
     (el as HTMLElement).style.pointerEvents = 'auto';
   });

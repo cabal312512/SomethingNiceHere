@@ -40,7 +40,7 @@
 
 ## 技能、防护与工具
 
-`skillDamage`（防御前）：water=8，seeker=100，starstorm=15，laser=80，flame=70，dash=100，dash-finish=500，wave=800，electric-burst=60，scan=70，death-wave=1000。
+`skillDamage`（防御前）：water=8，seeker=100，starstorm=15，laser=100，flame=70，dash=150，dash-finish=500，wave=1000，electric-burst=60，scan=70，death-wave=800。
 
 - water 每颗命中；seeker 普通追踪星；starstorm 密集星；laser 每束对同一目标每320ms；flame 每秒；dash 单次撞击；dash-finish 连撞终击；wave 星仔冲击波；electric-burst／scan 每发；death-wave 小电死亡波，每个敌人一次。
 - `companions/combat/shields.ts`：绿盾回血120/秒、持续2600ms、最多312HP；不超满血、不复活。盾在结束时施加余荫。替换盾不额外触发余荫，换场景／销毁不凭空发 Buff。
@@ -51,7 +51,7 @@
 
 - `materialAttributes` 集中材质初始 HP 和撞击阈值；`objectHealth` 集中扭蛋景物、机器及特殊玩具。普通材质：candy=180HP，glass=90HP，rubber=800HP，wood=240HP，jelly=800HP，clay=1200HP，foam=900HP，superball=1400HP，ice=200HP，brick=650HP，cloth=150HP，sand=220HP，ceramic=150HP，stone=1000HP，cloud=900HP。
 - 扭蛋房屋1000、树900、花400、机器1800。主页固定场景的各件尺寸／耐久覆盖值位于 `plaza/world/scenes.ts` 及对应 director 的物件配置中，已迁移到相同单位。
-- 共用 `impactDamage`：去掉显示缩放，以来源与目标的相对质量修正撞速，再减材质阈值，乘 0.5，单次上限 400；低于 5 不造成伤害。小碎片不能凭高速等同大物体。人物用 companion 阈值210，不使用橡胶物件阈值。
+- 共用 `impactDamage`：去掉显示缩放，以来源与目标的相对质量修正撞速，再减材质阈值，乘 0.18，单次上限 140；低于 5 不造成伤害。小碎片不能凭高速等同大物体。人物用 companion 阈值210，不使用橡胶物件阈值。
 - 固定地形、边界及纯装饰不必注册生命。可破坏物件与伙伴通过同一 `EntityDamage` 扣血；生命为零后由所属世界执行死亡／碎裂，保留材质碎片、气球无碎片、机器爆炸等差异。
 - 技能可接收 `BattleSpace.objects` 中的中立物件目标，不分配 AI。激光会命中前方物件并被挡住，物件被摧毁后光束可继续到后方伙伴；电弹也查询这些目标。
 
@@ -66,3 +66,5 @@
 ## 存档迁移
 
 扭蛋 `vitalityVersion=4`。旧 v1／v2 的伙伴、物件和机器按剩余比例一次性迁移；v3 只转换伙伴血量，物件和机器保持原样。0血不复活；前后状态先归一版本，再校验不能凭空加血。历史血量表只用于读旧存档，不是当前调参入口。之后调整最大血量需要同步保留对应版本的迁移基准；防御和技能伤害无须存档迁移。主页内存快照使用已保存的 maxHp 换算比例。Buff 与临时无敌不由客户端存档声明。
+
+页面边界接触由 `entities/contact-damage.ts` 结算，和页面战斗共用同一个生命实例；测量反弹前的法向速度，保留切向滑行，220ms接触冷却。普通物理伤害已降低，技能和高级工具保持独立数值。主页试玩区直接使用小游戏的材质耐久、伙伴属性与碰撞伤害，不再永久无敌；蘑菇死亡后，在每2秒的自动补充中有25%机会重新出现，存活时不重复生成。

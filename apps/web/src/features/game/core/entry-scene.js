@@ -1,4 +1,3 @@
-import { objectHealth } from '@snh/contracts/entity-attributes';
 import { Physics } from './physics.js';
 import { math } from './config.js';
 import { isHeld } from './entity-budget.js';
@@ -110,8 +109,6 @@ function addToy(game, variant, x, y, size) {
     color,
     face: false,
     sceneToy: 'entry',
-    hp: objectHealth.entryToy,
-    maxHp: objectHealth.entryToy,
   });
   if (entity)
     entity.body.bounce =
@@ -151,6 +148,15 @@ export function tickEntryScene(game) {
     game.fx.burst(p.x, p.y, oldest.color, 'spark', 4, 0.3);
     game.remove(oldest);
   }
+  const hasMushroom = [...game.entities.values()].some(
+    (e) => e.actorKind === 'moss',
+  );
+  if (
+    !hasMushroom &&
+    (game.random ?? Math.random)() < 0.25 &&
+    game.actorWorld?.spawnActor('moss', 0, true)
+  )
+    return;
   addEntryToy(game, true);
 }
 

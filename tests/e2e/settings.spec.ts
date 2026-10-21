@@ -14,6 +14,62 @@ async function settled(page: Page) {
     .toBe(true);
 }
 
+for (const width of [1440, 390]) {
+  test(`photo keeps canvas coordinates aligned and dims only the clear statement panel at ${width}`, async ({
+    page,
+  }) => {
+    test.setTimeout(45000);
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    await page.addInitScript(() => {
+      Math.random = () => 0.15;
+    });
+    await page.goto('/?place=plaza');
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '版权声明', exact: true }).click();
+    const cast = page.locator('.statement-companions');
+    await expect(cast).toBeVisible();
+    await expect(cast).toHaveAttribute('data-activity', 'photo', {
+      timeout: 10000,
+    });
+    const sizing = await cast.evaluate((el) => {
+      const canvas = el.querySelector('canvas')!;
+      const r = el.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      return {
+        x: Math.abs(canvas.width / dpr - r.width),
+        y: Math.abs(canvas.height / dpr - r.height),
+      };
+    });
+    expect(sizing.x).toBeLessThan(1);
+    expect(sizing.y).toBeLessThan(1);
+    const panel = page.locator('.statement-dialog > .dialog-inner');
+    await expect
+      .poll(() =>
+        panel.evaluate((el) => getComputedStyle(el, '::before').filter),
+      )
+      .toContain('brightness(0.81)');
+    const style = await panel.evaluate((el) => ({
+      paper: getComputedStyle(el, '::before').filter,
+      opacity: getComputedStyle(el, '::before').opacity,
+      text: getComputedStyle(el.querySelector('.dialog-body')!).filter,
+    }));
+    expect(style.paper).toContain('brightness(0.81)');
+    expect(style.paper).not.toContain('blur');
+    expect(style.opacity).toBe('1');
+    expect(style.text).toBe('none');
+    await page.mouse.click(5, 400);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(cast).not.toHaveAttribute('data-activity', 'photo', {
+      timeout: 22000,
+    });
+    await expect
+      .poll(() =>
+        panel.evaluate((el) => getComputedStyle(el, '::before').filter),
+      )
+      .toBe('none');
+  });
+}
+
 test('desktop settings fit their card without scrolling at common window sizes', async ({
   page,
 }) => {
@@ -116,7 +172,7 @@ test('settings merges the two cards, keeps music preferences, and opens the auth
   ]);
   const panel = page.locator('.plaza-preferences');
   await expect(panel).toBeVisible();
-  await expect(page.locator('.canvas-entry')).toHaveCount(0);
+  await expect(page.locator('.canvas-entry')).toBeHidden();
   const box = (await panel.boundingBox())!;
   expect(box.x).toBeCloseTo(settingsBox.x, 0);
   expect(box.width).toBeCloseTo(
@@ -124,6 +180,11 @@ test('settings merges the two cards, keeps music preferences, and opens the auth
     0,
   );
   await expect(panel).not.toContainText('还没有添加音乐');
+  await expect(panel.getByRole('switch', { name: '背景音乐' })).toBeChecked();
+  await panel.getByRole('switch', { name: '背景音乐' }).click();
+  await expect(
+    panel.getByRole('switch', { name: '背景音乐' }),
+  ).not.toBeChecked();
   await panel.getByRole('switch', { name: '背景音乐' }).click();
   await panel.getByRole('slider', { name: '音乐音量' }).fill('72');
   await expect(panel.getByRole('switch', { name: '背景音乐' })).toBeChecked();
@@ -163,7 +224,9 @@ test('statement dialogs show ten interactive companions, scroll locally, and res
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '代码与依赖', exact: true }).click();
   const dialog = page.getByRole('dialog'),
-    sprites = dialog.locator('.statement-companion');
+    sprites = dialog.locator(
+      '.statement-companion:not([data-kind="calculator"])',
+    );
   await expect(dialog).toBeVisible();
   await expect(sprites).toHaveCount(10);
   await expect(sprites.last()).toBeVisible();
@@ -173,7 +236,7 @@ test('statement dialogs show ten interactive companions, scroll locally, and res
   expect(await notices.text()).toContain('Permission is hereby granted');
   // Freeze autonomous flight while acquiring the grip; flyers now pass through
   // the dialog instead of resting on its roof, so a stale box can miss them.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
   const sprite = dialog.getByRole('button', { name: '蘑菇', exact: true }),
     rect = (await sprite.boundingBox())!;
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -214,7 +277,9 @@ test('settings and the interactive statement fit a phone without page overflow',
   await page.screenshot({ path: '.cache/previews/settings-phone.png' });
   await panel.getByRole('button', { name: '版权声明', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('.statement-companion').last()).toBeVisible();
+  await expect(
+    dialog.locator('.statement-companion:not([data-kind="calculator"])').last(),
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

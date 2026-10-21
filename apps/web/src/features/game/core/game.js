@@ -282,11 +282,6 @@ class Game {
             : 1,
       kind: e.actorKind,
     });
-    if (e.workshopActor && this.profile.permanentActors)
-      this.vitality.statuses.grantInvulnerability(
-        String(e.id),
-        'entry-preview',
-      );
     return e;
   }
   addSoft(poly, options = {}) {
@@ -332,11 +327,6 @@ class Game {
             : 1,
       kind: e.actorKind,
     });
-    if (e.workshopActor && this.profile.permanentActors)
-      this.vitality.statuses.grantInvulnerability(
-        String(e.id),
-        'entry-preview',
-      );
     return e;
   }
   spawn(material, x, y, size = 36, shape = 'square', options = {}) {
@@ -673,10 +663,6 @@ class Game {
   }
   onImpact(a, b, speed, p) {
     this.actorWorld?.wakeOnImpact(a, b, speed);
-    if (!this.profile.collisionDamage) {
-      this.actorWorld?.bump(a, b, speed);
-      return;
-    }
     specialToys.impactSpecialToys(this, a, b, speed, p);
     for (const [body, other] of [
       [a, b],
@@ -763,7 +749,7 @@ class Game {
   }
   damage(e, amount, p, source = 'hammer') {
     if (!this.entities.has(e.id)) return;
-    if (e.workshopActor && !this.actorWorld?.hurt(e, p)) return;
+    if (e.workshopActor && !this.actorWorld?.hurt(e, p, source)) return;
     if (e.structure && e.body?.group) this.releaseKit(e.structure);
     this.wakeStructure(e);
     if (e.bomb) {

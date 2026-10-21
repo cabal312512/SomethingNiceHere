@@ -1,3 +1,4 @@
+import type { PairSeat } from './card-geometry';
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 
@@ -7,7 +8,7 @@ export class QuietPair implements AuthoredPageEvent {
   readonly offscreen = new Set<CompanionKind>();
   readonly cometDash = false;
   finished = false;
-  private seat?: { x: number; y: number };
+  private seat?: PairSeat;
   private layoutVersion = -1;
   private interruptedAt?: number;
   interact(time: number) {
@@ -30,7 +31,7 @@ export class QuietPair implements AuthoredPageEvent {
     }
     if (!this.seat || f.layoutVersion !== this.layoutVersion) {
       this.layoutVersion = f.layoutVersion;
-      this.seat = f.pairSeat(fire.size * 2.55, fire.size * 1.1);
+      this.seat = f.pairSeat(fire.size * 2.55, fire.size * 1.1, this.seat);
     }
     for (const [n, a] of [fire, plum].entries()) {
       a.visible = true;

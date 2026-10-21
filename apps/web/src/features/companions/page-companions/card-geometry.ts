@@ -9,9 +9,11 @@ import { reflectMotion } from '../../../lib/projected-motion';
 import { boxContact, type CompanionContact } from '../companion-contact';
 
 export type PageSurface = PageRect & {
+  identity?: object;
   blocked?: boolean;
   scene?: 'gacha' | 'workshop' | 'core' | 'preview';
 };
+export type PairSeat = PagePoint & { support?: object; fraction?: number };
 export function walksOnCardTops(
   kind: CompanionKind,
   temporaryPassThrough?: ReadonlySet<CompanionKind>,
@@ -50,6 +52,7 @@ export class PageCardGeometry {
       surfaces.some((s, i) => {
         const old = this.layout[i]!;
         return (
+          s.identity !== old.identity ||
           s.x !== old.x ||
           s.y !== old.y ||
           s.width !== old.width ||
@@ -137,6 +140,7 @@ export class PageCardGeometry {
     passesGacha = false,
     kind?: CompanionKind,
     viewport = false,
+    onImpact?: (normalSpeed: number) => void,
   ) {
     if (!viewport && !this.overlapsScene(body, size, passesGacha, kind))
       return false;
@@ -145,11 +149,14 @@ export class PageCardGeometry {
       dy = safe.y - body.y,
       length = Math.hypot(dx, dy);
     if (!length) return false;
-    if (length >= 0.01)
-      reflectMotion(body, { x: dx / length, y: dy / length }, 0.72);
+    // Feedback and retirement belong at the surface, never at the overshot position.
     body.x = safe.x;
     body.y = safe.y;
     body.sync();
+    if (length >= 0.01) {
+      onImpact?.(Math.max(0, -(body.vx * dx + body.vy * dy) / length));
+      reflectMotion(body, { x: dx / length, y: dy / length }, 0.72);
+    }
     return length >= 0.01;
   }
   before(body: Body) {
@@ -202,8 +209,18 @@ export class PageCardGeometry {
     body.sync();
   }
   /** A whole pair must fit on one continuous visible ledge, never across a gap. */
-  pairSeat(span: number, height: number, random: () => number): PagePoint {
-    const slots: { left: number; right: number; y: number }[] = [];
+  pairSeat(
+    span: number,
+    height: number,
+    random: () => number,
+    previous?: PairSeat,
+  ): PairSeat {
+    const slots: {
+      left: number;
+      right: number;
+      y: number;
+      support?: object;
+    }[] = [];
     for (const card of this.tops) {
       if (card.y < height + 8 || card.y > this.height - 12) continue;
       let intervals = [
@@ -233,9 +250,44 @@ export class PageCardGeometry {
             left: slot.left + span / 2 + 8,
             right: slot.right - span / 2 - 8,
             y: card.y,
+            support: card.identity ?? card,
           });
     }
     if (!slots.length) return { x: this.width / 2, y: this.height - 6 };
+    if (previous) {
+      const support =
+        previous.support &&
+        slots.find((slot) => slot.support === previous.support);
+      const slot =
+        support ||
+        slots.reduce((best, slot) =>
+          Math.hypot(
+            Math.max(slot.left, Math.min(slot.right, previous.x)) - previous.x,
+            slot.y - previous.y,
+          ) <
+          Math.hypot(
+            Math.max(best.left, Math.min(best.right, previous.x)) - previous.x,
+            best.y - previous.y,
+          )
+            ? slot
+            : best,
+        );
+      const fraction = support
+        ? (previous.fraction ?? 0.5)
+        : Math.max(
+            0,
+            Math.min(
+              1,
+              (previous.x - slot.left) / Math.max(1, slot.right - slot.left),
+            ),
+          );
+      return {
+        x: slot.left + (slot.right - slot.left) * fraction,
+        y: slot.y,
+        support: slot.support,
+        fraction,
+      };
+    }
     const total = slots.reduce(
       (sum, s) => sum + Math.max(1, s.right - s.left),
       0,
@@ -247,6 +299,10 @@ export class PageCardGeometry {
         return {
           x: slot.left + Math.min(ticket, slot.right - slot.left),
           y: slot.y,
+          support: slot.support,
+          fraction:
+            Math.min(ticket, slot.right - slot.left) /
+            Math.max(1, slot.right - slot.left),
         };
       ticket -= length;
     }

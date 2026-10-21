@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { seedPageEvent } from './scene-setup';
+import { summonCalculator } from './page-world';
 import type { PageCompanionWorld as PageWorld } from '../../apps/web/src/features/companions/page-companions/world';
 
 for (const width of [1440, 390]) {
@@ -13,32 +14,21 @@ for (const width of [1440, 390]) {
     const layer = page.locator('.page-companions');
     await expect(layer).toHaveAttribute('data-event', 'companion-battle');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    // Capture only this test's simulation through its existing summon method.
-    await page.evaluate(async () => {
-      const source = '/src/features/companions/page-companions/world.ts';
-      const { PageCompanionWorld } = await import(source);
-      const summon = PageCompanionWorld.prototype.spawnCalculator;
-      PageCompanionWorld.prototype.spawnCalculator = function (
-        this: PageWorld,
-        ...args: Parameters<PageWorld['spawnCalculator']>
-      ) {
-        Reflect.set(window, 'retirementTestWorld', this);
-        return summon.apply(this, args);
-      };
-    });
     await expect(
       page.getByRole('button', { name: '三人大战', exact: true }),
     ).toHaveCount(0);
     await page.clock.runFor(2000);
     await expect(
       page.getByRole('button', { name: '召来小电', exact: true }),
-    ).toBeEnabled();
-    await page.getByRole('button', { name: '召来小电', exact: true }).click();
+    ).toHaveCount(0);
+    expect(await summonCalculator(page, true)).toBe(true);
     await page.clock.runFor(650);
     await expect(layer).toHaveAttribute('data-encounter', 'battling');
-    await expect(layer.locator('[data-kind="comet"]')).toBeVisible();
+    await expect(
+      layer.locator('.page-companion[data-kind="comet"]'),
+    ).toBeVisible();
     await page.evaluate(() => {
-      const world = Reflect.get(window, 'retirementTestWorld') as PageWorld;
+      const world = Reflect.get(window, 'pageCompanionTestWorld') as PageWorld;
       const sample = (kind: 'comet' | 'calculator', team: number) => {
         const a = world.actors.find((a) => a.kind === kind)!;
         return {
@@ -72,7 +62,7 @@ for (const width of [1440, 390]) {
       });
     expect(await pixels()).toBeGreaterThan(0);
     await page.evaluate(() => {
-      const world = Reflect.get(window, 'retirementTestWorld') as PageWorld;
+      const world = Reflect.get(window, 'pageCompanionTestWorld') as PageWorld;
       const encounter = world.encounter!;
       encounter.combat.shields.clear();
       encounter.combat.prisms.clear();

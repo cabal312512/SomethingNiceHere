@@ -343,7 +343,8 @@ export class PondDirector {
     return this.host.items.get('actor-sprout');
   }
   private get calculator() {
-    return this.host.items.get('actor-calculator');
+    const item = this.host.items.get('actor-calculator');
+    return item?.away ? undefined : item;
   }
   private get swimmers() {
     return [

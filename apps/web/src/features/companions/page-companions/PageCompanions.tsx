@@ -17,9 +17,14 @@ import type { PagePoint } from './obstacles';
 import type { WorkshopCompanionRoster } from '../../game/workshop-companion-roster';
 import type { CompanionKind } from '@snh/contracts/companions';
 import './page-companions.css';
-import { usePageCompanionsBlocked } from './preferences';
+import {
+  usePageCompanionsBlocked,
+  useCompanionsPeaceful,
+  areCompanionsPeaceful,
+} from './preferences';
 import { PageLayout } from './page-layout';
-import { EncounterTestButton } from './EncounterTestButton';
+import { PageSpeechLayer } from './page-speech';
+import '../companion-chat.css';
 import { syncCalculatorWeapon } from '../calculator-weapon';
 import { measureCompanionContact } from '../companion-contact';
 import {
@@ -74,7 +79,9 @@ function PageCompanionLayer({
   home,
 }: PageCompanionProps) {
   const [event] = useState(() =>
-    page === 'play' || page === 'plaza' ? null : choosePageEvent(),
+    page === 'play' || page === 'plaza'
+      ? null
+      : choosePageEvent(Math.random, areCompanionsPeaceful()),
   );
   const cast = home
     ? homePageCast
@@ -83,7 +90,7 @@ function PageCompanionLayer({
       : pageEventDisplayCasts[event ?? 'bring-a-friend'];
   const supportsEncounter =
     !!home || !!workshop || (!!event && pageEncounterEvents.includes(event));
-  const [encounterReady, setEncounterReady] = useState(!event);
+  const peaceful = useCompanionsPeaceful();
   const homeRef = useRef(home);
   homeRef.current = home;
   const simulation = useRef<PageCompanionWorld | null>(null);
@@ -93,6 +100,9 @@ function PageCompanionLayer({
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     foreground = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    simulation.current?.setPeaceful(peaceful);
+  }, [peaceful]);
   const [faces, setFaces] = useState<CompanionExpression[]>(
     cast.map(() => 'looking'),
   );
@@ -107,6 +117,8 @@ function PageCompanionLayer({
       page === 'plaza' ? 'home' : page === 'play' ? 'workshop' : 'shared',
       event ?? 'bring-a-friend',
     );
+    const speech = new PageSpeechLayer(root);
+    world.setPeaceful(areCompanionsPeaceful());
     simulation.current = world;
     if (worldRef) worldRef.current = world;
     const travel = homeRef.current ? new HomeSproutTravel() : undefined;
@@ -127,7 +139,6 @@ function PageCompanionLayer({
       dpr = 1,
       foregroundDirty = false,
       disposed = false;
-    let wasReady = !event;
     let expressions = cast.map<CompanionExpression>(() => 'looking');
     const orbit = { next: 7000, until: 0 };
     const layout = new PageLayout(root, () => {
@@ -165,13 +176,6 @@ function PageCompanionLayer({
         const dt = Math.min(elapsed, 0.04);
         travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
-        const ready =
-          !!world.encounter?.enabled ||
-          (event === 'companion-battle' && world.eventStage !== 'arriving');
-        if (ready !== wasReady) {
-          wasReady = ready;
-          setEncounterReady(ready);
-        }
         if (homeRef.current)
           root.dataset.presence = world.isHolding
             ? 'held'
@@ -211,7 +215,7 @@ function PageCompanionLayer({
               : 'hidden';
           if (actor.instance) node.dataset.companionId = actor.instance.id;
           node.style.width = node.style.height = `${actor.size}px`;
-          const life = world.encounter?.vitality.get(actor.kind);
+          const life = world.vitality.get(actor.kind);
           if (life) {
             const hp = String(Math.ceil(life.hp));
             if (node.dataset.hp !== hp) node.dataset.hp = hp;
@@ -228,6 +232,12 @@ function PageCompanionLayer({
           expressions = next;
           setFaces(next);
         }
+        speech.update(
+          world.actors,
+          world.time,
+          document.documentElement.clientWidth,
+          innerHeight,
+        );
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, surface.width / dpr, surface.height / dpr);
@@ -284,13 +294,16 @@ function PageCompanionLayer({
       );
       if (!node) return;
       event.preventDefault();
+      if (
+        !world.grab(cast[Number(node.dataset.actor)]!, {
+          x: event.clientX,
+          y: event.clientY,
+        })
+      )
+        return;
       pointer = event.pointerId;
       movedAt = event.timeStamp;
       node.setPointerCapture(pointer);
-      world.grab(cast[Number(node.dataset.actor)]!, {
-        x: event.clientX,
-        y: event.clientY,
-      });
     };
     const move = (event: PointerEvent) => {
       if (event.pointerId !== pointer) return;
@@ -313,6 +326,15 @@ function PageCompanionLayer({
     const invalidateLayout = () => {
       nextLayout = 0;
     };
+    const hover = (event: PointerEvent) => {
+      if (
+        event.pointerType === 'mouse' &&
+        !event.buttons &&
+        !document.hidden &&
+        root.style.display !== 'none'
+      )
+        world.pointerNear({ x: event.clientX, y: event.clientY });
+    };
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
@@ -325,6 +347,7 @@ function PageCompanionLayer({
     });
     window.addEventListener('blur', hidden);
     document.addEventListener('visibilitychange', hidden);
+    document.addEventListener('pointermove', hover, { passive: true });
     resize();
     if (workshopRef.current)
       world.configureWorkshop(workshopRef.current.roster);
@@ -347,6 +370,7 @@ function PageCompanionLayer({
       window.removeEventListener('scroll', invalidateLayout, true);
       window.removeEventListener('blur', hidden);
       document.removeEventListener('visibilitychange', hidden);
+      document.removeEventListener('pointermove', hover);
     };
   }, [cast, event, page, worldRef]);
   useEffect(() => {
@@ -404,14 +428,14 @@ function PageCompanionLayer({
           />
         </button>
       ))}
-      {supportsEncounter && (
-        <EncounterTestButton
-          disabled={!encounterReady}
-          spawn={() => {
-            simulation.current?.spawnCalculator(event === 'companion-battle');
-          }}
+      {cast.map((kind) => (
+        <span
+          className="companion-chat page-companion-chat"
+          data-kind={kind}
+          key={`speech-${kind}`}
+          hidden
         />
-      )}
+      ))}
     </div>,
     document.body,
   );

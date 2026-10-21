@@ -59,6 +59,10 @@ describe('workshop companion ownership and transfers', () => {
     for (let i = 0; i < 30; i++) world.step(1 / 60);
     expect(cloud.expression).toBe('sleepy');
     expect(Math.abs(cloud.body.y - 500)).toBeLessThan(3);
+    // Approach along the external lane; dragging cannot teleport through a physics frame.
+    star.body.x = cloud.body.x - 80;
+    star.body.y = cloud.body.y;
+    star.body.sync();
     world.grab('comet', { x: star.body.x, y: star.body.y });
     world.move({ x: cloud.body.x, y: cloud.body.y }, 0.016);
     world.step(0.016);

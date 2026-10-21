@@ -43,7 +43,7 @@ describe('background music lifecycle', () => {
       JSON.stringify({ enabled: true, volume: 0.71 }),
     );
   });
-  it('restores, loops, changes volume, pauses in the background and resumes one player', async () => {
+  it('restores, loops, changes volume, retains one player until explicitly paused', async () => {
     const audio = new FakeAudio(),
       create = vi.fn(() => audio as unknown as HTMLAudioElement);
     const controller = new MusicController(track, create);
@@ -52,9 +52,7 @@ describe('background music lifecycle', () => {
     expect(audio.loop).toBe(true);
     expect(audio.volume).toBe(0.4);
     expect(controller.getSnapshot().status).toBe('playing');
-    controller.setVisible(false);
-    expect(audio.pause).toHaveBeenCalledOnce();
-    controller.setVisible(true);
+    expect(audio.pause).not.toHaveBeenCalled();
     controller.setPreferences({ volume: 0.8 });
     await settle();
     expect(create).toHaveBeenCalledOnce();
@@ -166,7 +164,7 @@ describe('statement companion physics', () => {
     expect(rain.actors.filter((a) => a.spawned).length).toBeLessThan(10);
     for (let i = 0; i < 240; i++) rain.step(1 / 60);
     expect(rain.actors.every((a) => a.spawned)).toBe(true);
-    expect(rain.world.bodies).toHaveLength(10);
+    expect(rain.world.bodies).toHaveLength(11);
     expect(rain.actors.some((a) => a.body.y > 120 && a.body.y < 240)).toBe(
       true,
     );
@@ -178,6 +176,7 @@ describe('statement companion physics', () => {
   it('respawns a fallen companion directly above its falling position without adding bodies', () => {
     const rain = create();
     for (let i = 0; i < 240; i++) rain.step(1 / 60);
+    while (rain.activities.locked) rain.step(1 / 60);
     const actor = rain.actors[0]!;
     actor.body.x = 95;
     actor.body.y = 950;
@@ -186,7 +185,7 @@ describe('statement companion physics', () => {
     rain.step(1 / 60);
     expect(actor.body.x).toBeCloseTo(95);
     expect(actor.body.y).toBeLessThan(0);
-    expect(rain.world.bodies).toHaveLength(10);
+    expect(rain.world.bodies).toHaveLength(11);
   });
   it('keeps staggered entrances on schedule at a low frame rate', () => {
     const rain = create();
@@ -198,14 +197,17 @@ describe('statement companion physics', () => {
     const rain = new CompanionRain(() => 0.5);
     rain.resize(1200, 800, { x: 280, y: 240, width: 640, height: 400 });
     for (let i = 0; i < 330; i++) rain.step(1 / 60);
+    while (rain.activities.locked) rain.step(1 / 60);
     const held = rain.actors[0]!;
     rain.grab(7, held.kind, { x: held.body.x, y: held.body.y });
     rain.move(7, { x: 100, y: 130 }, 16);
     while (!rain.gathering) rain.step(1 / 60);
     expect(rain.gatheringAction).toBe('jump');
-    expect(rain.actors.every((actor) => actor.reactionUntil > rain.time)).toBe(
-      true,
-    );
+    expect(
+      rain.actors
+        .filter((a) => a.kind !== 'calculator')
+        .every((actor) => actor.reactionUntil > rain.time),
+    ).toBe(true);
     expect(
       new Set(rain.actors.map((actor) => actor.expression)).size,
     ).toBeGreaterThan(1);
@@ -217,10 +219,12 @@ describe('statement companion physics', () => {
     rain.release(7, true);
     while (rain.gathering < 2) rain.step(1 / 60);
     expect(rain.gatheringAction).toBe('accent');
-    expect(rain.actors.every((actor) => actor.reactionUntil > rain.time)).toBe(
-      true,
-    );
-    expect(rain.world.bodies).toHaveLength(10);
+    expect(
+      rain.actors
+        .filter((a) => a.kind !== 'calculator')
+        .every((actor) => actor.reactionUntil > rain.time),
+    ).toBe(true);
+    expect(rain.world.bodies).toHaveLength(11);
   });
   it('pins the grabbed point immediately and preserves it during a physics step', () => {
     const rain = create();

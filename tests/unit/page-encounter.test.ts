@@ -47,7 +47,7 @@ describe('optional encounter vitality', () => {
     expect(a.alive('sprout')).toBe(false);
     a.forget('sprout');
     expect(a.ensure('sprout', 'sprout').hp).toBe(battleAttributes.sprout.hp);
-    expect(impactDamage(500, 'companion')).toBeCloseTo(145);
+    expect(impactDamage(500, 'companion')).toBeCloseTo(52.2);
   });
   it('settles flame by elapsed time, and shields block both health loss and impulses', () => {
     const run = (fps: number) => {
@@ -150,9 +150,9 @@ describe('ambient page encounter lifecycle', () => {
       w.time = 120000;
       w.step(0.016);
       expect(w.actors.find((a) => a.kind === 'calculator')!.visible).toBe(
-        roll < 0.05,
+        roll < 0.12,
       );
-      expect(w.spawnCalculator()).toBe(roll >= 0.05);
+      expect(w.spawnCalculator()).toBe(roll >= 0.12);
       expect(w.spawnCalculator()).toBe(false);
       advance(w, 3000);
       expect(w.encounter!.battling).toBe(false);

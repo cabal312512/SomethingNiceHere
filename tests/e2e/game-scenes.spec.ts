@@ -349,7 +349,7 @@ test('castle stays built and the floating opening tears one jelly into two playa
         );
         game.damage(
           sprout,
-          1000,
+          100000,
           { x: sprout.body.x, y: sprout.body.y },
           'bomb',
         );

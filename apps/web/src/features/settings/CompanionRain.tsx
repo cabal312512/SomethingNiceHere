@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import {
-  companionCatalog,
-  collectibleCompanionKinds,
-} from '@snh/contracts/companions';
+import { companionCatalog } from '@snh/contracts/companions';
 import {
   CompanionArt,
   type CompanionExpression,
@@ -14,15 +11,13 @@ import {
   paintSproutOrbit,
   CompanionFlourishes,
 } from '../companions/companion-effects';
-import { CompanionRain } from './companion-rain';
-import { usePageCompanionsBlocked } from '../companions/page-companions/preferences';
+import { CompanionRain, statementCompanionKinds } from './companion-rain';
 export function StatementCompanions({
   frame,
 }: {
   frame: RefObject<HTMLDivElement | null>;
 }) {
-  const blocked = usePageCompanionsBlocked();
-  return blocked ? null : <StatementCompanionLayer frame={frame} />;
+  return <StatementCompanionLayer frame={frame} />;
 }
 function StatementCompanionLayer({
   frame,
@@ -143,6 +138,14 @@ function StatementCompanionLayer({
           expressions = nextExpressions;
           setFaces(nextExpressions);
         }
+        if (ctx) simulation.activities.paint(ctx);
+        const activity = simulation.activities.kind ?? 'idle';
+        if (root.dataset.activity !== activity) {
+          root.dataset.activity = activity;
+          panel
+            .querySelector('.dialog-body')
+            ?.toggleAttribute('inert', activity === 'photo');
+        }
         paintCompanionParticles(ctx, particles, dt * 1000);
         if (particles.length > 180) particles.splice(0, particles.length - 180);
       }
@@ -152,6 +155,7 @@ function StatementCompanionLayer({
     const observer = new ResizeObserver(resize);
     observer.observe(root);
     observer.observe(panel);
+    panel.addEventListener('animationend', resize);
     window.addEventListener('resize', resize);
     const visibility = () => {
       last = 0;
@@ -170,10 +174,10 @@ function StatementCompanionLayer({
       );
       if (!sprite) return;
       const actor = simulation.actors[Number(sprite.dataset.actor)]!;
+      if (!simulation.grab(event.pointerId, actor.kind, point(event))) return;
       event.preventDefault();
       sprite.focus({ preventScroll: true });
       sprite.setPointerCapture(event.pointerId);
-      simulation.grab(event.pointerId, actor.kind, point(event));
       pointers.set(event.pointerId, event.timeStamp);
       emitCompanionAccent(
         particles,
@@ -212,6 +216,7 @@ function StatementCompanionLayer({
       )
         return;
       event.preventDefault();
+      if (simulation.activities.locked) return;
       const actor = simulation.actors[Number(sprite.dataset.actor)]!;
       actor.body.impulse(
         event.key === 'ArrowLeft'
@@ -235,6 +240,7 @@ function StatementCompanionLayer({
       disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      panel.removeEventListener('animationend', resize);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', visibility);
       root.removeEventListener('pointerdown', down);
@@ -243,18 +249,19 @@ function StatementCompanionLayer({
       root.removeEventListener('pointercancel', up);
       root.removeEventListener('lostpointercapture', up);
       root.removeEventListener('keydown', key);
-      simulation.grips.clear();
-      simulation.world.clear();
+      panel.querySelector('.dialog-body')?.removeAttribute('inert');
+      simulation.dispose();
     };
   }, [frame]);
   return (
     <div className="statement-companions" ref={host}>
       <canvas ref={canvas} aria-hidden="true" />
-      {collectibleCompanionKinds.map((kind, index) => (
+      {statementCompanionKinds.map((kind, index) => (
         <button
           type="button"
           key={kind}
           data-actor={index}
+          data-kind={kind}
           className="statement-companion"
           aria-label={companionCatalog[kind].name}
         >

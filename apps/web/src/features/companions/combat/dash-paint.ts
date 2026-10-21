@@ -53,7 +53,7 @@ export function paintCombatReticle(
 ) {
   const red = theme === 'red';
   const fade = clamp((now - dash.start) / 140),
-    radius = dash.size * 0.68;
+    radius = dash.size * (theme === 'violet' ? 0.55 : 0.68);
   ctx.save();
   ctx.translate(dash.lock.x, dash.lock.y);
   ctx.globalAlpha = fade;

@@ -22,6 +22,7 @@ import './journal.css';
 import './journal-polish.css';
 import './journal-layout.css';
 import './journal-finish.css';
+import './journal-phone.css';
 import { EnergyMeter } from './EnergyMeter';
 import { MemoryCapsule } from './MemoryCapsule';
 export type JournalDraft = {

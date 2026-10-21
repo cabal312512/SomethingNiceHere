@@ -296,6 +296,13 @@ export function CompanionArt({
           <stop offset=".5" stopColor="#74dba7" />
           <stop offset="1" stopColor="#40ac9b" />
         </linearGradient>
+        {kind === 'pudding' && (
+          <linearGradient id={`${id}-caramel`} x1="0" y1="0" x2=".3" y2="1">
+            <stop stopColor="#e9b57f" />
+            <stop offset=".48" stopColor="#cc925d" />
+            <stop offset="1" stopColor="#b47b4d" />
+          </linearGradient>
+        )}
         <radialGradient id={`${id}-light`}>
           <stop stopColor="#fffac3" stopOpacity=".95" />
           <stop offset="1" stopColor="#fff9a4" stopOpacity="0" />
@@ -387,16 +394,16 @@ export function CompanionArt({
         {kind === 'pudding' && (
           <>
             <path
-              d="M32 31Q37 21 49 27Q58 20 69 29L72 39Q61 45 51 38Q40 45 28 38Z"
-              fill="#c98a65"
+              d="M32 31Q32 24 43 24H61Q70 24 70 32L72 37Q52 43 30 37Z"
+              fill={`url(#${id}-caramel)`}
               stroke="#f9d59b"
               strokeWidth="1.3"
             />
             <ellipse
-              cx="50"
-              cy="27"
-              rx="14"
-              ry="4"
+              cx="51"
+              cy="28"
+              rx="15"
+              ry="2.4"
               fill="#fbecc0"
               opacity=".5"
             />

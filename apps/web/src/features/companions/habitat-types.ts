@@ -30,6 +30,7 @@ export type HabitatItem = HabitatEntity & {
   nextTint?: number;
   thrownUntil: number;
   lastHit: number;
+  hitUntil?: number;
   born: number;
   mass: number;
   inertia: number;

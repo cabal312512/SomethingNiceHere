@@ -29,17 +29,13 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
       /* No persistent storage. */
     }
     controller.restore(saved);
-    const visibility = () => controller.setVisible(!document.hidden);
     const storage = (event: StorageEvent) => {
       if (event.key === musicStorageKey) controller.restore(event.newValue);
     };
-    visibility();
-    document.addEventListener('visibilitychange', visibility);
     document.addEventListener('pointerdown', controller.resume);
     document.addEventListener('keydown', controller.resume);
     window.addEventListener('storage', storage);
     return () => {
-      document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('pointerdown', controller.resume);
       document.removeEventListener('keydown', controller.resume);
       window.removeEventListener('storage', storage);

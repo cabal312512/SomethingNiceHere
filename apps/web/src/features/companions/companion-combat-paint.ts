@@ -185,10 +185,11 @@ function water(
   dot(ctx, -15, 1.2, 0.7, '#c8faff');
   ctx.restore();
 }
-function seeker(
+export function paintSeekerProjectile(
   ctx: CanvasRenderingContext2D,
-  shot: CombatMissile,
+  shot: Pick<CombatMissile, 'x' | 'y' | 'size' | 'storm' | 'trail'>,
   now: number,
+  opacity = 1,
 ) {
   if (!shot.storm) ribbon(ctx, shot.trail, '#91f6d3', 8, 0.13);
   ribbon(ctx, shot.trail, '#9ef9e3', shot.storm ? 1.4 : 2.4, 0.75);
@@ -206,7 +207,7 @@ function seeker(
   );
   glow.addColorStop(0, '#e9ffe9bb');
   glow.addColorStop(1, '#9effd900');
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = opacity;
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(0, 0, r * (shot.storm ? 2.6 : 3.3), 0, tau);
@@ -217,7 +218,7 @@ function seeker(
   ctx.ellipse(0, 0, r * 1.8, r * 0.75, now * 0.003, 0, tau);
   ctx.stroke();
   if (!shot.storm) {
-    ctx.globalAlpha = 0.4;
+    ctx.globalAlpha = opacity * 0.4;
     ctx.strokeStyle = '#fff4c0';
     ctx.lineWidth = 0.75;
     ctx.setLineDash([1.5, 5]);
@@ -226,7 +227,7 @@ function seeker(
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = opacity;
   ctx.fillStyle = '#fff4ba';
   ctx.strokeStyle = '#f3fff1';
   ctx.lineWidth = 1;
@@ -340,6 +341,69 @@ function smallImpact(
   }
   ctx.restore();
 }
+/** Shared homing-star explosion, also used by authored decorative volleys. */
+export function paintSeekerImpact(
+  ctx: CanvasRenderingContext2D,
+  blast: Pick<CombatBlast, 'x' | 'y' | 'radius'>,
+  p: number,
+) {
+  const r = blast.radius * (0.15 + (1 - (1 - p) ** 3));
+  ctx.save();
+  ctx.translate(blast.x, blast.y);
+  const color = '#b3ffe4';
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  glow.addColorStop(0, '#fffbd2aa');
+  glow.addColorStop(0.25, '#caffdf66');
+  glow.addColorStop(1, '#91ffe000');
+  ctx.globalAlpha = (1 - p) * 0.95;
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, tau);
+  ctx.fill();
+  // A brief central star opens into the wider shock rings.
+  if (p < 0.42) {
+    ctx.globalAlpha = (1 - p / 0.42) * 0.85;
+    ctx.fillStyle = '#fff5cc';
+    star(ctx, blast.radius * (0.12 + p * 0.45), p * 0.8);
+    ctx.fill();
+  }
+  for (let ring = 0; ring < 3; ring++) {
+    ctx.globalAlpha = (1 - p) * (ring ? 0.4 : 0.85);
+    ctx.strokeStyle = ring % 2 ? '#fff2bb' : color;
+    ctx.lineWidth = 3.4 * (1 - p) + 0.4;
+    ctx.beginPath();
+    ctx.ellipse(
+      0,
+      0,
+      r * (1 - ring * 0.18),
+      r * (ring === 2 ? 0.43 : 1 - ring * 0.12),
+      ring === 2 ? -0.4 : 0,
+      0,
+      tau,
+    );
+    ctx.stroke();
+  }
+  for (let n = 0; n < 18; n++) {
+    const a = n * 2.399 + p * 0.2,
+      radius = r * (0.75 + (n % 3) * 0.17);
+    ctx.globalAlpha = (1 - p) * 0.9;
+    ctx.strokeStyle = n % 3 ? color : '#fff1b9';
+    ctx.lineWidth = n % 3 ? 1.3 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * radius * 0.7, Math.sin(a) * radius * 0.7);
+    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    ctx.stroke();
+    if (n % 3 === 0) {
+      ctx.save();
+      ctx.translate(Math.cos(a) * radius, Math.sin(a) * radius);
+      ctx.fillStyle = '#fff6cc';
+      star(ctx, 4 * (1 - p), a);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 export function paintSproutMagicCircle(
   ctx: CanvasRenderingContext2D,
   aura: StarstormAura,
@@ -348,22 +412,40 @@ export function paintSproutMagicCircle(
   const age = now - aura.start,
     fade = Math.min(clamp(age / 280), clamp((aura.end - now) / 350));
   const radius = aura.size * 1.05;
-  const pulse = 0.7 + Math.sin(age * 0.0055) * 0.17;
+  const pulse = 0.88 + Math.sin(age * 0.0055) * 0.08;
   ctx.save();
   ctx.translate(aura.x, aura.y);
   const expand = 0.85 + clamp(age / 300) * 0.15;
   ctx.scale(expand, expand);
-  ctx.globalAlpha = fade * 0.07;
+  const haloPulse = 0.72 + Math.sin(age * 0.004) * 0.2;
+  const haloRadius = radius * (1.25 + Math.sin(age * 0.004) * 0.035);
+  const halo = ctx.createRadialGradient(0, 0, radius * 0.78, 0, 0, haloRadius);
+  halo.addColorStop(0, '#8affda00');
+  halo.addColorStop(0.42, '#9fffe1a0');
+  halo.addColorStop(0.63, '#79f8cf50');
+  halo.addColorStop(1, '#8affda00');
+  ctx.globalAlpha = fade * haloPulse * 0.58;
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, haloRadius, 0, tau);
+  ctx.fill();
+  ctx.globalAlpha = fade * haloPulse * 0.2;
   ctx.strokeStyle = '#a5ffe1';
-  ctx.lineWidth = 9;
+  ctx.lineWidth = 8;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, tau);
   ctx.stroke();
   ctx.rotate(age * 0.00028);
+  const enamel = ctx.createLinearGradient(-radius, -radius, radius, radius);
+  enamel.addColorStop(0, '#f6ffe8');
+  enamel.addColorStop(0.27, '#a8ffe1');
+  enamel.addColorStop(0.48, '#fafff0');
+  enamel.addColorStop(0.72, '#68dcbf');
+  enamel.addColorStop(1, '#e4ffdb');
   for (const [r, color, width] of [
-    [1, '#c5ffe8', 1.5],
-    [0.89, '#96e9d5', 0.7],
-    [0.7, '#fff2bf', 1],
+    [1, enamel, 2.1],
+    [0.89, '#9df5d9', 1],
+    [0.7, '#fff2bf', 1.35],
   ] as const) {
     ctx.globalAlpha = fade * pulse;
     ctx.strokeStyle = color;
@@ -373,9 +455,9 @@ export function paintSproutMagicCircle(
     ctx.stroke();
   }
   // A hollow hexagonal seal keeps the character's face clear.
-  ctx.globalAlpha = fade * 0.5;
+  ctx.globalAlpha = fade * 0.72;
   ctx.strokeStyle = '#c3ffdf';
-  ctx.lineWidth = 0.85;
+  ctx.lineWidth = 1.05;
   ctx.beginPath();
   for (let n = 0; n <= 6; n++) {
     const a = (n * tau) / 6,
@@ -384,12 +466,13 @@ export function paintSproutMagicCircle(
     else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   ctx.stroke();
-  for (let n = 0; n < 24; n++) {
-    const a = (n * tau) / 24,
-      inner = radius * (n % 4 ? 0.95 : 0.91);
-    ctx.globalAlpha = fade * (n % 4 ? 0.35 : 0.8);
-    ctx.strokeStyle = n % 4 ? '#c1fff0' : '#fff3c4';
-    ctx.lineWidth = 0.8;
+  for (let n = 0; n < 48; n++) {
+    const major = n % 8 === 0;
+    const a = (n * tau) / 48,
+      inner = radius * (major ? 0.91 : n % 2 ? 0.975 : 0.95);
+    ctx.globalAlpha = fade * (major ? 0.95 : 0.62);
+    ctx.strokeStyle = major ? '#fff3c4' : '#c1fff0';
+    ctx.lineWidth = major ? 1.4 : 0.85;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
     ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
@@ -397,29 +480,46 @@ export function paintSproutMagicCircle(
   }
   for (let n = 0; n < 6; n++) {
     const a = (n * tau) / 6;
+    // Six separated polished arcs make the rim readable without filling its centre.
+    ctx.globalAlpha = fade * (0.55 + Math.sin(age * 0.004 + n) * 0.2);
+    ctx.strokeStyle = '#f4fff0';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.035, a + 0.13, a + 0.36);
+    ctx.stroke();
     ctx.save();
     ctx.translate(Math.cos(a) * radius * 1.025, Math.sin(a) * radius * 1.025);
     ctx.rotate(a);
-    ctx.globalAlpha = fade * (0.65 + Math.sin(age * 0.006 + n) * 0.25);
+    const glint = 0.65 + Math.sin(age * 0.006 + n) * 0.25;
+    ctx.globalAlpha = fade * glint * 0.13;
+    ctx.fillStyle = '#b6ffe1';
+    ctx.beginPath();
+    ctx.arc(0, 0, aura.size * 0.12, 0, tau);
+    ctx.fill();
+    ctx.globalAlpha = fade * glint;
     ctx.fillStyle = '#fff0b8';
     ctx.strokeStyle = '#edfff0';
-    ctx.lineWidth = 0.65;
+    ctx.lineWidth = 0.9;
     star(ctx, aura.size * 0.075, -a);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
     ctx.save();
     ctx.rotate(a + Math.PI / 6);
-    ctx.translate(radius * 0.81, 0);
-    ctx.globalAlpha = fade * 0.75;
+    ctx.translate(radius * 0.8, 0);
+    ctx.globalAlpha = fade * 0.9;
     ctx.strokeStyle = '#e4ffe8';
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(-2, -3);
-    ctx.lineTo(2, 0);
-    ctx.lineTo(-2, 3);
-    ctx.moveTo(-4, 0);
-    ctx.lineTo(4, 0);
+    const unit = radius * 0.025;
+    ctx.moveTo(-unit * 2, 0);
+    ctx.lineTo(0, -unit * 2.3);
+    ctx.lineTo(unit * 2, 0);
+    ctx.lineTo(0, unit * 2.3);
+    ctx.closePath();
+    ctx.moveTo(-unit * 3, 0);
+    ctx.lineTo(unit * 3, 0);
     ctx.stroke();
     ctx.restore();
   }
@@ -616,7 +716,7 @@ export function paintCompanionCombat(
       for (const leg of shot.segments?.slice(1) ?? [])
         paintPrismBeam(ctx, leg, shot.size, now);
     } else if (shot.kind === 'flame') paintFlameBreath(ctx, shot, now);
-    else if (shot.kind === 'seeker') seeker(ctx, shot, now);
+    else if (shot.kind === 'seeker') paintSeekerProjectile(ctx, shot, now);
     else water(ctx, shot, now);
   }
   for (const blast of combat.blasts) {
@@ -630,62 +730,7 @@ export function paintCompanionCombat(
       smallImpact(ctx, blast, p);
       continue;
     }
-    const r = blast.radius * (0.15 + (1 - (1 - p) ** 3));
-    ctx.save();
-    ctx.translate(blast.x, blast.y);
-    const color = '#b3ffe4';
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    glow.addColorStop(0, '#fffbd2aa');
-    glow.addColorStop(0.25, '#caffdf66');
-    glow.addColorStop(1, '#91ffe000');
-    ctx.globalAlpha = (1 - p) * 0.95;
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, tau);
-    ctx.fill();
-    // A brief central star opens into the wider shock rings.
-    if (p < 0.42) {
-      ctx.globalAlpha = (1 - p / 0.42) * 0.85;
-      ctx.fillStyle = '#fff5cc';
-      star(ctx, blast.radius * (0.12 + p * 0.45), p * 0.8);
-      ctx.fill();
-    }
-    for (let ring = 0; ring < 3; ring++) {
-      ctx.globalAlpha = (1 - p) * (ring ? 0.4 : 0.85);
-      ctx.strokeStyle = ring % 2 ? '#fff2bb' : color;
-      ctx.lineWidth = 3.4 * (1 - p) + 0.4;
-      ctx.beginPath();
-      ctx.ellipse(
-        0,
-        0,
-        r * (1 - ring * 0.18),
-        r * (ring === 2 ? 0.43 : 1 - ring * 0.12),
-        ring === 2 ? -0.4 : 0,
-        0,
-        tau,
-      );
-      ctx.stroke();
-    }
-    for (let n = 0; n < 18; n++) {
-      const a = n * 2.399 + p * 0.2,
-        radius = r * (0.75 + (n % 3) * 0.17);
-      ctx.globalAlpha = (1 - p) * 0.9;
-      ctx.strokeStyle = n % 3 ? color : '#fff1b9';
-      ctx.lineWidth = n % 3 ? 1.3 : 2.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * radius * 0.7, Math.sin(a) * radius * 0.7);
-      ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
-      ctx.stroke();
-      if (n % 3 === 0) {
-        ctx.save();
-        ctx.translate(Math.cos(a) * radius, Math.sin(a) * radius);
-        ctx.fillStyle = '#fff6cc';
-        star(ctx, 4 * (1 - p), a);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-    ctx.restore();
+    paintSeekerImpact(ctx, blast, p);
   }
   paintVerdantShields(ctx, combat.shields, now);
   for (const aura of combat.auras)

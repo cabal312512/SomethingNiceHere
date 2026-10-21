@@ -16,8 +16,8 @@ for (const width of [1440, 390]) {
     await expect(cast).toHaveAttribute('data-event', 'cloud-patrol');
     await expect(cast).toHaveAttribute('data-event-stage', 'patrolling');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    const cloud = cast.locator('[data-kind="cloud"]'),
-      leaf = cast.locator('[data-kind="sprout"]');
+    const cloud = cast.locator('.page-companion[data-kind="cloud"]'),
+      leaf = cast.locator('.page-companion[data-kind="sprout"]');
     const contact = async () => {
       const c = (await cloud.boundingBox())!,
         l = (await leaf.boundingBox())!;

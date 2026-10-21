@@ -4,6 +4,7 @@ import { paintCompanionCombat } from '../companion-combat-paint';
 import { paintSproutLift } from '../companion-effects';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 import type { CompanionKind } from '@snh/contracts/companions';
+import { eventStage } from './event-stage';
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const ease = (n: number) => {
   const p = clamp(n, 0, 1);
@@ -56,6 +57,7 @@ export class CompanionBattle implements AuthoredPageEvent {
     const star = f.actors.find((a) => a.kind === 'comet')!;
     const w = f.width,
       h = f.height,
+      stage = eventStage(w, h),
       size = leaf.size;
     this.offscreen.clear();
     if (this.peaceAt !== undefined) {
@@ -94,7 +96,8 @@ export class CompanionBattle implements AuthoredPageEvent {
         f.pose(
           a,
           startX + (targetX - startX) * p,
-          h * (a === fire ? 0.57 : a === leaf ? 0.39 : 0.35),
+          stage.top +
+            stage.height * (a === fire ? 0.57 : a === leaf ? 0.39 : 0.35),
           'excited',
         );
       }

@@ -42,14 +42,14 @@ export const skillDamage = {
   water: 8,
   seeker: 100,
   starstorm: 15,
-  laser: 80,
+  laser: 100,
   flame: 70,
-  dash: 100,
+  dash: 150,
   'dash-finish': 500,
-  wave: 800,
+  wave: 1000,
   'electric-burst': 60,
   scan: 70,
-  'death-wave': 1000,
+  'death-wave': 800,
 } as const;
 export type DamageKind =
   | keyof typeof skillDamage
@@ -84,7 +84,6 @@ export const objectHealth = {
   tree: 900,
   flower: 400,
   machine: 1800,
-  entryToy: 300,
   floatingJelly: 800,
   largeJelly: 1400,
   fragment: 120,
@@ -104,8 +103,8 @@ export const toolDamage = {
 } as const;
 export const objectDefense = { planet: 0.68, ufo: 0.68 } as const;
 export const physicalDamage = {
-  perSpeed: 0.5,
-  maximum: 400,
+  perSpeed: 0.18,
+  maximum: 140,
   contactCooldown: 220,
   minimum: 5,
 } as const;

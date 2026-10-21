@@ -1,5 +1,9 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
 import {
+  emitCompanionHit,
+  emitCompanionDeath,
+} from '../../companions/companion-reactions';
+import {
   companionAttributes,
   impactDamage,
   sceneProtection,
@@ -7,7 +11,10 @@ import {
 import { EntityDamage } from '../../entities/damage';
 import { paintEntityBuffs } from '../../entities/buff-paint';
 import { calculatorReaction } from '../../companions/calculator-reaction';
-import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
+import {
+  syncCalculatorWeapon,
+  clearCalculatorWeapon,
+} from '../../companions/calculator-weapon';
 import { arePageCompanionsBlocked } from '../../companions/page-companions/preferences';
 import { Physics, type Body } from '../../game/core/physics.js';
 import { BurrowDirector } from './burrow-director';
@@ -73,7 +80,6 @@ import {
   emitObjectImpact,
   emitBalloonPop,
   emitSunExplosion,
-  emitSproutSplash,
   emitSproutTrail,
   paintCompanionParticles,
   paintSproutOrbit,
@@ -767,6 +773,41 @@ export class CoreWorld {
     this.paint(item);
     this.dirty = true;
     return from;
+  }
+  /** The pond guest hands its existing health to the page adapter, never a second resident. */
+  leaveCalculator() {
+    const item = this.items.get('actor-calculator');
+    if (
+      this.scene !== 'pond' ||
+      !item ||
+      item.away ||
+      item.hp <= 0 ||
+      this.grip?.item === item
+    )
+      return;
+    this.pond?.interrupt();
+    const from = this.viewportPoint(item),
+      life = this.vitality.get(item.id)!;
+    item.away = true;
+    item.arrival = undefined;
+    item.bubble = undefined;
+    this.world.remove(item.body);
+    clearCalculatorWeapon(item.body);
+    this.paint(item);
+    this.dirty = true;
+    return { from, life };
+  }
+  recallCalculator() {
+    const item = this.items.get('actor-calculator');
+    if (!item?.away || item.hp <= 0) return;
+    item.away = false;
+    item.flying = true;
+    item.expression = 'unimpressed';
+    item.body.vx = item.body.vy = item.body.omega = item.body.angle = 0;
+    item.body.sync();
+    this.world.add(item.body);
+    this.paint(item);
+    this.dirty = true;
   }
   recallSprout(animate = true) {
     const item = this.items.get('actor-sprout');
@@ -1792,29 +1833,24 @@ export class CoreWorld {
       },
       this.time,
     );
-    if (i.actor === 'sprout') {
-      emitSproutSplash(
+    if (i.actor) {
+      const feedback = emitCompanionHit(
         this.companionParticles,
-        i.body.x * this.scale,
-        i.body.y * this.scale,
-        i.w * this.scale,
+        i.actor,
+        {
+          x: i.body.x * this.scale,
+          y: i.body.y * this.scale,
+          w: i.w * this.scale,
+          h: i.h * this.scale,
+          color: i.color,
+        },
+        this.time,
         this.random,
       );
-    } else {
-      if (i.actor)
-        emitCompanionBurst(
-          this.companionParticles,
-          i.body.x * this.scale,
-          i.body.y * this.scale,
-          i.color,
-          5,
-          Math.max(0.8, (i.w * this.scale) / 50),
-          this.random,
-        );
-      else this.burst(i.body.x, i.body.y, i.color, 5, 85);
-      if (i.hp <= 0) this.breaks.add(i);
-      this.burrow?.damaged(i);
-    }
+      i.hitUntil = feedback.flashUntil;
+    } else this.burst(i.body.x, i.body.y, i.color, 5, 85);
+    if (i.hp <= 0) this.breaks.add(i);
+    this.burrow?.damaged(i);
     this.dirty = true;
   }
   private fracture(i: Item) {
@@ -1859,7 +1895,20 @@ export class CoreWorld {
         if (other.cloud) this.wake(other);
         this.damage(other, 330 + (1 - d / 700) * 270);
       }
-    } else if (i.prop === 'cloud' || i.actor === 'cloud') {
+    } else if (i.actor) {
+      emitCompanionDeath(
+        this.companionParticles,
+        i.actor,
+        {
+          x: i.body.x * this.scale,
+          y: i.body.y * this.scale,
+          w: i.w * this.scale,
+          h: i.h * this.scale,
+          color: i.color,
+        },
+        this.random,
+      );
+    } else if (i.prop === 'cloud') {
       emitCompanionAccent(
         this.companionParticles,
         'cloud',
@@ -1873,16 +1922,6 @@ export class CoreWorld {
         this.random,
       );
       this.burst(i.body.x, i.body.y, '#efffff', 8, 50);
-    } else if (i.actor) {
-      emitCompanionBurst(
-        this.companionParticles,
-        i.body.x * this.scale,
-        i.body.y * this.scale,
-        i.color,
-        42,
-        Math.max(0.8, (i.w * this.scale) / 50),
-        this.random,
-      );
     } else if (i.prop) {
       // Use the original scene size, so responsive scaling does not change the debris count.
       const count = clamp(

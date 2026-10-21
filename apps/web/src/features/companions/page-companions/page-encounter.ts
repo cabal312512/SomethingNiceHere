@@ -1,5 +1,5 @@
+import { ContactDamage } from '../../entities/contact-damage';
 import {
-  companionCatalog,
   defaultFlyingCompanions,
   type CompanionKind,
 } from '@snh/contracts/companions';
@@ -9,11 +9,7 @@ import { paintEntityBuffs } from '../../entities/buff-paint';
 import { CombatVitality } from '../combat/vitality';
 import { type Combatant, type CombatPoint } from '../combat/model';
 import { paintCompanionCombat } from '../companion-combat-paint';
-import {
-  emitCompanionBurst,
-  paintSproutLift,
-  type CompanionParticle,
-} from '../companion-effects';
+import { paintSproutLift, type CompanionParticle } from '../companion-effects';
 import {
   emitCalculatorArrival,
   emitCalculatorArrivalPulse,
@@ -24,7 +20,7 @@ import { canCompanionAttack } from '../combat/battle-attributes';
 import { GroundCompanionMotion } from '../ground-behavior';
 export const pageEncounterTiming = {
   interval: 120000,
-  chance: 0.05,
+  chance: 0.12,
   arrival: 600,
 } as const;
 export type EncounterFrame = {
@@ -34,6 +30,8 @@ export type EncounterFrame = {
   height: number;
   actors: readonly PageActor[];
   held?: object;
+  onBoundaryImpact?: (actor: Combatant, speed: number) => void;
+  onDefeat(actor: PageActor): void;
   particles: CompanionParticle[];
   random: () => number;
   randomPosition(size: number): CombatPoint;
@@ -50,11 +48,13 @@ export type EncounterFrame = {
 /** Ambient encounters own only battle lifetime; existing page adapters retain actor identity. */
 export class PageEncounter {
   readonly vitality = new CombatVitality();
+  readonly contacts = new ContactDamage(this.vitality);
   private session = new CombatSession(this.vitality);
   private readonly aftermath = new CombatAftermath();
   private buffActors: readonly PageActor[] = [];
   private nextCheck = Infinity;
   private armed = false;
+  private suppressed = false;
   private controlled = new Set<PageActor>();
   private fighting = false;
   private arrivalFlash = false;
@@ -68,8 +68,14 @@ export class PageEncounter {
   constructor(active = true) {
     if (active) this.arm(0);
   }
+  setPeaceful(value: boolean, f: EncounterFrame) {
+    if (value === this.suppressed) return;
+    this.suppressed = value;
+    this.nextCheck = f.time + pageEncounterTiming.interval;
+    if (value) this.interrupt(f);
+  }
   get enabled() {
-    return this.armed;
+    return this.armed && !this.suppressed;
   }
   get cardPassThrough(): ReadonlySet<CompanionKind> {
     return this.lifted;
@@ -97,7 +103,8 @@ export class PageEncounter {
     this.caster = this.passenger = undefined;
     this.orbit.until = 0;
   }
-  private retire(actor: PageActor, f: EncounterFrame) {
+  retire(actor: PageActor, f: EncounterFrame) {
+    if (!actor.visible) return;
     if (actor.kind === 'calculator')
       this.combat.detonateCalculator(
         this.sample(actor),
@@ -107,19 +114,10 @@ export class PageEncounter {
         f.particles,
         f.random,
       );
-    actor.visible = false;
-    actor.hitUntil = 0;
-    clearCalculatorWeapon(actor.body);
-    emitCompanionBurst(
-      f.particles,
-      actor.body.x,
-      actor.body.y,
-      companionCatalog[actor.kind].color,
-      28,
-      1.7,
-      f.random,
-    );
     if (actor.kind !== 'calculator') this.combat.retireEntity(actor.kind);
+    f.onDefeat(actor);
+    // A manually defeated idle intruder still gets a complete death wave.
+    if (actor.kind === 'calculator' && !this.fighting) this.end(f.time, true);
   }
   get combat() {
     return this.session.combat;
@@ -143,7 +141,7 @@ export class PageEncounter {
     ];
   }
   spawn(f: EncounterFrame) {
-    if (!this.armed) return false;
+    if (!this.enabled) return false;
     const calc = f.actors.find((a) => a.kind === 'calculator');
     if (!calc || calc.visible) return false;
     this.vitality.forget('calculator');
@@ -168,6 +166,7 @@ export class PageEncounter {
   resetCohort(actors: readonly PageActor[]) {
     this.end();
     this.aftermath.clear();
+    this.contacts.clear();
     for (const a of actors)
       if (a.kind !== 'calculator') this.vitality.forget(a.kind);
   }
@@ -213,13 +212,13 @@ export class PageEncounter {
       }
     }
     this.controlled.clear();
-    if (f.time >= this.nextCheck) {
+    if (!this.suppressed && f.time >= this.nextCheck) {
       this.nextCheck = f.time + pageEncounterTiming.interval;
       if (f.random() < pageEncounterTiming.chance) this.spawn(f);
     }
-    if (this.peaceful) return;
     for (const a of f.actors)
       if (a.visible && !this.vitality.alive(a.kind)) this.retire(a, f);
+    if (this.peaceful) return;
     const calc = f.actors.find((a) => a.kind === 'calculator');
     if (!calc?.visible) {
       if (this.fighting || this.combat.waves.length) this.end(f.time, true);
@@ -276,6 +275,7 @@ export class PageEncounter {
         navigate: f.navigate,
         held: present.find((a) => a.body === f.held)?.kind,
         externallyMoved: this.groundActors,
+        onBoundaryImpact: f.onBoundaryImpact,
       },
       f.particles,
       f.random,
@@ -284,6 +284,8 @@ export class PageEncounter {
       const a = present.find((a) => a.kind === sample.kind)!;
       this.controlled.add(a);
       if (!this.vitality.alive(a.kind)) {
+        Object.assign(a.body, { x: sample.x, y: sample.y });
+        a.body.sync();
         this.retire(a, f);
         continue;
       }
@@ -315,16 +317,18 @@ export class PageEncounter {
           a.body.sync();
         }
       }
-      a.hitUntil = this.combat.flashUntil(a.kind);
+      a.hitUntil = Math.max(a.hitUntil ?? 0, this.combat.flashUntil(a.kind));
       a.expression =
-        !canCompanionAttack(a.kind) &&
-        this.combat.feedback(a.kind, f.time) !== 'hurt'
-          ? Math.floor(f.time / 1300) % 5 === 0
-            ? 'scared'
-            : Math.floor(f.time / 1700) % 4 === 0
-              ? 'straining'
-              : 'looking'
-          : this.combat.feedback(a.kind, f.time);
+        a.expression === 'hurt' && f.time < a.reactionUntil
+          ? 'hurt'
+          : !canCompanionAttack(a.kind) &&
+              this.combat.feedback(a.kind, f.time) !== 'hurt'
+            ? Math.floor(f.time / 1300) % 5 === 0
+              ? 'scared'
+              : Math.floor(f.time / 1700) % 4 === 0
+                ? 'straining'
+                : 'looking'
+            : this.combat.feedback(a.kind, f.time);
       if (a.cloud) a.cloud.mode = 'float';
     }
     if (!this.caster?.visible || !this.passenger?.visible) {

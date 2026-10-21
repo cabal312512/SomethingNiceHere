@@ -6,6 +6,8 @@ import { languages } from '../../components/LanguageMenu';
 import { changeGlassScene } from '../../lib/scene-transition';
 import { CanvasEntry } from '../plaza/CanvasEntry';
 import {
+  useCompanionsPeaceful,
+  setCompanionsPeaceful,
   usePageCompanionsBlocked,
   setPageCompanionsBlocked,
 } from '../companions/page-companions/preferences';
@@ -29,6 +31,7 @@ export function SettingsArea({
     music = useBackgroundMusic();
   const [view, setView] = useState<'closed' | 'settings' | 'contact'>('closed');
   const [statement, setStatement] = useState<Statement | null>(null);
+  const peaceful = useCompanionsPeaceful();
   const companionsBlocked = usePageCompanionsBlocked();
   const busy = useRef(false),
     panel = useRef<HTMLElement>(null),
@@ -38,6 +41,8 @@ export function SettingsArea({
     busy.current = true;
     try {
       await changeGlassScene(() => setView(next), 'cards');
+      if (next !== 'closed' && matchMedia('(max-width: 600px)').matches)
+        panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (next === 'closed') entrance.current?.focus({ preventScroll: true });
       else
         panel.current
@@ -66,7 +71,6 @@ export function SettingsArea({
           >
             <SettingsGear />
           </button>
-          <CanvasEntry title={canvasTitle} onOpen={onCanvas} />
         </>
       ) : (
         <section
@@ -201,16 +205,31 @@ export function SettingsArea({
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                className="preferences-companions"
-                role="switch"
-                aria-checked={companionsBlocked}
-                onClick={() => setPageCompanionsBlocked(!companionsBlocked)}
-              >
-                <span>{t.blockCompanions}</span>
-                <i aria-hidden="true" />
-              </button>
+              <div className="preferences-behavior">
+                <button
+                  type="button"
+                  className="preferences-companions"
+                  role="switch"
+                  aria-checked={companionsBlocked}
+                  onClick={() => setPageCompanionsBlocked(!companionsBlocked)}
+                >
+                  <span>{t.blockCompanions}</span>
+                  <i aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="preferences-companions"
+                  role="switch"
+                  aria-checked={peaceful}
+                  onClick={() => setCompanionsPeaceful(!peaceful)}
+                >
+                  <span>
+                    {t.peaceful}
+                    <small>{t.peacefulHelp}</small>
+                  </span>
+                  <i aria-hidden="true" />
+                </button>
+              </div>
               <nav className="preferences-links" aria-label={t.settings}>
                 <button type="button" onClick={() => void change('contact')}>
                   <Icon name="heart" size={14} />
@@ -239,6 +258,7 @@ export function SettingsArea({
           )}
         </section>
       )}
+      <CanvasEntry title={canvasTitle} onOpen={onCanvas} />
       {statement && (
         <Statements
           locale={locale}

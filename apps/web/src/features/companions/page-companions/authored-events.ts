@@ -1,3 +1,4 @@
+import type { PairSeat } from './card-geometry';
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { Body } from '../../game/core/physics.js';
 import type { CompanionExpression } from '../CompanionArt';
@@ -12,6 +13,7 @@ import type { PagePoint } from './obstacles';
 import { CometFlight } from '../comet-behavior';
 import { emitCometTrail } from '../comet-effects';
 import type { Combatant } from '../combat/model';
+import { eventStage } from './event-stage';
 export type Frame = {
   time: number;
   dt: number;
@@ -25,7 +27,7 @@ export type Frame = {
   particles: CompanionParticle[];
   random: () => number;
   randomPosition(size: number): PagePoint;
-  pairSeat(span: number, height: number): PagePoint;
+  pairSeat(span: number, height: number, previous?: PairSeat): PairSeat;
   project(point: PagePoint, size: number, kind?: CompanionKind): PagePoint;
   navigate?(
     identity: object,
@@ -43,6 +45,7 @@ export type Frame = {
     floor?: number,
   ): void;
   span(leader: PageActor, passenger: PageActor, length: number): void;
+  defeat(actor: PageActor): void;
 };
 const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const ease = (n: number) => {
@@ -67,6 +70,8 @@ export interface AuthoredPageEvent {
   readonly cardPassThrough?: ReadonlySet<CompanionKind>;
   readonly passesGacha?: ReadonlySet<CompanionKind>;
   interact?(time: number, kind?: CompanionKind): void;
+  /** Return true when this event evades the pointer instead of accepting a grab. */
+  pointer?(point: PagePoint, time: number, pressed: boolean): boolean;
   step(frame: Frame): void;
   paint(
     ctx: CanvasRenderingContext2D,
@@ -245,13 +250,14 @@ const tugTiming = {
   exit: 12250,
   end: 14050,
 } as const;
-/** Event-only snatch, violent orbit and elastic recoil; dragging still pauses the script. */
+/** Event-only snatch and recoil; the uninvolved brother can be moved independently. */
 export class BrothersTug implements AuthoredPageEvent {
   private interruptedAt?: number;
   get allowsEncounter() {
     return this.interruptedAt !== undefined;
   }
   interact(time: number, kind?: CompanionKind) {
+    if (kind === 'tide') this.releasedTide = true;
     if (kind === 'sprout' || kind === 'comet' || kind === 'pebble')
       this.interruptedAt ??= time;
   }
@@ -262,9 +268,7 @@ export class BrothersTug implements AuthoredPageEvent {
   cometDash = false;
   finished = false;
   private clock = 0;
-  private paused = false;
-  private returnTime = 0;
-  private returnFrom = new Map<CompanionKind, PagePoint>();
+  private releasedTide = false;
   private pullFrom = new Map<CompanionKind, PagePoint>();
   private recoilFrom = new Map<CompanionKind, PagePoint>();
   private control?: PageActor;
@@ -302,20 +306,7 @@ export class BrothersTug implements AuthoredPageEvent {
       }
       return;
     }
-    if (f.held) {
-      this.paused = true;
-      return;
-    }
-    if (this.paused) {
-      this.paused = false;
-      this.returnTime = 900;
-      this.returnFrom = new Map(
-        f.actors.map((a) => [a.kind, { x: a.body.x, y: a.body.y }]),
-      );
-    }
-    if (this.returnTime > 0)
-      this.returnTime = Math.max(0, this.returnTime - f.elapsed * 1000);
-    else this.clock += f.elapsed * 1000;
+    this.clock += f.elapsed * 1000;
     const t = this.clock,
       w = f.width,
       h = f.height;
@@ -325,7 +316,7 @@ export class BrothersTug implements AuthoredPageEvent {
       leaf = actor(f, 'sprout');
     const size = pebble.size,
       cx = w * 0.5,
-      cy = h * 0.45;
+      cy = eventStage(w, h).top + eventStage(w, h).height * 0.45;
     const ground = clamp(f.landing.y - size * 0.48 - 4, size * 0.6, h - size);
     const bx = clamp(
       f.landing.x + f.landing.width * 0.47,
@@ -338,12 +329,7 @@ export class BrothersTug implements AuthoredPageEvent {
       y: number,
       face: CompanionExpression,
     ) => {
-      const start = this.returnFrom.get(a.kind);
-      if (start && this.returnTime > 0) {
-        const p = 1 - this.returnTime / 900;
-        x = mix(start.x, x, p);
-        y = mix(start.y, y, p);
-      }
+      if (a.body === f.held || (a.kind === 'tide' && this.releasedTide)) return;
       f.pose(a, x, y, face);
     };
     const timing = tugTiming;
@@ -449,8 +435,6 @@ export class BrothersTug implements AuthoredPageEvent {
           Math.PI / 2;
         pebble.body.sync();
       }
-      if (this.returnTime > 0)
-        place(pebble, pebble.body.x, pebble.body.y, pebble.expression);
       if (leaf.visible) {
         if (!this.interceptPoint)
           this.interceptPoint = {

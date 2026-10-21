@@ -1,4 +1,8 @@
 import { hoverCalculator } from '../../companions/calculator-behavior';
+import {
+  emitCompanionHit,
+  emitCompanionDeath,
+} from '../../companions/companion-reactions';
 import { companionAttributes } from '@snh/contracts/entity-attributes';
 import { calculatorReaction } from '../../companions/calculator-reaction';
 import { syncCalculatorWeapon } from '../../companions/calculator-weapon';
@@ -32,8 +36,6 @@ import {
 } from '../../companions/sprout-behavior';
 import {
   emitCompanionAccent,
-  emitCompanionBurst,
-  emitSproutSplash,
   emitSproutTrail,
   paintCompanionParticles,
   paintSproutOrbit,
@@ -64,73 +66,91 @@ export class WorkshopActorWorld {
     this.balloon = [...game.entities.values()].find(
       (e) => e.villagePart === 'balloon',
     );
-    const size = this.actorSize(),
-      kinds = game.companionRoster.insideKinds;
-    kinds.forEach((kind, n) => {
-      const instance = game.companionRoster.get(kind);
-      if (instance.placement !== 'inside') return;
-      const w = Math.min(
-          companionSize(kind, size),
-          game.actorSpawns?.[n]?.maxWidth ?? Infinity,
-        ),
-        h = w * 1.1,
-        x =
-          game.actorSpawns?.[n]?.x ??
-          game.W *
-            (this.entry
-              ? 0.71
-              : this.welcome
-                ? [0.29, 0.28, 0.6, 0.93, 0.09, 0.66, 0.39][n]
-                : game.preset === 'castle'
-                  ? [0.46, 0.54][n]
-                  : game.preset === 'carnival'
-                    ? [0.1, 0.1 + (size * 1.2) / game.W][n]
-                    : [0.1, 0.91][n]),
-        radius = w * 0.34,
-        y =
-          this.welcome && kind === 'sprout'
-            ? game.H * 0.43
-            : (game.actorSpawns?.[n]?.floor ?? this.space().floor) - radius;
-      const body = Physics.Body.circle(x, y, radius, {
-          density: this.entry ? 2.6 : 1.05,
-        }),
-        e = game.addRigid(body, 'rubber', {
-          color: companionCatalog[kind].color,
-          hp: companionAttributes[kind].hp,
-          maxHp: companionAttributes[kind].hp,
-          actorKind: kind,
-          workshopActor: true,
-          face: false,
-          ttl: Infinity,
-        });
-      if (!e) return;
-      body.bounce = 0.24;
-      body.friction = 0.4;
-      e.actor = {
-        instance,
-        cloud: kind === 'cloud' ? cloudMotion(x, y) : undefined,
-        kind,
-        w,
-        h,
-        homeX: x,
-        homeY: y,
-        homeFloor: game.actorSpawns?.[n]?.floor,
-        maxWidthRatio: game.actorSpawns?.[n]?.maxWidth / game.W,
-        expression: instance.expression,
-        entryMode: 'bounce',
-        entryDirection: x < game.W / 2 ? 1 : -1,
-        tone: instance.tone,
-        nextHop: game.time + 1 + n * 0.55,
-        nextChoice: game.time + (this.entry ? 1 + this.random() : 12 + n * 2),
-        nextAccent: game.time + 4 + n,
-        hitUntil: 0,
-        speechUntil: 0,
-        hoverUntil: 0,
-      };
-      this.actors.push(e);
-    });
+    game.companionRoster.insideKinds.forEach((kind, n) =>
+      this.spawnActor(kind, n),
+    );
     if (game.preset === 'space') this.opening = new FloatingOpening(this);
     this.publish(true);
+  }
+  /** Scene entry and preview respawns use the same entity creation and attributes. */
+  spawnActor(kind, n = 0, fromAbove = false) {
+    if (
+      this.actors.some(
+        (e) => e.actorKind === kind && this.game.entities.has(e.id),
+      )
+    )
+      return false;
+    const game = this.game,
+      size = this.actorSize();
+    const instance = game.companionRoster.get(kind);
+    if (instance.placement !== 'inside') return;
+    const w = Math.min(
+        companionSize(kind, size),
+        game.actorSpawns?.[n]?.maxWidth ?? Infinity,
+      ),
+      h = w * 1.1,
+      x =
+        game.actorSpawns?.[n]?.x ??
+        game.W *
+          (this.entry
+            ? 0.71
+            : this.welcome
+              ? [0.29, 0.28, 0.6, 0.93, 0.09, 0.66, 0.39][n]
+              : game.preset === 'castle'
+                ? [0.46, 0.54][n]
+                : game.preset === 'carnival'
+                  ? [0.1, 0.1 + (size * 1.2) / game.W][n]
+                  : [0.1, 0.91][n]),
+      radius = w * 0.34,
+      y =
+        this.welcome && kind === 'sprout'
+          ? game.H * 0.43
+          : (game.actorSpawns?.[n]?.floor ?? this.space().floor) - radius;
+    const body = Physics.Body.circle(x, y, radius, {
+        density: this.entry ? 2.6 : 1.05,
+      }),
+      e = game.addRigid(body, 'rubber', {
+        color: companionCatalog[kind].color,
+        hp: companionAttributes[kind].hp,
+        maxHp: companionAttributes[kind].hp,
+        actorKind: kind,
+        workshopActor: true,
+        face: false,
+        ttl: Infinity,
+      });
+    if (!e) return false;
+    body.bounce = 0.24;
+    body.friction = 0.4;
+    e.actor = {
+      instance,
+      cloud: kind === 'cloud' ? cloudMotion(x, y) : undefined,
+      kind,
+      w,
+      h,
+      homeX: x,
+      homeY: y,
+      homeFloor: game.actorSpawns?.[n]?.floor,
+      maxWidthRatio: game.actorSpawns?.[n]?.maxWidth / game.W,
+      expression: instance.expression,
+      entryMode: 'bounce',
+      entryDirection: x < game.W / 2 ? 1 : -1,
+      tone: instance.tone,
+      nextHop: game.time + 1 + n * 0.55,
+      nextChoice: game.time + (this.entry ? 1 + this.random() : 12 + n * 2),
+      nextAccent: game.time + 4 + n,
+      hitUntil: 0,
+      speechUntil: 0,
+      hoverUntil: 0,
+    };
+    this.actors.push(e);
+    if (fromAbove) {
+      const e = this.actors[this.actors.length - 1];
+      e.body.x = game.W * (0.2 + this.random() * 0.6);
+      e.body.y = game.world.ceiling + e.body.circle + 2;
+      e.body.sync();
+    }
+    this.publish(true);
+    return true;
   }
   space() {
     const g = this.game;
@@ -174,13 +194,15 @@ export class WorkshopActorWorld {
       e.actor.excursion = undefined;
     }
     e.actor.landing = undefined;
-    if (this.opening && !this.opening.finished) this.opening.stop();
+    if (this.opening && !this.opening.finished && trigger !== 'collision')
+      this.opening.stop();
     if (
       ['entry', 'welcome', 'jelly', 'balls', 'castle', 'clay'].includes(
         this.game.preset,
       )
     )
       return;
+    if (trigger === 'collision') return;
     const text = this.chatter.choose(
       trigger,
       this.game.time * 1000,
@@ -665,13 +687,6 @@ export class WorkshopActorWorld {
       -130,
     );
   }
-  bump(a, b, speed) {
-    if (speed < 100) return;
-    for (const body of [a, b]) {
-      const actor = body.entity?.actor;
-      if (actor) actor.expression = 'happy';
-    }
-  }
   wakeOnImpact(a, b, speed) {
     if (speed < 35) return;
     for (const body of [a, b]) {
@@ -690,7 +705,7 @@ export class WorkshopActorWorld {
       )
     );
   }
-  hurt(e, point) {
+  hurt(e, point, source = 'hammer') {
     const g = this.game;
     if (g.vitality.statuses.isInvulnerable(String(e.id), g.time * 1000)) {
       e.actor.expression = 'surprised';
@@ -700,27 +715,23 @@ export class WorkshopActorWorld {
     e.lastActorHit = g.time;
     if (e.actorKind === 'calculator')
       calculatorReaction(e.body).hit(g.time * 1000);
-    e.actor.hitUntil = g.time + 0.2;
+    const feedback = emitCompanionHit(
+      this.particles,
+      e.actorKind,
+      { ...point, w: e.actor.w, h: e.actor.h, color: e.color },
+      g.time * 1000,
+      this.random,
+    );
+    e.actor.hitUntil = feedback.flashUntil / 1000;
     e.actor.excursion = undefined;
-    this.interact(e, 'hurt');
-    if (e.actorKind === 'sprout')
-      emitSproutSplash(
-        this.particles,
-        point.x,
-        point.y,
-        e.actor.w,
-        this.random,
-      );
+    this.interact(e, source === 'collision' ? 'collision' : 'hurt');
     return true;
   }
   burst(e) {
-    emitCompanionBurst(
+    emitCompanionDeath(
       this.particles,
-      e.body.x,
-      e.body.y,
-      e.color,
-      24,
-      e.actor.w / 60,
+      e.actorKind,
+      { ...e.body, w: e.actor.w, h: e.actor.h, color: e.color },
       this.random,
     );
     this.game.fx.ring(e.body.x, e.body.y, e.color, e.actor.w * 0.9);

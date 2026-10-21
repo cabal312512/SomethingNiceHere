@@ -1,0 +1,129 @@
+@media (max-width: 700px) {
+  .relay-v2 .relay-surface {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 48px auto minmax(105px, 0.3fr) minmax(230px, 1fr);
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .relay-v2 .relay-header {
+    grid-area: 1 / 1;
+    padding: 8px 12px;
+  }
+  .relay-v2 .relay-wordmark h1 {
+    font-size: 16px;
+  }
+  .relay-v2 .relay-paper-icon {
+    display: grid;
+    width: 28px;
+    height: 28px;
+  }
+  .relay-v2 .relay-return {
+    min-height: 32px;
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+  .relay-v2 .relay-side-controls {
+    grid-area: 2 / 1;
+    padding: 10px 12px;
+    gap: 8px;
+    overflow: visible;
+  }
+  .relay-v2 .relay-participate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .relay-v2 .relay-participate > :first-child {
+    flex: 1;
+  }
+  .relay-v2 .relay-participate .relay-start {
+    width: auto;
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .relay-v2 .relay-primary {
+    min-height: 36px;
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+  .relay-v2 .relay-willing {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .relay-v2 .relay-task-heading {
+    font-size: 11px;
+  }
+  .relay-v2 .relay-task-list {
+    max-height: 90px;
+    flex: auto;
+  }
+  .relay-task-list:has(.relay-task-empty) {
+    display: none;
+  }
+  .relay-v2 .relay-library {
+    grid-area: 3 / 1;
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .relay-v2 .relay-library-heading {
+    font-size: 13px;
+  }
+  .relay-library-heading button {
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .relay-v2 .relay-list-empty {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .relay-v2 .relay-main {
+    grid-area: 4 / 1;
+    min-height: 230px;
+  }
+  .relay-v2 .relay-main.is-composing {
+    min-height: 390px;
+  }
+  .relay-v2 .relay-new {
+    padding: 14px;
+    gap: 12px;
+  }
+  .relay-v2 .relay-title-input,
+  .relay-v2 .relay-writing-paper,
+  .relay-v2 .relay-continuation {
+    font-size: 16px;
+  }
+  .relay-v2 .relay-new-toolbar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .relay-v2 .relay-posting-choice {
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .relay-v2 .relay-posting-choice button {
+    min-height: 32px;
+  }
+  .relay-v2 .relay-story-heading {
+    padding: 12px 0;
+  }
+  .relay-v2 .relay-story-heading h2 {
+    font-size: 17px;
+  }
+  .relay-v2 .relay-paragraph {
+    font-size: 15px;
+    line-height: 1.85;
+  }
+  .relay-v2 .relay-turn-desk {
+    max-height: 70%;
+    padding: 12px;
+  }
+  .relay-v2 .relay-continuation {
+    min-height: 90px;
+  }
+}

@@ -9,12 +9,14 @@ export function Dialog({
   className = '',
   decoration,
   frameRef,
+  closeOnBackdrop = true,
 }: {
   title: string;
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  closeOnBackdrop?: boolean;
   className?: string;
   decoration?: ReactNode;
   frameRef?: Ref<HTMLDivElement>;
@@ -45,7 +47,8 @@ export function Dialog({
         close.current();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close.current();
+        if (closeOnBackdrop && event.target === event.currentTarget)
+          close.current();
       }}
     >
       {decoration}

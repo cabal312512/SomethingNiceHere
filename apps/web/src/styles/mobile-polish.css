@@ -1,5 +1,105 @@
 /* Keep the desktop composition intact. Size ornaments against their phone card,
    rather than the larger desktop artwork box. */
+@media (max-width: 700px) {
+  .world {
+    --mobile-notice-space: 0px;
+    grid-template-rows: calc(72px + env(safe-area-inset-top, 0px)) minmax(
+        0,
+        1fr
+      );
+    padding-inline: env(safe-area-inset-left, 0px)
+      env(safe-area-inset-right, 0px);
+  }
+  .world:has(.mobile-desktop-notice) {
+    --mobile-notice-space: 44px;
+  }
+  .site-header {
+    height: 100%;
+    padding: env(safe-area-inset-top, 0px) 18px 0;
+    gap: 10px;
+  }
+  .garden {
+    padding: 10px 14px max(16px, env(safe-area-inset-bottom, 0px));
+  }
+  .header-end {
+    gap: 8px;
+  }
+  .header-tool {
+    min-width: 38px;
+    width: 38px;
+    height: 38px;
+  }
+  .world input:not([type='range']):not([type='checkbox']):not([type='radio']),
+  .world textarea,
+  .dialog textarea,
+  .dialog input:not([type='range']) {
+    font-size: 16px;
+  }
+  .world input,
+  .world textarea,
+  .dialog input,
+  .dialog textarea {
+    scroll-margin-block: 20px;
+  }
+  .dialog-inner {
+    overscroll-behavior: contain;
+    scroll-padding-block: 18px;
+  }
+  .corner.is-active .active-heading .icon-button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+  }
+  .corner.is-active .experience-footer button {
+    min-height: 34px;
+  }
+  .has-focus .is-resting .corner-label h2 {
+    font-size: 10px;
+  }
+  .toast {
+    max-width: calc(100% - 28px);
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  .corner.is-active .experience-footer button {
+    min-height: 30px;
+  }
+  .borrow-ticket h3 {
+    font-size: 18px;
+    line-height: 1.45;
+    margin-block: 6px;
+  }
+  .borrow-ticket .reading-body {
+    min-height: 64px;
+  }
+  .borrow-ticket .item-facts {
+    margin-block: 4px;
+    font-size: 10px;
+  }
+  .borrow-ticket .experience-actions {
+    margin-top: 5px;
+  }
+  .time-studio {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .world {
+    grid-template-rows: calc(56px + env(safe-area-inset-top, 0px)) minmax(
+        0,
+        1fr
+      );
+  }
+  .garden {
+    padding-block: 6px max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+}
 @media (max-width: 760px), (max-width: 900px) and (max-height: 500px) {
   .garden-grid:not(.has-focus) > .corner {
     container-type: size;

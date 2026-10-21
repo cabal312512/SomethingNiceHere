@@ -85,6 +85,7 @@ export function CoreWorld({
     return () => {
       engine.up(true);
       engine.recallSprout(false);
+      engine.recallCalculator();
       if (memory.current.generation === generation)
         memory.current.snapshot = engine.capture();
       engine.dispose();

@@ -1,0 +1,89 @@
+@media (max-width: 760px) {
+  .pocket-workspace-grid {
+    gap: 14px;
+    padding-inline: 0;
+    scroll-padding-block: 12px;
+  }
+  .pocket-workspace-heading {
+    flex-basis: 52px;
+  }
+  .workspace-return {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .workspace-card-heading h2 {
+    font-size: 14px;
+  }
+  .workspace-card-body {
+    padding: 15px;
+  }
+  .pocket-workspace .account-form {
+    gap: 14px;
+  }
+  .pocket-workspace input:not([type='checkbox']):not([type='radio']),
+  .pocket-workspace textarea,
+  .pocket-workspace select {
+    --pocket-input-font-size: 16px;
+    --pocket-input-height: 46px;
+    font-size: 16px;
+    scroll-margin-block: 20px;
+  }
+  .pocket-workspace .account-field > span:first-child {
+    font-size: 13px;
+  }
+  .pocket-workspace .account-field small {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .pocket-workspace .account-mode-switch button {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .pocket-workspace .password-toggle {
+    width: 44px;
+    height: 46px;
+  }
+  .pocket-workspace .captcha-row {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 9px;
+  }
+  .pocket-workspace .captcha-image {
+    height: 46px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .pocket-workspace .captcha-image img {
+    min-width: 0;
+    width: calc(100% - 32px);
+    height: 36px;
+    object-fit: contain;
+  }
+  .pocket-workspace .captcha-refresh {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 36px;
+  }
+  .pocket-workspace .captcha-row input {
+    height: 46px;
+    --pocket-input-height: 46px;
+  }
+  .pocket-workspace .account-check {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .pocket-workspace .account-form .button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .pocket-workspace .text-button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .pocket-workspace .account-welcome-copy p {
+    display: block;
+    font-size: 12px;
+  }
+  .workspace-card :is(input, textarea, select) {
+    max-width: 100%;
+  }
+}

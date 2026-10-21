@@ -120,6 +120,8 @@ test('settings controls the shared delayed player and all three statement button
     .click({ force: true });
   await page.clock.runFor(1200);
   const toggle = page.getByRole('switch', { name: '背景音乐', exact: true });
+  await expect(toggle).toBeChecked();
+  await toggle.click({ force: true });
   await expect(toggle).not.toBeChecked();
   await toggle.click({ force: true });
   await page.clock.runFor(100);
@@ -127,6 +129,23 @@ test('settings controls the shared delayed player and all three statement button
   await page.clock.runFor(20000);
   expect((await audio())[0]!.volume).toBeCloseTo(0.35);
   expect((await audio())[0]!.loop).toBe(true);
+  const beforeBackground = await audio();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.runFor(400);
+  expect((await audio())[0]!.pauses).toBe(beforeBackground[0]!.pauses);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => false,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   const dialog = page.getByRole('dialog');
   for (const [index, name] of [
     '代码与依赖',
