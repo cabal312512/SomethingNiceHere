@@ -20,7 +20,13 @@ import {
 } from '@snh/contracts';
 import type { AppConfig } from '@snh/config';
 import { DomainError } from '@snh/domain/errors';
-import { GardenService, reviewFlags, assessContribution, detectContentLocale, type Repository } from '@snh/domain';
+import {
+  GardenService,
+  reviewFlags,
+  assessContribution,
+  detectContentLocale,
+  type Repository,
+} from '@snh/domain';
 import { MAX_BODY_BYTES, SESSION_LIFETIME_MS } from '@snh/shared';
 import {
   clearSessionCookie,
@@ -37,6 +43,7 @@ import { createAdminApp } from './admin';
 import { createAccountApp } from './account';
 import { createRelayApp } from './relay';
 import { createJournalApp } from './journal';
+import { writeQuota } from './write-quota';
 import { createCanvasApp, type CanvasLive } from './canvas';
 import { createBackupFeature, MAX_BACKUP_BYTES } from './backup';
 import { assertApprovedTags, tagLinks } from '@snh/domain/tags';
@@ -201,34 +208,17 @@ export function createApp({
             )
               throw new DomainError('RATE_LIMITED', 429);
           }
-          // A visible square and a relay tab can both send presence. Keep their
-          // cheap heartbeats from consuming the user's actual writing quota.
-          const presence =
-            path === '/api/relay/action' &&
-            (await c.req.json<{ action?: unknown }>().catch(() => null))
-              ?.action === 'presence';
-          const habitatSave =
-            path.startsWith('/api/journal/habitat/') &&
-            (await c.req.json<{ action?: unknown }>().catch(() => null))
-              ?.action === 'sync';
-          const action = presence
-            ? 'presence'
-            : path === '/api/canvas/ticket'
-              ? 'canvas-ticket'
-              : habitatSave
-                ? 'habitat-save'
-                : path === '/api/contributions'
-                  ? 'publish'
-                  : 'interact';
-          const allowance = presence
-            ? 240
-            : path === '/api/canvas/ticket'
-              ? 120
-              : habitatSave
-                ? 1800
-                : action === 'publish'
-                  ? 10
-                  : 90;
+          const bodyAction =
+            path === '/api/relay/action' ||
+            path.startsWith('/api/journal/habitat/')
+              ? (await c.req.json<{ action?: unknown }>().catch(() => null))
+                  ?.action
+              : undefined;
+          const { bucket: action, allowance } = writeQuota(
+            path,
+            bodyAction,
+            c.req.method,
+          );
           const identityAllowed = await repo.limit(
             `${action}:${c.get('session').id}:${hour}`,
             allowance,
@@ -240,7 +230,21 @@ export function createApp({
             (hour + 1) * 3600000,
           );
           if (!identityAllowed || !ipAllowed) {
-            c.header('Retry-After', '3600');
+            c.header(
+              'X-RateLimit-Limit',
+              String(!identityAllowed ? allowance : allowance * 3),
+            );
+            c.header('X-RateLimit-Window', '3600');
+            c.header('X-RateLimit-Reset', String((hour + 1) * 3600000));
+            c.header(
+              'Retry-After',
+              String(
+                Math.max(
+                  1,
+                  Math.ceil(((hour + 1) * 3600000 - Date.now()) / 1000),
+                ),
+              ),
+            );
             throw new DomainError('RATE_LIMITED', 429);
           }
         }

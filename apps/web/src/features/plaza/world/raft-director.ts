@@ -450,7 +450,7 @@ export class RaftDirector {
         h.changed();
       }
     }
-    this.weather.update(t, !sun || !!sun.away, this.finishedAt);
+    this.weather.update(t, this.finishedAt);
     if (t >= timing.sail && !this.sailBroken) {
       this.sailBroken = true;
       const sail = h.items.get('sea-sail');
@@ -459,9 +459,9 @@ export class RaftDirector {
         this.attachments = this.attachments.filter((a) => a.id !== sail.id);
         this.release(sail);
         sail.detached = true;
-        sail.body.vx += 215 * s;
-        sail.body.vy -= 105 * s;
-        sail.body.omega += 1.15;
+        sail.body.vx += 340 * s;
+        sail.body.vy -= 620 * s;
+        sail.body.omega += 2.1;
         emitCompanionBurst(
           h.particles,
           sail.body.x - sail.w * 0.25,

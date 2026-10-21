@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { groundDepth, type CoreScene, type PropKind } from './scenes';
 import { PropDetails } from './PropDetails';
 import { BurrowBackdrop, BurrowFloor, BurrowPropArt } from './BurrowArt';
@@ -29,7 +29,7 @@ const cloudOutlines = [
   'M35 166Q4 160 13 134q-8-30 24-38-1-27 25-37 24-34 52-8 27-4 38 20 39-6 40 31 21 27-1 50-7 19-36 17Z',
   'M17 152q-22-4-12-27 7-17 29-13 5-31 31-24 9-32 36-26 20 4 24 27 26-18 42 4 28-4 31 23 9 28-22 35-24 13-47 1-27 14-49 0-31 12-63 0Z',
 ];
-export function PropArt({
+export const PropArt = memo(function PropArt({
   kind,
   color,
   variant = 0,
@@ -917,7 +917,7 @@ export function PropArt({
       <PropDetails kind={kind} variant={variant} />
     </svg>
   );
-}
+});
 
 export function MillRotor() {
   return (

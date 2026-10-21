@@ -255,7 +255,7 @@ function ChoicePanel({
         setError(u.tagUnavailable);
       }
     } catch (error) {
-      setError(errorText(error, t));
+      setError(errorText(error, t, locale));
     } finally {
       setBusy(false);
     }

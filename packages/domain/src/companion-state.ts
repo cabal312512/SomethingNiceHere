@@ -10,6 +10,7 @@ import {
   type HabitatObject,
 } from '@snh/contracts/companions';
 import { DomainError } from './errors';
+import { objectHealth } from '@snh/contracts/entity-attributes';
 
 export function chooseCompanion(
   random: () => number = Math.random,
@@ -67,7 +68,9 @@ function synchronized(
         (o) =>
           o.kind !== 'piece' ||
           o.id !== `${source}-${o.part}` ||
-          o.hp !== 0 ||
+          o.hp >
+            (old.find((p) => p.id === o.id && p.kind === 'piece')?.hp ??
+              objectHealth.fragment) ||
           o.part >= piecesFor(source),
       ) ||
       new Set(now.map((o) => o.part)).size !== now.length
@@ -115,7 +118,7 @@ export function brokenPieces(object: HabitatObject): HabitatObject[] {
     kind: 'piece',
     source: object.source,
     part,
-    hp: 0,
+    hp: objectHealth.fragment,
     x: Math.max(30, Math.min(970, object.x + ((part % 3) - 1) * 45)),
     y: Math.max(30, Math.min(950, object.y - Math.floor(part / 3) * 40)),
     angle: part % 2 ? 12 : -12,

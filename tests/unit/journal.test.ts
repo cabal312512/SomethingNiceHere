@@ -96,6 +96,57 @@ const content = () => ({
   ],
 });
 describe('private mood journal', () => {
+  it('keeps repeated capsule resets and their limit independent from other feature writes', async () => {
+    const repo = new MemoryRepository(),
+      a = await account(repo),
+      origin = 'https://quota.test',
+      secret = 'quota-test-secret-with-at-least-32-characters',
+      app = createApp({
+        repo,
+        config: parseEnv({ APP_ORIGIN: origin, SESSION_SECRET: secret }),
+      }),
+      headers = {
+        Origin: origin,
+        Cookie: 'snh_account_dev=' + a.token,
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': await sign(secret, 'csrf:' + a.token),
+        'X-Journal-Account': a.id,
+      },
+      today = new Date().toISOString().slice(0, 10);
+    let version: number | null = null;
+    const reset = () =>
+      app.request('/api/journal/habitat/' + today, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'reset', version, offset: 0 }),
+      });
+    for (let n = 0; n < 91; n++) {
+      const response = await reset();
+      expect(response.status).toBe(200);
+      version = (await response.json()).version;
+    }
+    const hour = Math.floor(Date.now() / 3600000),
+      bucket = `habitat-action:${a.userId}:${hour}`;
+    expect(repo.state.limits[bucket]?.count).toBe(91);
+    expect(repo.state.limits[`interact:${a.userId}:${hour}`]).toBeUndefined();
+    repo.state.limits[bucket]!.count = 150;
+    const limited = await reset();
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error.code).toBe('RATE_LIMITED');
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    const profile = await app.request('/api/journal/' + today, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ version: null, data: content() }),
+    });
+    expect(profile.status).toBe(200);
+    expect(repo.state.limits[`interact:${a.userId}:${hour}`]).toBeUndefined();
+    expect(repo.state.limits[`journal-save:${a.userId}:${hour}`]?.count).toBe(
+      1,
+    );
+    expect(limited.headers.get('X-RateLimit-Limit')).toBe('150');
+  });
+
   it('keeps five distinct daily companion slots and restores an empty scene on reset', async () => {
     const repo = new MemoryRepository(),
       a = await account(repo),
@@ -258,6 +309,43 @@ describe('private mood journal', () => {
         version: 0,
         offset: 0,
         state: missing,
+      }),
+    ).toThrow();
+  });
+  it('migrates legacy debris once and persists destroyed fragments without healing or regeneration', () => {
+    const old = emptyHabitat();
+    old.vitalityVersion = 4;
+    old.objects = old.objects.flatMap((o) =>
+      o.source === 'house'
+        ? brokenPieces(o).map((p) => ({ ...p, hp: 0 }))
+        : [o],
+    );
+    expect(habitatStateSchema.safeParse(old).success).toBe(true);
+    const migrated = normalizeHabitatState(old);
+    expect(
+      migrated.objects
+        .filter((o) => o.kind === 'piece')
+        .every((o) => o.hp === objectHealth.fragment),
+    ).toBe(true);
+    const damaged = structuredClone(migrated);
+    damaged.objects.find((o) => o.id === 'house-0')!.hp = 0;
+    damaged.objects.find((o) => o.id === 'house-1')!.hp = 30;
+    const saved = changeHabitat(migrated, {
+      action: 'sync',
+      version: 1,
+      offset: 0,
+      state: damaged,
+    });
+    expect(habitatStateSchema.safeParse(saved).success).toBe(true);
+    expect(normalizeHabitatState(saved)).toEqual(saved);
+    const forged = structuredClone(saved);
+    forged.objects.find((o) => o.id === 'house-0')!.hp = objectHealth.fragment;
+    expect(() =>
+      changeHabitat(saved, {
+        action: 'sync',
+        version: 2,
+        offset: 0,
+        state: forged,
       }),
     ).toThrow();
   });

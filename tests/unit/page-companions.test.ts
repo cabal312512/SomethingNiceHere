@@ -444,6 +444,25 @@ describe('author-designed shared events', () => {
       world.dispose();
     });
   }
+  it('lets the uninvolved brother fall and roam immediately after a mid-performance drag', () => {
+    const world = make(1440, 1000, 'brothers-tug');
+    advance(world, 4000);
+    const tide = world.actors.find((a) => a.kind === 'tide')!;
+    world.grab('tide', tide.body);
+    world.move({ x: 100, y: 400 }, 0.016);
+    world.release(true);
+    const y = tide.body.y;
+    advance(world, 450);
+    expect(world.phase).toBe('intro');
+    expect(world.eventStage).toBe('whirling');
+    expect(world.tethers).toHaveLength(1);
+    expect(tide.body.y).toBeGreaterThan(y + 25);
+    expect(tide.body.vy).toBeGreaterThan(100);
+    advance(world, 2000);
+    expect(tide.plan).toBeDefined();
+    expect(world.physics.bodies).toContain(tide.body);
+    world.dispose();
+  });
   it('snatches in a short dash, carries through with momentum and whips the passenger around the carrier', () => {
     const world = make(1440, 1000, 'brothers-tug');
     const star = world.actors.find((a) => a.kind === 'comet')!;

@@ -1,8 +1,8 @@
-import { useId } from 'react';
+import { memo, useId, type CSSProperties } from 'react';
 import type { CloudRoomProp } from './cloud-room-layout';
 
 /** Glass has distinct rims, back faces and fine reflections; its light lives inside the vessel. */
-export function CloudRoomPropArt({
+export const CloudRoomPropArt = memo(function CloudRoomPropArt({
   kind,
   color,
   lit = false,
@@ -413,11 +413,12 @@ export function CloudRoomPropArt({
       />
     </svg>
   );
-}
+});
 
 function CloudRoomConstellations({ height: h }: { height: number }) {
-  // Principal stars projected from their sky positions; artwork and connecting strokes are ours.
+  // Recognizable principal-star outlines, arranged schematically for the room.
   // Reference charts: https://iauarchive.eso.org/public/themes/constellations/
+  const halo = 'dream-star-halo-' + useId().replaceAll(':', '');
   const size = Math.max(0.72, Math.min(1.1, h / 800));
   const diagrams = [
     {
@@ -462,8 +463,8 @@ function CloudRoomConstellations({ height: h }: { height: number }) {
     },
     {
       name: 'Ursa Major — Big Dipper',
-      x: 658,
-      y: h * 0.88,
+      x: 850,
+      y: h * 0.8,
       rotate: 8,
       // Dubhe, Merak, Phecda, Megrez, Alioth, Mizar, Alkaid.
       points: [
@@ -557,17 +558,115 @@ function CloudRoomConstellations({ height: h }: { height: number }) {
         [1, 4],
       ],
     },
+    {
+      name: 'Triangulum',
+      x: 100,
+      y: h * 0.54,
+      rotate: -16,
+      points: [
+        [-27, -48, 1.9],
+        [34, 34, 2.1],
+        [-29, 48, 1.7],
+      ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ],
+    },
+    {
+      name: 'Corona Borealis',
+      x: 887,
+      y: h * 0.56,
+      rotate: 14,
+      points: [
+        [-59, -18, 1.5],
+        [-46, 15, 1.8],
+        [-21, 37, 2.2],
+        [7, 42, 2.7],
+        [31, 26, 1.9],
+        [48, 3, 1.6],
+        [58, -29, 1.5],
+      ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 6],
+      ],
+    },
+    {
+      name: 'Aquila',
+      x: 650,
+      y: h * 0.17,
+      rotate: -12,
+      points: [
+        [-10, -16, 2.8],
+        [-24, -39, 1.8],
+        [4, 3, 1.9],
+        [-66, 26, 1.7],
+        [67, 29, 1.9],
+        [19, 53, 1.5],
+      ],
+      edges: [
+        [1, 0],
+        [0, 2],
+        [2, 3],
+        [2, 4],
+        [4, 5],
+        [5, 3],
+      ],
+    },
+    {
+      name: 'Leo',
+      x: 362,
+      y: h * 0.17,
+      rotate: 4,
+      points: [
+        [19, -42, 1.6],
+        [43, -29, 1.9],
+        [38, -5, 2.1],
+        [8, 10, 2.1],
+        [22, 40, 2.8],
+        [-34, 33, 2.1],
+        [-69, 6, 2.2],
+        [-24, -1, 1.7],
+      ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 3],
+      ],
+    },
   ];
   return (
-    <g fill="none" aria-hidden="true">
+    <g className="dream-constellations" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id={halo}>
+          <stop stopColor="#f7fcff" stopOpacity=".95" />
+          <stop offset=".3" stopColor="#deedff" stopOpacity=".65" />
+          <stop offset="1" stopColor="#bedbff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
       {diagrams.map((map, n) => (
         <g
           key={map.name}
           data-constellation={map.name}
           transform={`translate(${map.x} ${map.y}) rotate(${map.rotate}) scale(${size})`}
-          opacity={n === 3 ? 0.55 : 0.64}
         >
-          <g stroke="#cee7ff" strokeWidth=".8" strokeOpacity=".65">
+          <g
+            className="dream-chart-lines"
+            stroke="#cee7ff"
+            strokeWidth=".8"
+            strokeOpacity=".65"
+          >
             {map.edges.map(([a, b], i) => (
               <path
                 key={i}
@@ -589,31 +688,44 @@ function CloudRoomConstellations({ height: h }: { height: number }) {
             strokeOpacity=".45"
           />
           {map.points.map(([x, y, r], i) => (
-            <g key={i} transform={`translate(${x} ${y})`}>
-              <circle r={r! * 4} fill="#c3ddff" opacity=".055" />
-              <circle r={r! * 2} fill="#e1edff" opacity=".16" />
-              <circle
-                r={r}
-                fill={i % 2 ? '#e4efff' : '#fff2d6'}
-                stroke="#fcffff"
-                strokeWidth=".45"
-              />
-              {r! > 2 && (
-                <>
-                  <path
-                    d={`M0-${r! * 4}v${r! * 8}M-${r! * 4} 0h${r! * 8}`}
-                    stroke="#edf5ff"
-                    strokeWidth=".65"
-                    strokeOpacity=".65"
-                  />
-                  <circle
-                    r={r! + 3}
-                    stroke="#e3efff"
-                    strokeWidth=".5"
-                    strokeOpacity=".25"
-                  />
-                </>
-              )}
+            <g
+              key={i}
+              className="dream-constellation-star"
+              transform={`translate(${x} ${y})`}
+              style={
+                {
+                  '--star-onset': 160 + ((n * 11 + i * 7) % 41) * 68,
+                  '--star-cycle': `${3600 + ((n * 37 + i * 19) % 7) * 430}ms`,
+                  '--star-phase': `${-((n * 61 + i * 43) % 19) * 210}ms`,
+                } as CSSProperties
+              }
+            >
+              <g className="dream-star-breathe">
+                <circle r={r! * 6} fill={`url(#${halo})`} opacity=".7" />
+                <circle r={r! * 2.6} fill={`url(#${halo})`} opacity=".55" />
+                <circle
+                  r={r! * 1.2}
+                  fill={i % 2 ? '#f4faff' : '#fff6df'}
+                  stroke="#fcffff"
+                  strokeWidth=".65"
+                />
+                {r! > 2 && (
+                  <>
+                    <path
+                      d={`M0-${r! * 4}v${r! * 8}M-${r! * 4} 0h${r! * 8}`}
+                      stroke="#edf5ff"
+                      strokeWidth=".9"
+                      strokeOpacity=".88"
+                    />
+                    <circle
+                      r={r! + 3}
+                      stroke="#e3efff"
+                      strokeWidth=".5"
+                      strokeOpacity=".25"
+                    />
+                  </>
+                )}
+              </g>
             </g>
           ))}
           {[
@@ -635,7 +747,11 @@ function CloudRoomConstellations({ height: h }: { height: number }) {
   );
 }
 
-export function CloudRoomBackdrop({ height: h }: { height: number }) {
+export const CloudRoomBackdrop = memo(function CloudRoomBackdrop({
+  height: h,
+}: {
+  height: number;
+}) {
   const id = 'dream-room-' + useId().replaceAll(':', '');
   return (
     <svg
@@ -780,4 +896,4 @@ export function CloudRoomBackdrop({ height: h }: { height: number }) {
       ))}
     </svg>
   );
-}
+});

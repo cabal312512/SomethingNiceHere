@@ -72,7 +72,7 @@ export default function Pocket({
       setProfile(data.profile);
       setGeo(data.geo);
     } catch (err) {
-      setError(errorText(err, t));
+      setError(errorText(err, t, locale));
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export default function Pocket({
     try {
       await action();
     } catch (err) {
-      setError(errorText(err, t));
+      setError(errorText(err, t, locale));
     } finally {
       setBusy(false);
     }
@@ -178,7 +178,7 @@ export default function Pocket({
     } catch (err) {
       setError(
         err instanceof Error && err.name === 'ApiError'
-          ? errorText(err, t)
+          ? errorText(err, t, locale)
           : u.invalidFile,
       );
     }

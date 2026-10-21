@@ -11,7 +11,7 @@
     height: auto;
     min-height: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: clamp(218px, 31dvh, 290px) 164px 144px 136px auto;
+    grid-template-rows: clamp(218px, 31dvh, 290px) 204px 144px 136px auto;
     gap: 12px;
     padding-bottom: 3px;
   }

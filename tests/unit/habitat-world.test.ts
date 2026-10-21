@@ -10,7 +10,10 @@ import {
   type CompanionKind,
   type HabitatState,
 } from '../../packages/contracts/src/companions';
-import { changeHabitat } from '../../packages/domain/src/companion-state';
+import {
+  changeHabitat,
+  chooseCompanion,
+} from '../../packages/domain/src/companion-state';
 describe('companion scene physics', () => {
   let clock = 0,
     next: FrameRequestCallback | undefined,
@@ -73,6 +76,44 @@ describe('companion scene physics', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it('draws the rarer calculator, preserves it in saved state and keeps its normal hovering behavior', () => {
+    let calculators = 0,
+      sprouts = 0;
+    for (let n = 0; n < 10000; n++) {
+      const kind = chooseCompanion(() => (n + 0.5) / 10000);
+      if (kind === 'calculator') calculators++;
+      if (kind === 'sprout') sprouts++;
+    }
+    expect(calculators).toBeGreaterThan(0);
+    expect(calculators).toBeLessThan(sprouts);
+    const state = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0.99999,
+    );
+    expect(state.members[0]!.kind).toBe('calculator');
+    world.load(state);
+    advance(2500);
+    const calculator = [...world['items'].values()].find(
+      (item) => item.member?.kind === 'calculator',
+    )!;
+    const start = { x: calculator.body.x, y: calculator.body.y };
+    advance(3000);
+    expect(
+      Math.hypot(calculator.body.x - start.x, calculator.body.y - start.y),
+    ).toBeLessThan(1);
+    expect(calculator.expression).toBe('unimpressed');
+    expect(calculator.bubble).toBeUndefined();
+    expect(world.capture()!.members[0]!.kind).toBe('calculator');
+    const next = changeHabitat(
+      world.capture()!,
+      { action: 'draw', version: null, offset: 0 },
+      () => 0.99999,
+    );
+    expect(
+      next.members.filter((member) => member.kind === 'calculator'),
+    ).toHaveLength(1);
+  });
   it('does not break scenery on arrival and leaves fixed regular fragments after repeated hard impacts', () => {
     world.load(emptyHabitat());
     advance(1500);
@@ -102,6 +143,33 @@ describe('companion scene physics', () => {
     expect(
       world.capture()!.objects.filter((o) => o.source === 'house'),
     ).toHaveLength(6);
+  });
+  it('destroys regular fragments without replacing them or reviving them on reload', () => {
+    const state = emptyHabitat(),
+      house = state.objects.find((o) => o.id === 'house')!;
+    state.objects = state.objects.flatMap((o) =>
+      o === house
+        ? Array.from({ length: 6 }, (_, part) => ({
+            ...house,
+            id: `house-${part}`,
+            kind: 'piece' as const,
+            part,
+            hp: objectHealth.fragment,
+            x: 300 + part * 50,
+            y: 700,
+          }))
+        : [o],
+    );
+    world.load(state);
+    expect(entities.some((e) => e.id === 'house-0')).toBe(true);
+    for (let n = 0; n < 12 && entities.some((e) => e.id === 'house-0'); n++)
+      throwAtWall('house-0');
+    expect(entities.some((e) => e.id === 'house-0')).toBe(false);
+    const saved = world.capture()!;
+    expect(saved.objects.find((o) => o.id === 'house-0')!.hp).toBe(0);
+    expect(saved.objects.filter((o) => o.source === 'house')).toHaveLength(6);
+    world.load(saved);
+    expect(entities.some((e) => e.id === 'house-0')).toBe(false);
   });
   it('applies damage while held against a wall, and a broken suspended machine releases its remaining distinct companions', () => {
     const state = changeHabitat(

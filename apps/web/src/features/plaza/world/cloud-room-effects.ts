@@ -91,22 +91,26 @@ export function emitCloudRoomLight(
   if (particles.length > 500) return;
   const elixir = item.prop === 'dream-elixir';
   if (!burst) {
-    const angle = random() * Math.PI * 2,
-      speed = 65 + random() * 55,
-      life = 1300 + random() * 400;
-    particles.push({
-      x: item.body.x + Math.cos(angle) * item.w * 0.38,
-      y: item.body.y + Math.sin(angle) * item.h * 0.3,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 8,
-      life,
-      max: life,
-      color: elixir ? '#e3ff9d' : item.color,
-      size: 1.1 + random() * 1.2,
-      star: random() < 0.22,
-      gravity: -3,
-      opacity: 0.85,
-    });
+    for (let n = 0; n < (elixir ? 5 : 1); n++) {
+      const angle = random() * Math.PI * 2,
+        speed = (elixir ? 105 : 65) + random() * (elixir ? 90 : 55),
+        life = 1300 + random() * (elixir ? 700 : 400);
+      particles.push({
+        x: item.body.x + Math.cos(angle) * item.w * 0.38,
+        y: item.body.y + Math.sin(angle) * item.h * 0.3,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 8,
+        life,
+        max: life,
+        color: elixir
+          ? ['#e3ff9d', '#f4ffd6', '#bfffe0', '#fff1b8'][n % 4]!
+          : item.color,
+        size: (elixir ? 1.5 : 1.1) + random() * (elixir ? 1.6 : 1.2),
+        star: random() < (elixir ? 0.35 : 0.22),
+        gravity: -3,
+        opacity: 0.85,
+      });
+    }
     return;
   }
   emitCompanionBurst(
@@ -114,8 +118,8 @@ export function emitCloudRoomLight(
     item.body.x,
     item.body.y + item.h * 0.08,
     elixir ? '#e3ff9d' : item.color,
-    elixir ? 64 : 38,
-    1.05,
+    elixir ? 88 : 38,
+    elixir ? 1.25 : 1.05,
     random,
   );
 }

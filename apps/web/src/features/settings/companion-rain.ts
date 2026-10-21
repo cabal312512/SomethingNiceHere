@@ -29,10 +29,8 @@ import {
   PageCardGeometry,
   walksOnCardTops,
 } from '../companions/page-companions/card-geometry';
-export const statementCompanionKinds: readonly CompanionKind[] = [
-  ...collectibleCompanionKinds,
-  'calculator',
-];
+export const statementCompanionKinds: readonly CompanionKind[] =
+  collectibleCompanionKinds;
 export type RainActor = {
   kind: CompanionKind;
   body: Body;

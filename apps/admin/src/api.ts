@@ -10,6 +10,7 @@ export class AdminError extends Error {
 export const messages: Record<string, string> = {
   USERNAME_UNAVAILABLE: '这个用户名已经存在，请换一个。',
   INVALID_CREDENTIALS: '用户名或密码不正确。',
+  CAPTCHA_INVALID: '验证码不正确或已失效，请输入新的验证码。',
   ADMIN_SESSION_EXPIRED: '登录已过期，请重新登录。',
   VERSION_CONFLICT: '这条记录刚刚发生了变化，已重新读取。请确认后再操作。',
   INVALID_TRANSITION: '当前状态不能执行此操作，请刷新后重试。',

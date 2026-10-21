@@ -1,15 +1,19 @@
 import { test, expect, type Page } from './fixtures';
+import { captchaAnswer } from './captcha-helper';
 import type {
   FeatureAvailability,
   ManagedFeature,
 } from '../../packages/contracts/src/admin';
 
 async function owner(page: Page) {
+  const proof = await (await page.request.get('/api/admin/captcha')).json();
   const response = await page.request.post('/api/admin/login', {
     headers: { Origin: new URL(page.url()).origin },
     data: {
       username: process.env.TEST_ADMIN_USERNAME,
       password: process.env.TEST_ADMIN_PASSWORD,
+      challenge: proof.challenge,
+      captcha: await captchaAnswer(proof.challenge),
     },
   });
   expect(response.ok()).toBe(true);

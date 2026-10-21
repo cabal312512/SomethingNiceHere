@@ -36,10 +36,22 @@ describe('feature availability and authoritative API gates', () => {
       }),
       canvasLive: { issue: () => 'unused', notify },
     });
+    const issued = await app.request('/api/admin/captcha'),
+      proof = await issued.json(),
+      answer = (await openChallenge(secret, proof.challenge)).answer;
     const response = await app.request('/api/admin/login', {
       method: 'POST',
-      headers: { Origin: origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'owner', password }),
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        Cookie: issued.headers.get('set-cookie')!.split(';')[0]!,
+      },
+      body: JSON.stringify({
+        username: 'owner',
+        password,
+        challenge: proof.challenge,
+        captcha: answer,
+      }),
     });
     expect(response.status).toBe(200);
     adminHeaders = {

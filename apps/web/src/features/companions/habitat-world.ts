@@ -276,7 +276,7 @@ export class HabitatWorld {
     }
     const desired = new Set<string>([
       ...(state.machine!.hp > 0 ? ['machine'] : []),
-      ...state.objects.map((o) => o.id),
+      ...state.objects.filter((o) => o.hp > 0).map((o) => o.id),
       ...state.members
         .filter((m) => m.hp > 0 && !pending.includes(m.id))
         .map((m) => m.id),
@@ -285,7 +285,7 @@ export class HabitatWorld {
       if (!desired.has(item.id) && item.type !== 'capsule') this.remove(item);
     if (state.machine!.hp > 0 && !this.items.has('machine')) this.addMachine();
     for (const object of state.objects) {
-      if (!this.items.has(object.id)) this.addObject(object);
+      if (object.hp > 0 && !this.items.has(object.id)) this.addObject(object);
     }
     for (const member of state.members) {
       if (
@@ -362,13 +362,17 @@ export class HabitatWorld {
             },
           }
         : undefined);
-    if (target && item.object?.kind !== 'piece') {
+    if (target) {
       const stats = item.member
         ? companionAttributes[item.member.kind]
         : undefined;
       const maxHp =
         stats?.hp ??
-        (item.object ? objectHealth[item.object.source] : objectHealth.machine);
+        (item.object
+          ? item.object.kind === 'piece'
+            ? objectHealth.fragment
+            : objectHealth[item.object.source]
+          : objectHealth.machine);
       this.vitality.bind(item.id, target, {
         maxHp: maxHp,
         defense: stats?.defense ?? 1,
@@ -654,7 +658,7 @@ export class HabitatWorld {
       kind: 'piece',
       source: 'machine',
       part,
-      hp: 0,
+      hp: objectHealth.fragment,
       x: Math.max(
         20,
         Math.min(
@@ -691,6 +695,16 @@ export class HabitatWorld {
       count = piecesFor(old.source),
       { x, y, vx, vy } = item.body;
     this.remove(item);
+    if (old.kind === 'piece') {
+      this.state!.objects = this.state!.objects.map((o) =>
+        o.id === old.id ? { ...o, hp: 0 } : o,
+      );
+      // Keep its zero-HP record just like a dead companion, so sync cannot revive it.
+      this.spark(x, y, item.color, 12);
+      this.publish();
+      this.dirty();
+      return;
+    }
     const pieces: HabitatObject[] = Array.from(
       { length: count },
       (_, part) => ({
@@ -698,7 +712,7 @@ export class HabitatWorld {
         kind: 'piece',
         source: old.source,
         part,
-        hp: 0,
+        hp: objectHealth.fragment,
         x: Math.max(
           20,
           Math.min(

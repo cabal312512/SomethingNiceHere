@@ -39,6 +39,7 @@ export type CloudRoomSnapshot = {
   at: number;
   cords: CloudCord[];
   attached: boolean;
+  litAt?: number;
   lights: string[];
   blink: number;
   from?: { x: number; y: number };
@@ -73,6 +74,7 @@ export class CloudRoomDirector {
   private phase: Phase = 'arrive';
   private at = 0;
   private attached = false;
+  private litAt?: number;
   private lights: string[] = [];
   private blink = -1;
   private from?: { x: number; y: number };
@@ -259,6 +261,7 @@ export class CloudRoomDirector {
       phase: this.phase,
       at: this.at,
       attached: this.attached,
+      litAt: this.litAt,
       cords: this.cords.lines.map((line) => ({ ...line })),
       lights: [...this.lights],
       blink: this.blink,
@@ -274,6 +277,8 @@ export class CloudRoomDirector {
     this.phase = snapshot.phase;
     this.at = snapshot.at;
     this.attached = snapshot.attached;
+    this.litAt =
+      snapshot.litAt ?? (snapshot.attached ? this.host.time - 4000 : undefined);
     this.lights = [...snapshot.lights];
     this.blink = snapshot.blink;
     this.from = snapshot.from
@@ -429,6 +434,7 @@ export class CloudRoomDirector {
     bottle.body.vx = bottle.body.vy = bottle.body.angle = bottle.body.omega = 0;
     bottle.body.sync();
     this.attached = true;
+    this.litAt = h.time;
     bottle.tone = 1;
     emitCloudRoomLight(h.particles, bottle, h.random, true);
     this.lights = [...h.items.values()]
@@ -669,6 +675,11 @@ export class CloudRoomDirector {
   }
   physics() {
     this.cords.step();
+  }
+  get lightAge() {
+    return this.litAt === undefined
+      ? -1
+      : Math.max(0, this.host.time - this.litAt);
   }
   paint(ctx: CanvasRenderingContext2D) {
     this.cords.paint(ctx);

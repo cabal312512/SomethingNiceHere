@@ -1,5 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { createApp } from '../../apps/api/src/app';
+import { createCaptcha, openChallenge } from '../../apps/api/src/captcha';
 import { passwordHash, verifyPassword } from '../../apps/api/src/password';
 import { parseEnv } from '../../packages/config/src/env';
 import { MemoryRepository } from '../../packages/database/src/memory';
@@ -60,11 +69,32 @@ describe('administrator security and lifecycle', () => {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+  async function captcha() {
+    const response = await send('/captcha', undefined, undefined, 'GET');
+    expect(response.status).toBe(200);
+    const proof = await response.json();
+    return {
+      challenge: proof.challenge as string,
+      captcha: (await openChallenge(config().SESSION_SECRET, proof.challenge))
+        .answer,
+      cookie: response.headers.get('set-cookie')!.split(';')[0]!,
+    };
+  }
+  async function loginResponse() {
+    const proof = await captcha();
+    return send(
+      '/login',
+      {
+        username: owner.username,
+        password,
+        challenge: proof.challenge,
+        captcha: proof.captcha,
+      },
+      { cookie: proof.cookie, csrf: '' },
+    );
+  }
   async function login(): Promise<Auth> {
-    const response = await send('/login', {
-      username: owner.username,
-      password,
-    });
+    const response = await loginResponse();
     expect(response.status).toBe(200);
     const data = await response.json();
     return {
@@ -72,6 +102,85 @@ describe('administrator security and lifecycle', () => {
       csrf: data.csrf,
     };
   }
+  it('requires a browser-bound, single-use CAPTCHA before checking administrator credentials', async () => {
+    expect(
+      (await send('/login', { username: owner.username, password })).status,
+    ).toBe(400);
+    const proof = await captcha();
+    const input = {
+      username: owner.username,
+      password,
+      challenge: proof.challenge,
+      captcha: proof.captcha,
+    };
+    expect((await send('/login', input)).status).toBe(400);
+    const bound = { cookie: proof.cookie, csrf: '' };
+    const wrong = await send('/login', { ...input, captcha: 'WRONG' }, bound);
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).error.code).toBe('CAPTCHA_INVALID');
+    expect((await send('/login', input, bound)).status).toBe(400);
+    expect(repo.state.adminSessions ?? []).toHaveLength(0);
+    const fresh = await captcha();
+    const foreign = {
+      ...input,
+      challenge: fresh.challenge,
+      captcha: fresh.captcha,
+    };
+    expect(
+      (
+        await send('/login', foreign, {
+          cookie: fresh.cookie.replace(/=.*/, '=' + 'a'.repeat(64)),
+          csrf: '',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await send('/login', foreign, { cookie: fresh.cookie, csrf: '' }))
+        .status,
+    ).toBe(200);
+  });
+  it('rejects expired challenges and account-login challenges at the admin endpoint', async () => {
+    const proof = await captcha(),
+      bound = { cookie: proof.cookie, csrf: '' },
+      identity = proof.cookie.split('=')[1]!,
+      foreign = await createCaptcha(config().SESSION_SECRET, identity, 'login'),
+      answer = (await openChallenge(config().SESSION_SECRET, foreign.challenge))
+        .answer;
+    expect(
+      (
+        await send(
+          '/login',
+          {
+            username: owner.username,
+            password,
+            challenge: foreign.challenge,
+            captcha: answer,
+          },
+          bound,
+        )
+      ).status,
+    ).toBe(400);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 300001);
+    try {
+      expect(
+        (
+          await send(
+            '/login',
+            {
+              username: owner.username,
+              password,
+              challenge: proof.challenge,
+              captcha: proof.captcha,
+            },
+            bound,
+          )
+        ).status,
+      ).toBe(400);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(repo.state.adminSessions ?? []).toHaveLength(0);
+  });
   it('requires authenticated CSRF-protected admin access to reset passwords and sends only hashes to storage', async () => {
     let capturedHash = '';
     const id = crypto.randomUUID();
@@ -194,7 +303,17 @@ describe('administrator security and lifecycle', () => {
   it('hashes with Argon2id and rejects incorrect credentials without exposing them', async () => {
     expect(encoded.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
     expect(await verifyPassword(password + 'wrong', encoded)).toBe(false);
-    const response = await send('/login', { username: 'unknown', password });
+    const proof = await captcha();
+    const response = await send(
+      '/login',
+      {
+        username: 'unknown',
+        password,
+        challenge: proof.challenge,
+        captcha: proof.captcha,
+      },
+      { cookie: proof.cookie, csrf: '' },
+    );
     expect(response.status).toBe(403);
     expect((await response.json()).error.code).toBe('INVALID_CREDENTIALS');
     expect(JSON.stringify(repo.state.adminAudit)).not.toContain(password);
@@ -213,10 +332,7 @@ describe('administrator security and lifecycle', () => {
       '/tags',
     ])
       expect((await send(path, undefined, undefined, 'GET')).status).toBe(403);
-    const response = await send('/login', {
-      username: owner.username,
-      password,
-    });
+    const response = await loginResponse();
     const raw = response.headers.get('set-cookie')!;
     expect(raw).toContain('__Host-snh_admin=');
     expect(raw).toContain('Secure');

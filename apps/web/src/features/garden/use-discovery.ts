@@ -75,7 +75,7 @@ export function useDiscovery(
         if (request === requests.current) setStats(data);
       }
     } catch (err) {
-      if (request === requests.current) setError(errorText(err, t));
+      if (request === requests.current) setError(errorText(err, t, locale));
     } finally {
       if (request === requests.current) setBusy(false);
     }
@@ -113,7 +113,7 @@ export function useDiscovery(
       setStep(action === 'borrow' ? 'borrowed' : 'done');
       if (action === 'complete') notify(t.receiptThanks);
     } catch (err) {
-      if (request === requests.current) setError(errorText(err, t));
+      if (request === requests.current) setError(errorText(err, t, locale));
     } finally {
       if (request === requests.current) setBusy(false);
     }
@@ -131,7 +131,7 @@ export function useDiscovery(
       notify(t.reported);
       return true;
     } catch (err) {
-      setError(errorText(err, t));
+      setError(errorText(err, t, locale));
       return false;
     } finally {
       setBusy(false);

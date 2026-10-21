@@ -20,6 +20,7 @@ for (const width of [1440, 390]) {
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
     await page.clock.runFor(3500);
     await expect(core.locator('.core-prop-cloud')).toHaveCount(14);
+    await expect(core.locator('[data-constellation]')).toHaveCount(10);
     await core.screenshot({
       path: `.cache/previews/cloud-room-unlit-${width}.png`,
     });
@@ -33,6 +34,26 @@ for (const width of [1440, 390]) {
       0,
     );
     await page.clock.runFor(8500);
+    await expect(core.locator('.dream-constellations')).toHaveClass(
+      /is-sky-lit/,
+    );
+    expect(
+      await core
+        .locator('.dream-constellation-star')
+        .evaluateAll((stars) =>
+          stars.every((star) => Number(getComputedStyle(star).opacity) > 0.98),
+        ),
+    ).toBe(true);
+    expect(
+      await core
+        .locator('.dream-star-breathe')
+        .evaluateAll(
+          (stars) =>
+            new Set(
+              stars.map((star) => getComputedStyle(star).animationDuration),
+            ).size,
+        ),
+    ).toBeGreaterThan(1);
     await expect(
       core.locator('.core-prop-dream-jar .dream-vessel[data-lit="true"]'),
     ).toHaveCount(13);

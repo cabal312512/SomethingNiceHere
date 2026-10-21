@@ -146,7 +146,9 @@ describe('page policies and shared edge damage', () => {
     expect(brother.body.x).toBeCloseTo(90);
     w.release(true);
     advance(w, 1000);
-    expect(brother.body.x).toBeCloseTo(90);
+    expect(brother.body.y).toBeGreaterThan(120 + 30);
+    expect(Math.abs(brother.body.x - 90)).toBeGreaterThan(5);
+    expect(w.phase).toBe('intro');
     w.dispose();
   });
   it('settles battle knockback against the same edge without charging for tangential sliding', () => {

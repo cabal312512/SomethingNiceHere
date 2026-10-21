@@ -6,6 +6,7 @@ import {
 } from '../../companions/companion-reactions';
 import {
   companionAttributes,
+  objectHealth,
   sceneProtection,
 } from '@snh/contracts/entity-attributes';
 import { EntityDamage } from '../../entities/damage';
@@ -124,6 +125,8 @@ export class CoreWorld {
   rotorSpeed = 0.36;
   paused = false;
   private scale = 1;
+  private dreamSkyAge = -2;
+  private dreamSky: SVGElement | null = null;
   private observer: ResizeObserver;
   private frame = 0;
   private disposed = false;
@@ -579,18 +582,16 @@ export class CoreWorld {
       bubbleUntil: 0,
     };
     this.items.set(item.id, item);
-    if (!item.fragment) {
-      this.vitality.bind(item.id, item, {
-        maxHp: item.maxHp!,
-        defense: item.actor ? companionAttributes[item.actor].defense : 1,
-        kind: item.actor,
-      });
-      if (
-        item.actor &&
-        (sceneProtection.home as readonly string[]).includes(item.actor)
-      )
-        this.vitality.statuses.grantInvulnerability(item.id, 'home-scene');
-    }
+    this.vitality.bind(item.id, item, {
+      maxHp: item.maxHp!,
+      defense: item.actor ? companionAttributes[item.actor].defense : 1,
+      kind: item.actor,
+    });
+    if (
+      item.actor &&
+      (sceneProtection.home as readonly string[]).includes(item.actor)
+    )
+      this.vitality.statuses.grantInvulnerability(item.id, 'home-scene');
     this.bodies.set(body, item);
     this.world.add(body);
     return item;
@@ -1710,8 +1711,7 @@ export class CoreWorld {
       i.thrownUntil = this.time + 2000;
       // Swept contacts make a held object hit things along its path, too.
       for (const other of this.items.values()) {
-        if (other === i || other.fragment || other.support?.id === i.id)
-          continue;
+        if (other === i || other.support?.id === i.id) continue;
         const t = clamp(
           ((other.body.x - previous.x) * (b.x - previous.x) +
             (other.body.y - previous.y) * (b.y - previous.y)) /
@@ -1851,8 +1851,7 @@ export class CoreWorld {
       i.body.impulse(key === 'ArrowLeft' ? -110 : 110, 0);
   }
   private damage(i: Item, speed: number, source?: Body) {
-    if (i.fragment || this.time - i.lastHit < 330 || !this.items.has(i.id))
-      return;
+    if (this.time - i.lastHit < 330 || !this.items.has(i.id)) return;
     const result = settleContactDamage(
       this.vitality,
       i.id,
@@ -1912,7 +1911,9 @@ export class CoreWorld {
     this.items.delete(i.id);
     this.bodies.delete(i.body);
     this.world.remove(i.body);
-    if (i.prop === 'sky-balloon') {
+    if (i.fragment) {
+      this.burst(i.body.x, i.body.y, i.color, 12, 85);
+    } else if (i.prop === 'sky-balloon') {
       emitBalloonPop(
         this.particles,
         { ...i.body, w: i.w, h: i.h },
@@ -2001,7 +2002,7 @@ export class CoreWorld {
             h,
             color: i.color,
             material: i.material,
-            hp: 1,
+            hp: objectHealth.fragment,
             expression: 'idle',
             tone: 0,
             fragment: { source: i.id, part: n, cols, rows, prop: i.prop },
@@ -2035,7 +2036,7 @@ export class CoreWorld {
               h: 110 * this.size,
               color: '#d7bf92',
               material: 'wood',
-              hp: 1,
+              hp: objectHealth.fragment,
               expression: 'idle',
               tone: 0,
               fragment: {
@@ -2079,7 +2080,21 @@ export class CoreWorld {
     ctx?.clearRect(0, 0, 1000, this.height);
     if (ctx) this.burrow?.paintFixtures(ctx);
     if (ctx) this.sky?.paint(ctx);
-    if (ctx) this.cloudRoom?.paint(ctx);
+    if (this.cloudRoom) {
+      const elapsed = this.cloudRoom.lightAge;
+      const age =
+        elapsed < 0 ? -1 : Math.min(4000, Math.floor(elapsed / 50) * 50);
+      if (ctx && !this.dreamSky)
+        this.dreamSky = this.host.querySelector<SVGElement>(
+          '.dream-constellations',
+        );
+      if (this.dreamSky && age !== this.dreamSkyAge) {
+        this.dreamSkyAge = age;
+        this.dreamSky.style.setProperty('--dream-sky-age', String(age));
+        this.dreamSky.classList.toggle('is-sky-lit', age >= 0);
+      }
+      if (ctx) this.cloudRoom.paint(ctx);
+    }
     if (ctx) this.pond?.paint(ctx);
     if (this.raft) {
       this.host.style.setProperty(

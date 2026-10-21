@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 import { createApp } from '../../apps/api/src/app';
+import { openChallenge } from '../../apps/api/src/captcha';
 import { passwordHash, verifyPassword } from '../../apps/api/src/password';
 import { hash } from '../../apps/api/src/security';
 import { parseEnv } from '../../packages/config/src/env';
@@ -352,7 +353,19 @@ describe('owner site backups', () => {
       body: Uint8Array.from(bytes).buffer,
     });
   async function login(): Promise<Auth> {
-    const response = await send('/login', { username, password });
+    const issued = await send('/captcha', undefined, undefined, 'GET'),
+      proof = await issued.json(),
+      answer = (
+        await openChallenge(
+          'backup-test-secret-at-least-32-characters',
+          proof.challenge,
+        )
+      ).answer;
+    const response = await send(
+      '/login',
+      { username, password, challenge: proof.challenge, captcha: answer },
+      { cookie: issued.headers.get('set-cookie')!.split(';')[0]!, csrf: '' },
+    );
     expect(response.status).toBe(200);
     return {
       cookie: response.headers.get('set-cookie')!.split(';')[0]!,

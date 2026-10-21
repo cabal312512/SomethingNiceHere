@@ -1,10 +1,20 @@
-import { companionAttributes } from '@snh/contracts/entity-attributes';
+import {
+  companionAttributes,
+  objectHealth,
+} from '@snh/contracts/entity-attributes';
 import { habitatV2Health } from '@snh/contracts/companions';
 import type { CoreSnapshot } from './core-types';
 
 /** Legacy in-memory scene snapshots may survive a development hot reload. Never rescale twice. */
 export function restoreCoreHealth(saved: CoreSnapshot['items'][number]) {
-  if (saved.fragment) return saved;
+  if (saved.fragment)
+    return (saved.maxHp ?? 1) <= 1
+      ? {
+          ...saved,
+          hp: saved.hp > 0 ? objectHealth.fragment : 0,
+          maxHp: objectHealth.fragment,
+        }
+      : saved;
   if (saved.actor) {
     const maxHp = companionAttributes[saved.actor].hp;
     if (saved.maxHp === maxHp) return saved;

@@ -228,11 +228,6 @@ export function RaftBackdrop({ height: h }: { height: number }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`${id}-sky`} x2=".15" y2="1">
-          <stop stopColor="#59baf0" />
-          <stop offset=".7" stopColor="#8bd8ed" />
-          <stop offset="1" stopColor="#c2e9e3" />
-        </linearGradient>
         <linearGradient id={`${id}-water`} x2=".25" y2="1">
           <stop stopColor="#c2f5e9" stopOpacity=".4" />
           <stop offset=".55" stopColor="#7bd4dd" stopOpacity=".48" />
@@ -243,15 +238,10 @@ export function RaftBackdrop({ height: h }: { height: number }) {
           <stop offset="1" stopColor="#dbbe96" />
         </linearGradient>
         <linearGradient id={`${id}-storm`} x2=".2" y2="1">
-          <stop stopColor="#304b73" stopOpacity=".7" />
-          <stop offset="1" stopColor="#3a617b" stopOpacity=".38" />
-        </linearGradient>
-        <linearGradient id={`${id}-kelp`} x2="1" y2=".5">
-          <stop stopColor="#98dfb3" />
-          <stop offset="1" stopColor="#419d9d" />
+          <stop stopColor="#456682" stopOpacity=".32" />
+          <stop offset="1" stopColor="#6b8c9f" stopOpacity=".16" />
         </linearGradient>
       </defs>
-      <rect width="1000" height={h} fill={`url(#${id}-sky)`} />
       <path d={`M0 ${p.water + 8}H1000V${h}H0Z`} fill={`url(#${id}-water)`} />
       {[76, 225, 405, 690, 877].map((x, n) => (
         <path

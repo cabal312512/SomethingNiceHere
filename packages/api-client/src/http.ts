@@ -2,6 +2,11 @@ export class ApiError extends Error {
   constructor(
     public code: string,
     public status = 0,
+    public rateLimit?: {
+      limit: number;
+      resetAt: number;
+      windowSeconds: number;
+    },
   ) {
     super(code);
     this.name = 'ApiError';
@@ -16,6 +21,14 @@ export async function read<T>(response: Response): Promise<T> {
       data?.error?.code ??
         (response.status === 400 ? 'INVALID_INPUT' : 'REQUEST_FAILED'),
       response.status,
+      response.status === 429 &&
+        Number(response.headers.get('X-RateLimit-Limit')) > 0
+        ? {
+            limit: Number(response.headers.get('X-RateLimit-Limit')),
+            resetAt: Number(response.headers.get('X-RateLimit-Reset')),
+            windowSeconds: Number(response.headers.get('X-RateLimit-Window')),
+          }
+        : undefined,
     );
   }
   return response.json() as Promise<T>;

@@ -1,4 +1,5 @@
 import { LoadingState } from '../../components/LoadingState';
+import { rateLimitText } from '../../lib/rate-limit-copy';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@snh/api-client';
 import type { Locale } from '@snh/contracts';
@@ -344,7 +345,7 @@ export default function Relay({
       if (err.code === 'RELAY_PAUSED' || err.code === 'SUBMISSIONS_PAUSED')
         return t.available;
       if (err.code === 'ACCOUNT_REQUIRED') return t.loginHint;
-      if (err.status === 429) return t.limited;
+      if (err.status === 429) return rateLimitText(err, locale)!;
     }
     return t.error;
   }

@@ -116,12 +116,24 @@ function addToy(game, variant, x, y, size) {
   return entity;
 }
 
+function entryToySize(game, initial = false) {
+  const phone = globalThis.matchMedia?.('(max-width: 700px)').matches;
+  return Math.max(
+    phone ? 16 : initial ? 10 : 11,
+    Math.min(
+      game.H * (initial ? 0.24 : 0.26),
+      game.W * (phone ? 0.2 : initial ? 0.12 : 0.13),
+      34,
+    ),
+  );
+}
+
 export function buildEntryScene(game) {
   game.entryVariety = 0;
   game.entryBag = [];
   game.entryAutoCount = 0;
   game.entryNextSpawn = game.time + 2;
-  const unit = Math.max(10, Math.min(game.H * 0.24, game.W * 0.12, 34));
+  const unit = entryToySize(game, true);
   const floor = game.H - game.world.floorInset;
   for (const [kind, x, height, scale] of [
     [0, 0.19, 0.5, 1],
@@ -163,7 +175,7 @@ export function tickEntryScene(game) {
 
 export function addEntryToy(game, random = false) {
   if (!game.makeRoom('glass')) return;
-  const baseSize = Math.max(11, Math.min(game.H * 0.26, game.W * 0.13, 34));
+  const baseSize = entryToySize(game);
   const small = random && game.entryAutoCount++ % 3 === 2;
   const size = random
     ? Math.max(

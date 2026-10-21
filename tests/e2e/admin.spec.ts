@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { captchaAnswer } from './captcha-helper';
 test('hidden entry, login, review, controls and logout work together', async ({
   page,
   context,
@@ -12,10 +13,8 @@ test('hidden entry, login, review, controls and logout work together', async ({
     p.on('pageerror', (error) => failures.push(error.message)),
   );
   page.on('pageerror', (error) => failures.push(error.message));
-  const origin = new URL(
-    process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4321',
-  ).origin;
   await page.goto('/?place=garden');
+  const origin = new URL(page.url()).origin;
   await expect(page.locator('.world')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: '我的小口袋', exact: true }).click();
   const dot = page.getByRole('button', { name: '管理入口', exact: true });
@@ -32,6 +31,14 @@ test('hidden entry, login, review, controls and logout work together', async ({
   await admin
     .getByLabel('密码', { exact: true })
     .fill(process.env.TEST_ADMIN_PASSWORD!);
+  const fresh = admin.waitForResponse((r) =>
+    r.url().endsWith('/api/admin/captcha'),
+  );
+  await admin.getByRole('button', { name: '换一张验证码' }).click();
+  const proof = await (await fresh).json();
+  await admin
+    .getByRole('textbox', { name: '输入图片中的字母和数字' })
+    .fill(await captchaAnswer(proof.challenge));
   await admin.getByRole('button', { name: '进入管理台' }).click();
   await expect(
     admin.getByRole('heading', { name: '概览', exact: true }),

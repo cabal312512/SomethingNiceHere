@@ -1,4 +1,7 @@
-import { companionAttributes } from '../../packages/contracts/src/entity-attributes';
+import {
+  companionAttributes,
+  objectHealth,
+} from '../../packages/contracts/src/entity-attributes';
 import { habitatV2Health } from '../../packages/contracts/src/companions';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -268,7 +271,7 @@ describe('homepage physical scenes', () => {
     for (const resident of [...world.items.values()])
       world['fracture'](resident);
     advance(1000);
-    expect(world['raft']!.weather.darkness).toBe(1);
+    expect(world['raft']!.weather.darkness).toBe(0);
     expect(world['raft']!.weather.rain).toBe(0);
     advance(12000);
     expect(world['raft']!.weather.storm).toBe(1);
@@ -349,6 +352,7 @@ describe('homepage physical scenes', () => {
       [...world.items.values()].filter((i) => i.prop === 'cloud'),
     ).toHaveLength(14);
     const room = world['cloudRoom']!;
+    expect(room.lightAge).toBe(-1);
     expect(
       room.cords.lines.filter((l) => l.cloud === 'dream-cloud-center'),
     ).toHaveLength(5);
@@ -357,6 +361,8 @@ describe('homepage physical scenes', () => {
     expect(item('dream-elixir').tone).toBe(0);
     advance(2000);
     expect(world.capture().cloudRoom!.attached).toBe(true);
+    expect(world.capture().cloudRoom!.litAt).toBeGreaterThan(0);
+    expect(room.lightAge).toBeGreaterThanOrEqual(0);
     expect(item('dream-elixir').tone).toBe(1);
     expect(
       [...world.items.values()].filter(
@@ -1293,6 +1299,13 @@ describe('homepage physical scenes', () => {
     expect(
       world.capture().items.filter((i) => i.fragment?.source === 'house'),
     ).toHaveLength(6);
+    const fragment = pieces[0]!;
+    expect(fragment.maxHp).toBe(objectHealth.fragment);
+    for (let i = 0; i < 12 && item(fragment.id); i++) hit(fragment.id);
+    expect(item(fragment.id)).toBeUndefined();
+    expect(
+      world.capture().items.filter((i) => i.fragment?.source === fragment.id),
+    ).toHaveLength(0);
     for (let i = 0; i < 12; i++) hit('actor-sprout');
     expect(item('actor-sprout').hp).toBe(companionAttributes.sprout.hp);
   });

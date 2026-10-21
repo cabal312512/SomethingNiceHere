@@ -69,6 +69,8 @@ export interface AuthoredPageEvent {
   readonly replicas?: readonly Combatant[];
   readonly cardPassThrough?: ReadonlySet<CompanionKind>;
   readonly passesGacha?: ReadonlySet<CompanionKind>;
+  /** Actors released early resume shared behavior while the remaining cast performs. */
+  readonly releasedActors?: ReadonlySet<CompanionKind>;
   interact?(time: number, kind?: CompanionKind): void;
   /** Return true when this event evades the pointer instead of accepting a grab. */
   pointer?(point: PagePoint, time: number, pressed: boolean): boolean;
@@ -257,7 +259,7 @@ export class BrothersTug implements AuthoredPageEvent {
     return this.interruptedAt !== undefined;
   }
   interact(time: number, kind?: CompanionKind) {
-    if (kind === 'tide') this.releasedTide = true;
+    if (kind === 'tide') this.releasedActors.add(kind);
     if (kind === 'sprout' || kind === 'comet' || kind === 'pebble')
       this.interruptedAt ??= time;
   }
@@ -268,7 +270,7 @@ export class BrothersTug implements AuthoredPageEvent {
   cometDash = false;
   finished = false;
   private clock = 0;
-  private releasedTide = false;
+  readonly releasedActors = new Set<CompanionKind>();
   private pullFrom = new Map<CompanionKind, PagePoint>();
   private recoilFrom = new Map<CompanionKind, PagePoint>();
   private control?: PageActor;
@@ -329,7 +331,7 @@ export class BrothersTug implements AuthoredPageEvent {
       y: number,
       face: CompanionExpression,
     ) => {
-      if (a.body === f.held || (a.kind === 'tide' && this.releasedTide)) return;
+      if (a.body === f.held || this.releasedActors.has(a.kind)) return;
       f.pose(a, x, y, face);
     };
     const timing = tugTiming;

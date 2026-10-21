@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ContentLocale } from './index';
+import { captchaFields } from './account';
 export * from './database-admin';
 export * from './backup';
 // Kept separate so the public web does not import administrator contracts.
@@ -15,6 +16,7 @@ export const adminLoginSchema = z
   .object({
     username: z.string().trim().min(1).max(100),
     password: z.string().min(1).max(256),
+    ...captchaFields,
   })
   .strict();
 const moduleControl = z

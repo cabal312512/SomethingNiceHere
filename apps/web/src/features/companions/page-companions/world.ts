@@ -629,8 +629,8 @@ export class PageCompanionWorld {
       );
     }
   }
-  private roam(dt: number) {
-    for (const actor of this.actors) {
+  private roam(dt: number, actors: readonly PageActor[] = this.actors) {
+    for (const actor of actors) {
       const b = actor.body;
       if (!actor.visible) continue;
       if (this.encounter?.controls(actor)) continue;
@@ -805,10 +805,10 @@ export class PageCompanionWorld {
       }
     }
     if (this.grip) pinRigidBody(this.grip);
-    for (const actor of this.actors)
+    for (const actor of actors)
       if (actor.visible) this.cards.before(actor.body);
     for (let substep = 0; substep < 2; substep++) {
-      for (const a of this.actors)
+      for (const a of actors)
         if (
           a.visible &&
           a.kind === 'calculator' &&
@@ -819,7 +819,7 @@ export class PageCompanionWorld {
           hoverCalculator(a.body, dt / 2, this.physics.gravity, this.time);
       this.physics.step(dt / 2);
     }
-    for (const actor of this.actors)
+    for (const actor of actors)
       if (
         actor.visible &&
         this.grip?.body !== actor.body &&
@@ -896,6 +896,18 @@ export class PageCompanionWorld {
           if (this.grip?.body === actor.body) this.release(true);
         },
       });
+      if (this.script.releasedActors?.size) {
+        const released = this.actors.filter((a) =>
+          this.script!.releasedActors!.has(a.kind),
+        );
+        for (const actor of this.actors) {
+          const autonomous = actor.visible && released.includes(actor);
+          if (autonomous && !this.physics.bodies.includes(actor.body))
+            this.physics.add(actor.body);
+          if (!autonomous) this.physics.remove(actor.body);
+        }
+        this.roam(dt, released);
+      }
       if (this.grip) pinRigidBody(this.grip);
       if (this.script.finished) {
         this.finishPerformance(this.script.completionPhase);

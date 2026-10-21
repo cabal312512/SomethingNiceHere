@@ -8,7 +8,7 @@ export const usernameSchema = z
   .transform((value) => value.toLowerCase());
 export const userPasswordSchema = z.string().min(12).max(128);
 export const captchaPurposeSchema = z.enum(['login', 'register', 'reset']);
-const captchaFields = {
+export const captchaFields = {
   challenge: z.string().min(20).max(1500),
   captcha: z.string().trim().min(1).max(8),
 };
@@ -30,7 +30,13 @@ export const accountRegisterSchema = z
 export const accountEmailSchema = z
   .object({ email: z.union([z.email().max(254), z.literal('')]) })
   .strict();
-export const adminAccountCreateSchema=z.object({username:usernameSchema,password:userPasswordSchema,email:z.union([z.email().max(254),z.literal('')]).default('')}).strict();
+export const adminAccountCreateSchema = z
+  .object({
+    username: usernameSchema,
+    password: userPasswordSchema,
+    email: z.union([z.email().max(254), z.literal('')]).default(''),
+  })
+  .strict();
 export const accountPasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),

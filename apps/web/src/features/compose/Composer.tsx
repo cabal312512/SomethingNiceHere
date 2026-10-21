@@ -82,7 +82,7 @@ export default function Composer({
       setAutomatic(response.status === 'published');
       setSuccess(true);
     } catch (err) {
-      setError(errorText(err, t));
+      setError(errorText(err, t, locale));
     } finally {
       setBusy(false);
     }

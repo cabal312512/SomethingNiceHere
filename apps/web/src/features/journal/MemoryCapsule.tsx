@@ -1,4 +1,5 @@
 import { LoadingState } from '../../components/LoadingState';
+import { rateLimitText } from '../../lib/rate-limit-copy';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { objectHealth } from '@snh/contracts/entity-attributes';
 import type { Locale } from '@snh/contracts';
@@ -111,6 +112,12 @@ const personalities = {
   plum: 'Shy · tidy',
   comet: 'Clever · adventurous',
   lantern: 'Cheerful · nocturnal',
+};
+const calculatorDescriptions = {
+  zh: '这是一个计算器。',
+  en: 'This is a calculator.',
+  ja: 'これは電卓です。',
+  ko: '이것은 계산기예요.',
 };
 function guestDraw(state: HabitatState, count = 1): HabitatState {
   const next = normalizeHabitatState(state);
@@ -422,7 +429,7 @@ export function MemoryCapsule({
         if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') {
           setError(t.conflict);
           setRetry((v) => v + 1);
-        } else setError(t.error);
+        } else setError(rateLimitText(err, locale) ?? t.error);
       }
     } finally {
       if (requestEpoch === epoch.current) {
@@ -498,10 +505,10 @@ export function MemoryCapsule({
         setLoading(false);
         const first = record.current.state.members.find((m) => m.hp > 0);
         if (first) setSelected(first.id);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
           setLoading(false);
-          setError(t.error);
+          setError(rateLimitText(err, locale) ?? t.error);
         }
       }
     }
@@ -618,7 +625,7 @@ export function MemoryCapsule({
         ) {
           setError(t.conflict);
           setRetry((v) => v + 1);
-        } else setError(t.error);
+        } else setError(rateLimitText(err, locale) ?? t.error);
       }
     } finally {
       if (requestEpoch === epoch.current) {
@@ -677,8 +684,9 @@ export function MemoryCapsule({
         } catch {
           /* Optional preview storage. */
         }
-    } catch {
-      if (active.current && requestEpoch === epoch.current) setError(t.error);
+    } catch (err) {
+      if (active.current && requestEpoch === epoch.current)
+        setError(rateLimitText(err, locale) ?? t.error);
     } finally {
       if (requestEpoch === epoch.current) {
         lock.current = false;
@@ -897,14 +905,22 @@ export function MemoryCapsule({
                   ? definition.name
                   : translations[member.kind][0]}
               </strong>
-              <span className="habitat-personality">
-                {locale === 'zh'
-                  ? definition.personality
-                  : locale === 'en'
-                    ? personalities[member.kind]
-                    : translations[member.kind][locale === 'ja' ? 1 : 2]}
-              </span>
-              <p>{locale === 'zh' ? definition.description : t.hint}</p>
+              {definition.personality && (
+                <span className="habitat-personality">
+                  {locale === 'zh'
+                    ? definition.personality
+                    : locale === 'en'
+                      ? personalities[member.kind]
+                      : translations[member.kind][locale === 'ja' ? 1 : 2]}
+                </span>
+              )}
+              <p>
+                {member.kind === 'calculator'
+                  ? calculatorDescriptions[locale]
+                  : locale === 'zh'
+                    ? definition.description
+                    : t.hint}
+              </p>
             </>
           ) : (
             <>

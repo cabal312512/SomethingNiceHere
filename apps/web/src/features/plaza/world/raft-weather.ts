@@ -104,14 +104,14 @@ export class RaftWeather {
       },
     );
   }
-  update(now: number, sunMissing: boolean, finishedAt?: number) {
+  update(now: number, finishedAt?: number) {
     const dry = (finishedAt ?? raftTiming.finish) + raftTiming.dryDelay;
     this.rain =
       smooth((now - raftTiming.rain) / 900) * (1 - smooth((now - dry) / 1200));
     this.storm =
       smooth((now - raftTiming.rain) / 1800) *
       (1 - smooth((now - raftTiming.shelter) / 1700));
-    this.darkness = (sunMissing ? 1 : 0) * (1 - smooth((now - dry) / 1600));
+    this.darkness = this.rain;
     const t = now - raftTiming.thunder;
     this.flash = Math.max(
       0,

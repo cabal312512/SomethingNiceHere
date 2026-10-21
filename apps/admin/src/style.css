@@ -386,6 +386,35 @@ summary {
   padding: 12px;
   background: #ffffff8f;
 }
+.admin-captcha-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.admin-captcha-row input {
+  flex: 1;
+  width: 0;
+}
+.admin-captcha-image {
+  flex: 0 0 174px;
+  padding: 0;
+  overflow: hidden;
+  min-height: 56px;
+  border-radius: 10px;
+}
+.admin-captcha-image img {
+  display: block;
+  width: 174px;
+  height: 56px;
+}
+@media (max-width: 360px) {
+  .admin-captcha-row {
+    flex-wrap: wrap;
+  }
+  .admin-captcha-row input {
+    flex-basis: 100%;
+  }
+}
 .login-submit {
   margin-top: 26px;
   width: 100%;

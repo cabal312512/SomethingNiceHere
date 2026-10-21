@@ -386,7 +386,7 @@ describe('versioned shared-health persistence', () => {
     ]);
     expect(next.objects[0]!.hp).toBe(objectHealth.house / 2);
     expect(next.machine!.hp).toBe(objectHealth.machine / 2);
-    expect(next.vitalityVersion).toBe(4);
+    expect(next.vitalityVersion).toBe(5);
     expect(habitatStateSchema.safeParse(next).success).toBe(true);
     expect(normalizeHabitatState(next)).toEqual(next);
     old.members[0]!.hp = 0;

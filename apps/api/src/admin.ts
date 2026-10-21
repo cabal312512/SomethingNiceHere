@@ -31,6 +31,7 @@ import { adminRelay } from '@snh/domain/relay';
 import { createJournalAdminApp } from './journal';
 import { createCanvasAdminApp, type CanvasLive } from './canvas';
 import { createFeatureControls } from './feature-controls';
+import { createCaptcha, checkCaptcha } from './captcha';
 import { adminAccountCreateSchema, accountView } from '@snh/contracts/account';
 
 type AdminEnv = {
@@ -50,6 +51,10 @@ export function createAdminApp(
 ) {
   const cookie =
     config.APP_ENV === 'production' ? '__Host-snh_admin' : 'snh_admin_dev';
+  const captchaCookie =
+    config.APP_ENV === 'production'
+      ? '__Host-snh_admin_challenge'
+      : 'snh_admin_challenge_dev';
   const cookieOptions = {
     path: '/',
     httpOnly: true,
@@ -96,7 +101,10 @@ export function createAdminApp(
           c.req.header('origin') !== (config.ADMIN_ORIGIN ?? config.APP_ORIGIN)
         )
           throw new DomainError('ORIGIN_DENIED', 403);
-        if (path === '/api/admin/login' && c.req.method === 'POST') {
+        if (
+          (path === '/api/admin/login' && c.req.method === 'POST') ||
+          (path === '/api/admin/captcha' && c.req.method === 'GET')
+        ) {
           await next();
           return;
         }
@@ -129,6 +137,35 @@ export function createAdminApp(
         c.set('adminExpires', session.expiresAt);
         await next();
       })
+      .get('/captcha', async (c) => {
+        const period = Math.floor(Date.now() / 900000),
+          ip = await sign(
+            config.SESSION_SECRET,
+            `admin-ip:${address(c.req.raw)}`,
+          );
+        if (
+          !(await repo.limit(
+            `admin-captcha:${ip}:${period}`,
+            30,
+            (period + 1) * 900000,
+          ))
+        ) {
+          c.header('Retry-After', '900');
+          throw new DomainError('RATE_LIMITED', 429);
+        }
+        const previous = getCookie(c, captchaCookie),
+          identity =
+            previous && /^[a-f0-9]{64}$/.test(previous)
+              ? previous
+              : randomToken();
+        setCookie(c, captchaCookie, identity, {
+          ...cookieOptions,
+          maxAge: 300,
+        });
+        return c.json(
+          await createCaptcha(config.SESSION_SECRET, identity, 'admin-login'),
+        );
+      })
       .post('/login', async (c) => {
         const period = Math.floor(Date.now() / 900000);
         const expires = (period + 1) * 900000;
@@ -157,6 +194,14 @@ export function createAdminApp(
           c.header('Retry-After', '900');
           throw new DomainError('RATE_LIMITED', 429);
         }
+        await checkCaptcha(
+          repo,
+          config.SESSION_SECRET,
+          getCookie(c, captchaCookie) ?? '',
+          'admin-login',
+          input.challenge,
+          input.captcha,
+        );
         const valid = config.ADMIN_PASSWORD_HASH
           ? await verifyPassword(input.password, config.ADMIN_PASSWORD_HASH)
           : false;
@@ -185,6 +230,7 @@ export function createAdminApp(
           ...cookieOptions,
           maxAge: lifetime / 1000,
         });
+        deleteCookie(c, captchaCookie, cookieOptions);
         return c.json({
           actor: owner,
           csrf: await sign(config.SESSION_SECRET, `admin-csrf:${token}`),

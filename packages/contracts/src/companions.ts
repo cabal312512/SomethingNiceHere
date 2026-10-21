@@ -17,11 +17,9 @@ export const collectibleCompanionKinds = [
   'plum',
   'comet',
   'lantern',
-] as const;
-export const companionKinds = [
-  ...collectibleCompanionKinds,
   'calculator',
 ] as const;
+export const companionKinds = collectibleCompanionKinds;
 export type CompanionKind = (typeof companionKinds)[number];
 /** Derived view retained for callers displaying base defense; never a second tuning table. */
 export const companionDefense: Readonly<Record<CompanionKind, number>> =
@@ -59,7 +57,7 @@ export const companionCatalog = {
     shade: '#258aa6',
     weight: 2,
     personality: '好奇 · 自由',
-    description: '两片叶子的水滴。会飞、会悬浮，也会落下来弹跳。',
+    description: '神秘的水滴。',
     hp: companionAttributes.sprout.hp,
     rare: true,
   },
@@ -69,7 +67,7 @@ export const companionCatalog = {
     shade: '#d49052',
     weight: 15,
     personality: '慢性子 · 黏人',
-    description: '软软的一小团，喜欢挨着你。',
+    description: '软软的一小团，喜欢吃甜品。',
     hp: companionAttributes.pudding.hp,
     rare: false,
   },
@@ -89,7 +87,7 @@ export const companionCatalog = {
     shade: '#819fcf',
     weight: 12,
     personality: '温和 · 爱发呆',
-    description: '飞得最慢的小云。睡着会冒出 zzz，碰一下或被撞到就醒。',
+    description: '飞得最慢的小云。喜欢睡觉。',
     hp: companionAttributes.cloud.hp,
     rare: false,
   },
@@ -99,7 +97,7 @@ export const companionCatalog = {
     shade: '#697fae',
     weight: 14,
     personality: '哥哥 · 稳重',
-    description: '圆圆的石头哥哥，总想站得稳一点。',
+    description: '圆圆的石头哥哥，好像心情不太好？',
     hp: companionAttributes.pebble.hp,
     rare: false,
   },
@@ -119,7 +117,7 @@ export const companionCatalog = {
     shade: '#639f7e',
     weight: 13,
     personality: '安静 · 爱晒太阳',
-    description: '戴着斑点小帽子，喜欢晒太阳，走累了就歇一会儿。',
+    description: '戴着斑点小帽子，喜欢晒太阳。',
     hp: companionAttributes.moss.hp,
     rare: false,
   },
@@ -139,7 +137,7 @@ export const companionCatalog = {
     shade: '#8379cb',
     weight: 5,
     personality: '机灵 · 爱冒险',
-    description: '灵活的小星星。会绕飞、急转、突然加速和粒子传送。',
+    description: '灵活的小星星。活泼好动。',
     hp: companionAttributes.comet.hp,
     rare: false,
   },
@@ -157,12 +155,11 @@ export const companionCatalog = {
     name: '小电',
     color: '#bfd5f2',
     shade: '#7b95bd',
-    weight: 0,
-    personality: '严肃 · 悬停',
-    description:
-      '不会说话的小计算器，只用屏幕里的眼神回应。靠蓝色推进光悬浮，不会自行游走。',
+    weight: 0.5,
+    personality: '',
+    description: '这是一个计算器。',
     hp: companionAttributes.calculator.hp,
-    rare: false,
+    rare: true,
   },
 } as const;
 
@@ -207,9 +204,9 @@ const habitatV3Health: Record<CompanionKind, number> = {
   lantern: 2900,
   calculator: 4800,
 };
-export const habitatVitalityVersion = 4;
+export const habitatVitalityVersion = 5;
 function habitatMaxHP(kind: CompanionKind, version?: number) {
-  return version === habitatVitalityVersion
+  return (version ?? 0) >= 4
     ? companionAttributes[kind].hp
     : version === 3
       ? habitatV3Health[kind]
@@ -281,7 +278,7 @@ export const habitatStateSchema = z
     generation: z.string().uuid(),
     draws: z.number().int().min(0).max(5),
     vitalityVersion: z
-      .union([z.literal(2), z.literal(3), z.literal(4)])
+      .union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
       .optional(),
     members: z.array(companionSchema).max(5),
     objects: z.array(habitatObjectSchema).max(24),
@@ -311,7 +308,9 @@ export const habitatStateSchema = z
           : oldObjectHealth.machine) &&
       v.objects.every((o) =>
         o.kind === 'piece'
-          ? o.hp === 0
+          ? (v.vitalityVersion ?? 0) >= 5
+            ? o.hp <= objectHealth.fragment
+            : o.hp === 0
           : o.hp <=
             ((v.vitalityVersion ?? 0) >= 3
               ? objectHealth[o.source]
@@ -450,6 +449,10 @@ export function normalizeHabitatState(value: HabitatState): HabitatState {
           objectHealth.machine,
         );
     }
+    // Older pieces used zero as an unbreakable debris marker, not a death.
+    state.objects = state.objects.map((o) =>
+      o.kind === 'piece' ? { ...o, hp: objectHealth.fragment } : o,
+    );
     state.vitalityVersion = habitatVitalityVersion;
   }
   state.machine ??= { hp: objectHealth.machine, x: 240, y: 280, angle: 0 };

@@ -1,7 +1,7 @@
 import { DomainError } from '@snh/domain/errors';
 import { type Repository } from '@snh/domain';
 import { randomToken, hash } from './security';
-type Purpose = 'login' | 'register' | 'reset';
+type Purpose = 'login' | 'register' | 'reset' | 'admin-login';
 type Challenge = {
   nonce: string;
   answer: string;
