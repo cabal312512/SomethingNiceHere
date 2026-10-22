@@ -1,4 +1,5 @@
 import { LoadingState } from './LoadingState';
+import { useDesktopLayout } from '../lib/use-desktop-layout';
 import {
   lazy,
   Suspense,
@@ -65,6 +66,7 @@ type ReturnView = {
 type Place =
   'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
 export default function Site({ locale }: { locale: Locale }) {
+  useDesktopLayout();
   const t = copy[locale];
   const settings = useSiteControls();
   const pageCompanionsBlocked = usePageCompanionsBlocked();
@@ -121,7 +123,12 @@ export default function Site({ locale }: { locale: Locale }) {
         destination === 'plaza' &&
         !['plaza', 'pocket', 'play'].includes(currentPlace.current)
       ) {
-        coreMemory.current = { generation: coreMemory.current.generation + 1 };
+        coreMemory.current = {
+          generation: coreMemory.current.generation + 1,
+          selectedScene:
+            coreMemory.current.snapshot?.scene ??
+            coreMemory.current.selectedScene,
+        };
       }
       currentPlace.current = (destination ?? 'plaza') as Place;
       setRelayStarting(destination === 'relay' && params.get('mode') === 'new');
@@ -212,7 +219,12 @@ export default function Site({ locale }: { locale: Locale }) {
       target === 'plaza' &&
       !['pocket', 'play'].includes(currentPlace.current)
     ) {
-      coreMemory.current = { generation: coreMemory.current.generation + 1 };
+      coreMemory.current = {
+        generation: coreMemory.current.generation + 1,
+        selectedScene:
+          coreMemory.current.snapshot?.scene ??
+          coreMemory.current.selectedScene,
+      };
     }
     currentPlace.current = pocket ? 'pocket' : play ? 'play' : target;
     setEntered(enter);

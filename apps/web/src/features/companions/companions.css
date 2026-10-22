@@ -348,6 +348,27 @@
   background: linear-gradient(135deg, transparent 50%, #edfbdc9c 51%);
   border-radius: 0 0 9px;
 }
+.habitat-profile.is-loading {
+  inset: 0;
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.habitat-profile.is-loading::after,
+.habitat-profile.is-loading > .habitat-profile-clip {
+  display: none;
+}
+.habitat-profile.is-loading > .loading-state {
+  min-height: 0;
+  padding: 12px;
+}
 .habitat-profile-clip {
   position: absolute;
   left: calc(50% - 15px);

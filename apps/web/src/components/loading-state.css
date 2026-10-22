@@ -1,12 +1,19 @@
 .loading-state {
+  --loading-art-width: 156px;
+  --loading-font-size: 1.0625rem;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 210px;
-  padding: 20px 12px;
-  color: #4d7889;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+  min-height: 190px;
+  padding: 18px 12px;
+  color: #315f78;
   isolation: isolate;
 }
 .scene-loading-hint {
@@ -40,8 +47,10 @@
   }
 }
 .loading-mark {
-  width: 180px;
-  height: 140px;
+  width: var(--loading-art-width, 156px);
+  height: auto;
+  aspect-ratio: 9 / 7;
+  max-width: 100%;
   flex: none;
   overflow: visible;
 }
@@ -49,17 +58,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
-  color: #f6fffc;
+  gap: 8px;
+  max-width: 100%;
+  color: inherit;
   font-family: var(--font-sans, 'Segoe UI', 'Microsoft YaHei', sans-serif);
-  font-size: 1.25rem;
-  font-weight: 350;
-  line-height: 1.7;
-  letter-spacing: 0.12em;
+  font-size: var(--loading-font-size);
+  font-weight: 450;
+  line-height: 1.55;
+  letter-spacing: 0.075em;
   text-align: center;
-  text-shadow:
-    0 2px 2px #347eaa40,
-    0 5px 18px #125ba445;
+  text-shadow: 0 1px 1px #ffffff70;
+}
+.loading-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .loading-dots {
   display: inline-flex;
@@ -134,36 +146,49 @@
   animation: loading-sprig 2.8s ease-in-out infinite;
 }
 .loading-compact {
-  min-height: 140px;
-  padding: 8px;
-}
-.loading-compact > .loading-mark {
-  width: 135px;
-  height: 105px;
+  --loading-art-width: 104px;
+  --loading-font-size: 0.875rem;
+  min-height: 124px;
+  padding: 10px;
+  gap: 5px;
 }
 .loading-inline {
   display: inline-flex;
+  width: auto;
+  align-self: auto;
   flex-direction: row;
   vertical-align: middle;
   min-height: 0;
   padding: 0;
-  gap: 4px;
+  gap: 6px;
   color: inherit;
 }
-.loading-inline > .loading-mark {
-  width: 32px;
-  height: 25px;
+.loading-inline-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.loading-inline-orbit {
+  transform-origin: 12px 12px;
+  animation: loading-inline-orbit 1.8s linear infinite;
+}
+@keyframes loading-inline-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.garden > .loading-state:only-child {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  flex: 1;
+  min-height: 0;
 }
 .loading-inline .loading-caption {
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
   text-shadow: none;
-}
-.loading-inline .loading-orbit,
-.loading-inline .loading-mote,
-.loading-inline .loading-ground {
-  display: none;
 }
 .loading-inline .loading-dots {
   width: 13px;
@@ -278,18 +303,8 @@
     );
     padding: 5px 13px;
   }
-  .loading-state:not(.loading-inline) .loading-caption {
-    font-size: 1.125rem;
-    letter-spacing: 0.1em;
-  }
-  .loading-state:not(.loading-inline) {
-    min-height: 180px;
-  }
-  .loading-state:not(.loading-inline) > .loading-mark {
-    width: 150px;
-    height: 117px;
-  }
-  .loading-compact:not(.loading-inline) {
-    min-height: 125px;
+  .loading-state:not(.loading-compact):not(.loading-inline) {
+    --loading-art-width: 136px;
+    --loading-font-size: 1rem;
   }
 }

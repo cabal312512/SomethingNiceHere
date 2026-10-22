@@ -1,4 +1,5 @@
 import { paintStyle, paintClass } from '../../lib/scene-dom';
+import { desktopPresentationScale } from '../../lib/desktop-layout';
 import { settleContactDamage } from '../entities/contact-damage';
 import { EntityDamage } from '../entities/damage';
 import {
@@ -140,7 +141,7 @@ export class HabitatWorld {
       item.body.y *= py;
       item.body.sync();
     }
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(devicePixelRatio || 1, 2) * desktopPresentationScale();
     this.canvas.width = w * ratio;
     this.canvas.height = h * ratio;
     this.canvas.style.width = `${w}px`;
@@ -483,16 +484,40 @@ export class HabitatWorld {
     this.items.delete(item.id);
   }
   hatch(members: Companion[], simultaneous = false) {
+    const waiting = this.items.get('capsule-pending');
+    if (waiting && !waiting.member && members[0] && !simultaneous) {
+      waiting.member = members[0];
+      waiting.color = companionCatalog[members[0].kind].color;
+      members = members.slice(1);
+      this.publish();
+    }
     this.sequence.push(
       ...members.map((member, i) => ({
         member,
         due: this.time + (simultaneous ? i * 45 : i * 1200) + 150,
       })),
     );
-    this.hatching(members.length > 0);
+    this.hatching(members.length > 0 || !!waiting?.member);
     this.start();
   }
-  private launch(member: Companion) {
+  /** This sealed shell is feedback only; no companion or draw is predicted. */
+  beginDraw() {
+    if (!this.items.has('capsule-pending')) this.launch();
+    this.hatching(true);
+    this.start();
+  }
+  cancelDraw() {
+    const waiting = this.items.get('capsule-pending');
+    if (!waiting || waiting.member) return;
+    this.remove(waiting);
+    this.publish();
+    if (
+      !this.sequence.length &&
+      ![...this.items.values()].some((i) => i.type === 'capsule')
+    )
+      this.hatching(false);
+  }
+  private launch(member?: Companion) {
     const machine = this.items.get('machine'),
       x = machine?.body.x ?? this.lastMachineOrigin.x,
       y = machine
@@ -510,12 +535,12 @@ export class HabitatWorld {
     body.omega = 1.4;
     this.make(
       {
-        id: `capsule-${member.id}`,
+        id: member ? `capsule-${member.id}` : 'capsule-pending',
         type: 'capsule',
         member,
         w: 29 * this.scale,
         h: 29 * this.scale,
-        color: companionCatalog[member.kind].color,
+        color: member ? companionCatalog[member.kind].color : '#b5dfdf',
         expression: 'idle',
       },
       body,
@@ -523,7 +548,7 @@ export class HabitatWorld {
     this.publish();
   }
   private burst(item: Item) {
-    if (!this.items.has(item.id)) return;
+    if (!this.items.has(item.id) || !item.member) return;
     const { x, y } = item.body;
     this.remove(item);
     this.spark(x, y, item.color, 34);
@@ -576,6 +601,7 @@ export class HabitatWorld {
       if (item.cloud) wakeCloud(item.cloud, this.time);
       if (
         item.type === 'capsule' &&
+        !!item.member &&
         this.time - item.born > 330 &&
         item.body.y > this.height * 0.62
       ) {
@@ -926,7 +952,11 @@ export class HabitatWorld {
         this.world.step(elapsed / 2000);
       }
       for (const item of this.items.values())
-        if (item.type === 'capsule' && this.time - item.born > 1450)
+        if (
+          item.type === 'capsule' &&
+          item.member &&
+          this.time - item.born > 1450
+        )
           this.pendingBursts.add(item);
       for (const item of this.pendingBursts) this.burst(item);
       this.pendingBursts.clear();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@snh/api-client';
+import { projectPendingPaint } from './pending-paint';
 import {
   type CanvasBoard,
   type CanvasCommand,
@@ -8,6 +9,7 @@ import {
 
 type Pending = {
   command: CanvasCommand;
+  submittedAt: number;
   resolve: (o: PublicCanvasObject) => void;
   reject: (e: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -30,9 +32,7 @@ export function useCanvasRoom() {
     );
   const publish = () =>
     setObjects(
-      [...rows.current.values()].sort(
-        (a, b) => a.revision - b.revision || a.id.localeCompare(b.id),
-      ),
+      projectPendingPaint(rows.current.values(), pending.current.values()),
     );
   const put = (object: PublicCanvasObject) => {
     const old = rows.current.get(object.id);
@@ -102,7 +102,6 @@ export function useCanvasRoom() {
             currentBoard.current = incoming.board;
             setBoard(incoming.board);
             incoming = undefined;
-            publish();
             if (
               !currentBoard.current.settings.enabled ||
               currentBoard.current.settings.frozen
@@ -129,6 +128,7 @@ export function useCanvasRoom() {
                 pending.current.delete(id);
               } else if (firstSync) ws.send(JSON.stringify(item.command));
             }
+            publish();
             firstSync = false;
           } else if (message.type === 'ack') {
             const item = pending.current.get(message.requestId);
@@ -145,6 +145,7 @@ export function useCanvasRoom() {
               clearTimeout(item.timer);
               pending.current.delete(message.requestId);
               item.reject(new Error(message.code));
+              publish();
             }
             setError(message.code);
             if (
@@ -154,6 +155,7 @@ export function useCanvasRoom() {
               ws.send(JSON.stringify({ type: 'sync' }));
           } else if (message.type === 'presence') setPeople(message.count);
           else if (message.type === 'draft') {
+            if (rows.current.has(message.object.id)) return;
             remote.current.set(message.peerId, {
               object: message.object,
               until: Date.now() + 2200,
@@ -172,6 +174,7 @@ export function useCanvasRoom() {
               item.reject(new Error('CANVAS_CHANGED'));
             }
             pending.current.clear();
+            publish();
           }
           setStatus('offline');
           clearTimeout(stable);
@@ -234,6 +237,8 @@ export function useCanvasRoom() {
       return Promise.reject(new Error('CANVAS_OFFLINE'));
     if (!b.settings.enabled || b.settings.frozen)
       return Promise.reject(new Error('CANVAS_FROZEN'));
+    if (pending.current.size >= 64)
+      return Promise.reject(new Error('RATE_LIMITED'));
     const command = {
       ...input,
       requestId: crypto.randomUUID(),
@@ -242,14 +247,17 @@ export function useCanvasRoom() {
     return new Promise<PublicCanvasObject>((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.current.delete(command.requestId);
+        publish();
         reject(new Error('CANVAS_TIMEOUT'));
       }, 20000);
       pending.current.set(command.requestId, {
         command,
+        submittedAt: Date.now(),
         resolve,
         reject,
         timer,
       });
+      publish();
       ws.send(JSON.stringify(command));
     });
   };

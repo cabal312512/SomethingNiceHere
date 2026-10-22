@@ -299,14 +299,9 @@ export default function Journal({
             </button>
           </div>
         </header>
-        {(!loaded || error || (journalEnabled && !!accountId && !writable)) && (
+        {(error || (loaded && journalEnabled && !!accountId && !writable)) && (
           <div className="j-notice" role={error ? 'alert' : 'status'}>
-            {error ||
-              (!loaded ? (
-                <LoadingState inline kind="journal" label={t.entryLoading} />
-              ) : (
-                t.readonly
-              ))}
+            {error || t.readonly}
             {error && (
               <button
                 onClick={() => {
@@ -436,10 +431,12 @@ export default function Journal({
             </div>
             <div className="j-board-head-actions">
               <span
-                className={`j-save-state ${saved ? 'is-saved' : ''}`}
+                className={`j-save-state ${!loaded ? 'is-loading' : saved ? 'is-saved' : ''}`}
                 role="status"
               >
-                {busy ? (
+                {!loaded ? (
+                  <LoadingState inline kind="journal" label={t.entryLoading} />
+                ) : busy ? (
                   <LoadingState inline kind="journal" label={t.saving} />
                 ) : saved || (!dirty && version !== null) ? (
                   t.saved

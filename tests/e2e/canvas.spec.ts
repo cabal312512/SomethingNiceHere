@@ -15,6 +15,79 @@ async function clickPaper(page: Page, x = 0.4, y = 0.35) {
   await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
 }
 
+test('local ink survives pointer release while server confirmation is delayed and rolls back a rejected stroke', async ({
+  page,
+}) => {
+  let hold = false,
+    rejectNext = false,
+    rejectedId: string | undefined;
+  const held: Array<string | Buffer> = [];
+  let release = () => {};
+  let reject = () => {};
+  await page.routeWebSocket('**/api/canvas/socket', (route) => {
+    const server = route.connectToServer();
+    route.onMessage((message) => {
+      const value = JSON.parse(String(message));
+      if (rejectNext && value.action === 'add') {
+        rejectNext = false;
+        rejectedId = value.requestId;
+        reject = () =>
+          route.send(
+            JSON.stringify({
+              type: 'error',
+              requestId: value.requestId,
+              code: 'CANVAS_FULL',
+            }),
+          );
+      } else server.send(message);
+    });
+    server.onMessage((message) => {
+      if (hold) held.push(message);
+      else route.send(message);
+    });
+    release = () => {
+      hold = false;
+      for (const message of held.splice(0)) route.send(message);
+    };
+  });
+  await enter(page);
+  const canvas = page.locator('.shared-canvas-viewport canvas').first();
+  const image = () =>
+    canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  const stroke = async (y: number) => {
+    const b = (await page.locator('.shared-canvas-viewport').boundingBox())!;
+    await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width * 0.55, b.y + b.height * y + 18, {
+      steps: 8,
+    });
+    await page.mouse.up();
+    await page.mouse.move(b.x - 20, b.y - 20);
+  };
+  const before = await image();
+  hold = true;
+  await stroke(0.35);
+  await expect.poll(image).not.toBe(before);
+  const local = await image();
+  await expect
+    .poll(() => held.some((m) => JSON.parse(String(m)).type === 'ack'))
+    .toBe(true);
+  expect(await image()).toBe(local);
+  release();
+  await expect(
+    page.getByRole('status').filter({ hasText: '已同步' }),
+  ).toHaveText('已同步');
+  expect(await image()).toBe(local);
+  const saved = await image();
+  rejectNext = true;
+  await stroke(0.65);
+  await expect.poll(image).not.toBe(saved);
+  await expect.poll(() => rejectedId).toBeTruthy();
+  reject();
+  await expect(page.getByRole('alert')).toContainText('画布');
+  await expect.poll(image).toBe(saved);
+});
+
 test('a note is placed once, rotates, rejects unsafe text privately and syncs to another visitor', async ({
   page,
   browser,
@@ -342,9 +415,9 @@ test('normal and playful brushes, zoom and reconnection work in the real browser
   ).toBe('solid');
   expect(
     await page
-      .locator('.canvas-connection i')
+      .locator('.canvas-connection .loading-orbit')
       .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe('canvas-connect-spin');
+  ).toBe('loading-orbit');
   await context.setOffline(false);
   await expect(page.locator('.canvas-connection')).toHaveText('已连接', {
     timeout: 20000,

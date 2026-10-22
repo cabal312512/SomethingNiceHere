@@ -1,4 +1,5 @@
 import { LoadingState } from '../../components/LoadingState';
+import { elementPoint } from '../../lib/element-space';
 import { rateLimitText } from '../../lib/rate-limit-copy';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { objectHealth } from '@snh/contracts/entity-attributes';
@@ -569,9 +570,9 @@ export function MemoryCapsule({
     setBusy(true);
     setSaved(false);
     setError('');
+    if (!all) world.current?.beginDraw();
     try {
       await pendingOperation.current?.catch(() => {});
-      if (!all) await flush();
       if (lock.current || requestEpoch !== epoch.current) return;
       lock.current = true;
       const old = record.current!;
@@ -583,6 +584,7 @@ export function MemoryCapsule({
             action: all ? 'reset' : 'draw',
             version: old.version < 0 ? null : old.version,
             offset: new Date().getTimezoneOffset(),
+            ...(!all ? { state: world.current?.capture() ?? old.state } : {}),
           },
           accountId,
         );
@@ -629,6 +631,7 @@ export function MemoryCapsule({
       }
     } finally {
       if (requestEpoch === epoch.current) {
+        world.current?.cancelDraw();
         lock.current = false;
         pendingOperation.current = null;
       }
@@ -702,8 +705,7 @@ export function MemoryCapsule({
     member = picked?.member,
     definition = member ? companionCatalog[member.kind] : null;
   const pointer = (e: PointerEvent) => {
-    const r = host.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return elementPoint(host.current!, e);
   };
   return (
     <FeatureGate
@@ -885,7 +887,7 @@ export function MemoryCapsule({
             ))}
         </div>
         <aside
-          className={`habitat-profile ${definition ? 'has-companion' : ''} ${definition?.rare ? 'is-rare' : ''}`}
+          className={`habitat-profile ${loading ? 'is-loading' : ''} ${definition ? 'has-companion' : ''} ${definition?.rare ? 'is-rare' : ''}`}
           aria-label={t.intro}
           aria-live="polite"
           onPointerDown={(e) => e.stopPropagation()}

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   registerPlazaVisit,
   visitCountKey,
-  currentVisitKey,
   introductoryVisits,
 } from '../../apps/web/src/features/plaza/world/scene-visits';
 import { anotherScene } from '../../apps/web/src/features/plaza/world/scenes';
@@ -17,28 +16,24 @@ function store() {
   };
 }
 describe('introductory homepage visits', () => {
-  it('counts new document visits and keeps reloads in the same visit', () => {
-    const local = store(),
-      session = store();
-    expect(registerPlazaVisit(local, session, false)).toBe(1);
-    expect(registerPlazaVisit(local, session, true)).toBe(1);
-    expect(registerPlazaVisit(local, session, true)).toBe(1);
-    expect(registerPlazaVisit(local, session, false)).toBe(2);
-    expect(local.getItem(visitCountKey)).toBe('2');
+  it('counts reloads and new documents towards the three introductory visits', () => {
+    const local = store();
+    expect(registerPlazaVisit(local)).toBe(1);
+    expect(registerPlazaVisit(local)).toBe(2);
+    expect(registerPlazaVisit(local)).toBe(3);
+    expect(registerPlazaVisit(local)).toBe(4);
+    expect(local.getItem(visitCountKey)).toBe('4');
     expect(introductoryVisits).toBe(3);
   });
-  it('starts a new visit in a new tab even if its session storage was copied', () => {
-    const local = store(),
-      session = store();
-    registerPlazaVisit(local, session, false);
-    expect(registerPlazaVisit(local, session, false)).toBe(2);
+  it('shares the document count across new tabs', () => {
+    const local = store();
+    registerPlazaVisit(local);
+    expect(registerPlazaVisit(local)).toBe(2);
   });
   it('starts at one with corrupt counters or a cleared visit history', () => {
-    const local = store(),
-      session = store();
+    const local = store();
     local.setItem(visitCountKey, 'NaN');
-    session.setItem(currentVisitKey, '50');
-    expect(registerPlazaVisit(local, session, true)).toBe(1);
+    expect(registerPlazaVisit(local)).toBe(1);
   });
   it('switches to a different available scene', () => {
     expect(anotherScene('meadow', () => 0.1)).toBe('beach');

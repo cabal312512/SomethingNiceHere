@@ -11,6 +11,52 @@ const day = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+test('a sealed capsule appears before the delayed draw response and one request saves state and draws', async ({
+  page,
+}) => {
+  await page.goto('/?place=journal');
+  await registerJournalAccount(page);
+  await page.reload();
+  await expect(page.locator('.habitat-crank')).toBeEnabled();
+  let release = () => {},
+    drawRequests = 0,
+    syncBeforeDraw = 0;
+  const confirmed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/journal/habitat/*', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const data = request.postDataJSON();
+      if (data.action === 'draw') {
+        drawRequests++;
+        expect(data.state).toBeTruthy();
+        const response = await route.fetch();
+        await confirmed;
+        await route.fulfill({ response });
+        return;
+      }
+      if (data.action === 'sync' && !drawRequests) syncBeforeDraw++;
+    }
+    await route.continue();
+  });
+  try {
+    await page.locator('.habitat-crank').click({ force: true });
+    await expect(page.locator('.entity-capsule')).toHaveCount(1);
+    await expect(page.locator('.entity-companion')).toHaveCount(0);
+    await page.waitForTimeout(1700);
+    await expect(page.locator('.entity-capsule')).toHaveCount(1);
+    await expect(page.locator('.entity-companion')).toHaveCount(0);
+    expect(drawRequests).toBe(1);
+    expect(syncBeforeDraw).toBe(0);
+    release();
+    await expect(page.locator('.entity-companion')).toHaveCount(1);
+    await expect(page.locator('.entity-capsule')).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
 test('the single homepage return button sits inside the top-left small-feature card', async ({
   page,
 }) => {

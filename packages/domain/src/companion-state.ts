@@ -87,8 +87,13 @@ export function changeHabitat(
   if (input.action === 'reset') return emptyHabitat();
   if (input.action === 'sync') return synchronized(previous, input);
   const state =
-    input.action === 'break-machine'
-      ? synchronized(previous, input)
+    input.action === 'break-machine' || (input.action === 'draw' && input.state)
+      ? synchronized(
+          previous,
+          input.action === 'break-machine'
+            ? input
+            : { ...input, action: 'sync', state: input.state! },
+        )
       : normalizeHabitatState(previous);
   if (input.action === 'break-machine' && state.machine!.hp !== 0)
     throw new DomainError('INVALID_INPUT', 400);

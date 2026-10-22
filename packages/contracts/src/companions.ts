@@ -344,6 +344,7 @@ export const habitatActionSchema = z.discriminatedUnion('action', [
       action: z.literal('draw'),
       version: z.number().int().nonnegative().nullable(),
       offset: z.number().int().min(-840).max(840),
+      state: habitatStateSchema.optional(),
     })
     .strict(),
   z

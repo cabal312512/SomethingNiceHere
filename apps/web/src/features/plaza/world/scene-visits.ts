@@ -2,7 +2,6 @@ import type { CoreScene } from './scenes';
 
 export const introductoryVisits = 3;
 export const visitCountKey = 'snh:plaza-visits:v1';
-export const currentVisitKey = 'snh:plaza-current-visit:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function positiveInteger(value: string | null) {
@@ -10,36 +9,29 @@ function positiveInteger(value: string | null) {
   return Number.isSafeInteger(number) && number > 0 ? number : 0;
 }
 
-/** A document navigation starts a visit; reload reuses this tab's visit. */
-export function registerPlazaVisit(
-  local: Store,
-  session: Store,
-  reload: boolean,
-) {
+/** Count each loaded document, including reloads. The module-level visit below
+ * keeps SPA navigation and scene resets inside that same document. */
+export function registerPlazaVisit(local: Store) {
   const count = positiveInteger(local.getItem(visitCountKey));
-  const previous = positiveInteger(session.getItem(currentVisitKey));
-  if (reload && previous && previous <= count) return previous;
   const next = Math.min(count + 1, Number.MAX_SAFE_INTEGER);
   local.setItem(visitCountKey, String(next));
-  session.setItem(currentVisitKey, String(next));
   return next;
 }
 
 let documentVisit: number | undefined;
+let documentEntries = 0;
 export function initialPlazaScene(): CoreScene | undefined {
   if (documentVisit === undefined) {
     try {
-      const navigation = performance.getEntriesByType('navigation')[0] as
-        PerformanceNavigationTiming | undefined;
-      documentVisit = registerPlazaVisit(
-        localStorage,
-        sessionStorage,
-        navigation?.type === 'reload',
-      );
+      documentVisit = registerPlazaVisit(localStorage);
     } catch {
       // Storage restrictions still allow the introductory scene and manual switching.
       documentVisit = 1;
     }
   }
-  return documentVisit <= introductoryVisits ? 'meadow' : undefined;
+  const firstEntry = documentEntries++ === 0;
+  return documentVisit < introductoryVisits ||
+    (documentVisit === introductoryVisits && firstEntry)
+    ? 'meadow'
+    : undefined;
 }

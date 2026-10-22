@@ -10,6 +10,7 @@ export function EmptyState({ state }: { state: DiscoveryState }) {
   if (state.busy)
     return (
       <LoadingState
+        className="experience-loading"
         kind={
           state.query.kind === 'letter'
             ? 'story'

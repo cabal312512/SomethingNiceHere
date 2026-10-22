@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { elementPoint, elementDisplayScale } from '../../lib/element-space';
 import {
   canvasWidth,
   canvasHeight,
@@ -129,8 +130,8 @@ export function CanvasStage({
     ];
   };
   const point = (e: PointerEvent): [number, number] => {
-    const box = host.current!.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
+    const p = elementPoint(host.current!, e);
+    return [p.x, p.y];
   };
   const hit = (p: [number, number]) =>
     [...objects].reverse().find((o) => {
@@ -143,7 +144,8 @@ export function CanvasStage({
       );
     });
   useEffect(() => {
-    const ratio = Math.min(devicePixelRatio || 1, 2),
+    const ratio =
+        Math.min(devicePixelRatio || 1, 2) * elementDisplayScale(host.current!),
       canvas = base.current!,
       ctx = canvas.getContext('2d')!;
     canvas.width = dimensions.width * ratio;
@@ -183,7 +185,8 @@ export function CanvasStage({
     );
   }, [objects, view, dimensions, selected, moving?.id]);
   useEffect(() => {
-    const ratio = Math.min(devicePixelRatio || 1, 2),
+    const ratio =
+        Math.min(devicePixelRatio || 1, 2) * elementDisplayScale(host.current!),
       canvas = overlay.current!,
       ctx = canvas.getContext('2d')!;
     canvas.width = dimensions.width * ratio;
@@ -226,10 +229,10 @@ export function CanvasStage({
     const node = host.current!,
       wheel = (e: WheelEvent) => {
         e.preventDefault();
-        const box = node.getBoundingClientRect();
+        const p = elementPoint(node, e);
         zoom(Math.exp(-Math.max(-80, Math.min(80, e.deltaY)) * 0.008), [
-          e.clientX - box.left,
-          e.clientY - box.top,
+          p.x,
+          p.y,
         ]);
       };
     node.addEventListener('wheel', wheel, { passive: false });

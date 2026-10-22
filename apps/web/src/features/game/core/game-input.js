@@ -11,9 +11,9 @@ export function bindGameInput(game) {
   const point = (e) => {
     const r = c.getBoundingClientRect();
     return {
-      x: clamp(e.clientX - r.left, 5, game.W - 5),
+      x: clamp(((e.clientX - r.left) / r.width) * game.W, 5, game.W - 5),
       y: clamp(
-        e.clientY - r.top,
+        ((e.clientY - r.top) / r.height) * game.H,
         game.world.ceiling,
         game.H - game.world.floorInset - 2,
       ),

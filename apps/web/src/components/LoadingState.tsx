@@ -205,22 +205,63 @@ export function LoadingState({
   kind = 'sky',
   inline = false,
   compact = false,
+  className = '',
 }: {
   label: string;
   kind?: LoadingKind;
   inline?: boolean;
   compact?: boolean;
+  className?: string;
 }) {
   const Tag = inline ? 'span' : 'div';
   return (
     <Tag
-      className={`loading-state${inline ? ' loading-inline' : ''}${compact ? ' loading-compact' : ''}`}
+      className={`loading-state${inline ? ' loading-inline' : ''}${compact ? ' loading-compact' : ''}${className ? ` ${className}` : ''}`}
       role="status"
     >
-      <LoadingMark kind={kind} />
+      {inline ? (
+        <svg
+          className="loading-inline-mark"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="9"
+            stroke="currentColor"
+            strokeOpacity=".18"
+            strokeWidth="1.4"
+          />
+          <g className="loading-inline-orbit">
+            <path
+              d="M4.2 7.5a9 9 0 0 1 14.2-2"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <circle
+              cx="19.8"
+              cy="16.5"
+              r="1.7"
+              fill="#e4c77d"
+              stroke="#fff8df"
+              strokeWidth=".6"
+            />
+          </g>
+          <path
+            d="m12 7.8 1.1 3.1 3.1 1.1-3.1 1.1-1.1 3.1-1.1-3.1-3.1-1.1 3.1-1.1Z"
+            fill="currentColor"
+            opacity=".7"
+          />
+        </svg>
+      ) : (
+        <LoadingMark kind={kind} />
+      )}
       {label && (
         <span className="loading-caption">
-          {label.replace(/[.…]+$/u, '')}
+          <span className="loading-label">{label.replace(/[.…]+$/u, '')}</span>
           <span className="loading-dots" aria-hidden="true">
             <i />
             <i />

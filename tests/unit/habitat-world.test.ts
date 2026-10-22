@@ -76,6 +76,79 @@ describe('companion scene physics', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it('shows a sealed capsule immediately, waits for the real result and opens that same shell', () => {
+    const initial = emptyHabitat();
+    world.load(initial);
+    world.beginDraw();
+    advance(2000);
+    expect(entities.filter((e) => e.type === 'capsule')).toHaveLength(1);
+    expect(entities.filter((e) => e.type === 'companion')).toHaveLength(0);
+    expect(world.capture()!.draws).toBe(0);
+    const confirmed = changeHabitat(
+      initial,
+      { action: 'draw', version: null, offset: 0, state: world.capture()! },
+      () => 0.5,
+    );
+    world.load(
+      confirmed,
+      confirmed.members.map((m) => m.id),
+    );
+    world.hatch(confirmed.members);
+    advance(300);
+    expect(entities.filter((e) => e.type === 'capsule')).toHaveLength(0);
+    expect(
+      entities.filter((e) => e.type === 'companion').map((e) => e.member!.id),
+    ).toEqual([confirmed.members[0]!.id]);
+  });
+  it('cancels an unconfirmed shell without spending a draw or creating a companion', () => {
+    world.load(emptyHabitat());
+    world.beginDraw();
+    advance(200);
+    world.cancelDraw();
+    advance(1700);
+    expect(
+      entities.some((e) => e.type === 'capsule' || e.type === 'companion'),
+    ).toBe(false);
+    expect(world.capture()!.draws).toBe(0);
+  });
+  it('saves physical state and draws atomically without allowing invented members or healing', () => {
+    const old = changeHabitat(
+      emptyHabitat(),
+      { action: 'draw', version: null, offset: 0 },
+      () => 0,
+    );
+    old.members[0]!.hp -= 20;
+    const snapshot = structuredClone(old);
+    snapshot.machine!.x = 310;
+    snapshot.members[0]!.hp -= 5;
+    const next = changeHabitat(
+      old,
+      { action: 'draw', version: 0, offset: 0, state: snapshot },
+      () => 0.5,
+    );
+    expect(next.machine!.x).toBe(310);
+    expect(next.members).toHaveLength(2);
+    expect(next.members[0]!.hp).toBe(old.members[0]!.hp - 5);
+    const invalid = structuredClone(snapshot);
+    invalid.members[0]!.hp += 100;
+    expect(() =>
+      changeHabitat(old, {
+        action: 'draw',
+        version: 0,
+        offset: 0,
+        state: invalid,
+      }),
+    ).toThrow();
+    invalid.members.push(next.members[1]!);
+    expect(() =>
+      changeHabitat(old, {
+        action: 'draw',
+        version: 0,
+        offset: 0,
+        state: invalid,
+      }),
+    ).toThrow();
+  });
   it('draws the rarer calculator, preserves it in saved state and keeps its normal hovering behavior', () => {
     let calculators = 0,
       sprouts = 0;

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-test('the first three visits use the picnic, reload does not count, and manual scene switching stays available', async ({
+test('the first three document visits include reloads, and manual scene switching stays available', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -14,6 +14,9 @@ test('the first three visits use the picnic, reload does not count, and manual s
   await expect(world).toHaveAttribute('data-scene', 'meadow');
   const change = world.getByRole('button', { name: '随机切换场景' });
   expect(await change.innerText()).toBe('');
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
   await change.click();
   await expect(world).toHaveAttribute('data-scene', 'beach');
   await expect(world.locator('[data-core-id="castle"]')).toBeVisible();
@@ -21,8 +24,8 @@ test('the first three visits use the picnic, reload does not count, and manual s
   await expect(world).toHaveAttribute('data-scene', 'meadow');
   expect(
     await page.evaluate(() => localStorage.getItem('snh:plaza-visits:v1')),
-  ).toBe('1');
-  for (let visit = 2; visit <= 4; visit++) {
+  ).toBe('2');
+  for (let visit = 3; visit <= 4; visit++) {
     await page.goto('/?place=plaza');
     await expect(world).toHaveAttribute(
       'data-scene',
@@ -32,9 +35,19 @@ test('the first three visits use the picnic, reload does not count, and manual s
       await page.evaluate(() => localStorage.getItem('snh:plaza-visits:v1')),
     ).toBe(String(visit));
   }
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
   await change.click();
   await expect(world).toHaveAttribute('data-scene', 'meadow');
   await expect(world.locator('[data-core-id="mill"]')).toBeVisible();
+  await page.locator('.plaza-small .plaza-text-button').click();
+  await expect(page.locator('.small-return')).toBeVisible();
+  await page.locator('.small-return').click();
+  await expect(world).toHaveAttribute('data-scene', 'beach');
+  expect(
+    await page.evaluate(() => localStorage.getItem('snh:plaza-visits:v1')),
+  ).toBe('4');
   await page.screenshot({ path: '.cache/previews/core-scene-switch.png' });
   expect(errors).toEqual([]);
 });

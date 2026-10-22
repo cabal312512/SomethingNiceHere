@@ -53,6 +53,17 @@
   font-size: 0.875rem;
   color: #315d76;
 }
+.loading-state.experience-loading {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+.is-fetching:has(> .experience-loading) {
+  opacity: 1;
+}
+.is-fetching:has(> .experience-loading)::after {
+  display: none;
+}
 .waiting-orb {
   display: grid;
   place-items: center;

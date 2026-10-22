@@ -62,6 +62,7 @@ export function CoreWorld({
     pointer = useRef<number | null>(null);
   const [round, setRound] = useState(0);
   const paused = useRef(suspended);
+  const entered = useRef(false);
   paused.current = suspended;
   const [view, setView] = useState<{
     items: CoreEntity[];
@@ -74,6 +75,20 @@ export function CoreWorld({
   localeRef.current = locale;
   useLayoutEffect(() => {
     if (!host.current || !canvas.current) return;
+    if (!entered.current) {
+      entered.current = true;
+      const introductoryScene = initialPlazaScene();
+      if (introductoryScene === undefined) {
+        const previous =
+          memory.current.snapshot?.scene ?? memory.current.selectedScene;
+        memory.current = {
+          generation: memory.current.generation + 1,
+          selectedScene: previous ? anotherScene(previous) : undefined,
+        };
+      } else if (!memory.current.snapshot) {
+        memory.current.selectedScene = introductoryScene;
+      }
+    }
     const generation = memory.current.generation;
     const engine = new World(
       host.current,
@@ -84,7 +99,7 @@ export function CoreWorld({
       },
       localeRef.current,
       memory.current.snapshot,
-      memory.current.selectedScene ?? initialPlazaScene(),
+      memory.current.selectedScene,
     );
     engine.paused = paused.current;
     world.current = engine;

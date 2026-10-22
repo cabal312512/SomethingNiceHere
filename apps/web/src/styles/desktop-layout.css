@@ -1,0 +1,56 @@
+/* A bounded design surface. Canvas runtimes map display pixels to logical units. */
+:root {
+  --desktop-scale: 1;
+}
+:root[data-desktop-layout='expanded'] .world {
+  grid-template-rows: calc(96px * var(--desktop-scale)) minmax(0, 1fr);
+  height: var(--desktop-frame-height);
+  top: calc((100dvh - var(--desktop-frame-height)) / 2);
+}
+:root[data-desktop-layout='expanded'] .site-header {
+  zoom: var(--desktop-scale);
+  width: 100%;
+  height: 96px;
+  max-width: calc(var(--desktop-frame-width) / var(--desktop-scale) + 80px);
+  padding-inline: 53px;
+}
+:root[data-desktop-layout='expanded'] .garden {
+  zoom: var(--desktop-scale);
+  width: 100%;
+  height: 100%;
+  max-width: calc(var(--desktop-frame-width) / var(--desktop-scale));
+  padding: 24px 32px 44px;
+}
+:root[data-desktop-layout='expanded'] .garden.game-stage {
+  padding: 0;
+}
+:root[data-desktop-layout='expanded'] .plaza-grid {
+  gap: 20px;
+}
+/* One navigation footprint; each arrow retains its original glass material. */
+:root[data-desktop-layout='expanded']
+  .plaza-stage
+  :is(
+    .plaza-round-arrow,
+    .plaza-text-button,
+    .canvas-entry-arrow,
+    .game-entry-arrow
+  ) {
+  width: 31px;
+  height: 29px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+:root[data-desktop-layout='expanded']
+  .plaza-stage
+  :is(
+    .plaza-round-arrow,
+    .plaza-text-button,
+    .canvas-entry-arrow,
+    .game-entry-arrow
+  )
+  svg {
+  width: 16px;
+  height: 16px;
+}

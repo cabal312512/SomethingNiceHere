@@ -1,3 +1,4 @@
+import { desktopPresentationScale } from '../../../lib/desktop-layout';
 import {
   paintStyle,
   paintData,
@@ -359,7 +360,9 @@ export class CoreWorld {
     this.world.ceiling = this.scene === 'cloud-room' ? 16 : 0;
     this.world.bounds[3]!.y = this.world.ceiling - 50;
     this.world.bounds[3]!.sync();
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const dpr =
+      Math.min(2, globalThis.devicePixelRatio || 1) *
+      desktopPresentationScale();
     this.canvas.width = Math.max(1, Math.round(this.host.clientWidth * dpr));
     this.canvas.height = Math.max(1, Math.round(this.host.clientHeight * dpr));
     this.context?.setTransform(this.scale * dpr, 0, 0, this.scale * dpr, 0, 0);
@@ -798,8 +801,8 @@ export class CoreWorld {
   private viewportPoint(item: Item) {
     const rect = this.host.getBoundingClientRect();
     return {
-      x: rect.left + item.body.x * this.scale,
-      y: rect.top + item.body.y * this.scale,
+      x: rect.left + item.body.x * (rect.width / 1000),
+      y: rect.top + item.body.y * (rect.width / 1000),
     };
   }
   leaveSprout() {

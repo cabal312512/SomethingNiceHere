@@ -10,6 +10,7 @@ import { EntityDamage } from '../../entities/damage';
 import { EntityBudget } from './entity-budget.js';
 import { toyPartCounts } from './toy-kits.js';
 import { resizeScene } from './scene-viewport.js';
+import { desktopPresentationScale } from '../../../lib/desktop-layout';
 import * as sceneInteractions from './scene-interactions.js';
 import * as specialToys from './special-toys.js';
 import * as toyScenes from './toy-scenes.js';
@@ -165,7 +166,8 @@ class Game {
     // Canvas 的 CSS 尺寸不包含场景外框，保持物理坐标与触摸坐标一致。
     const r = this.canvas.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
-    const dpr = Math.min(
+    const presentation = desktopPresentationScale();
+    const pixelRatio = Math.min(
       window.devicePixelRatio || 1,
       this.settings.profile === 'entry'
         ? this.profile.maxPixelRatio
@@ -173,18 +175,19 @@ class Game {
           ? 1.25
           : this.profile.maxPixelRatio,
     );
-    // ResizeObserver also fires on mount; don't clear and redraw an unchanged canvas.
+    const dpr = pixelRatio * presentation;
+    // The bitmap uses real display pixels; simulation and DOM actors use logical units.
     if (
       this.renderer &&
-      this.canvas.width === Math.round(r.width * dpr) &&
-      this.canvas.height === Math.round(r.height * dpr) &&
+      this.canvas.width === Math.round(r.width * pixelRatio) &&
+      this.canvas.height === Math.round(r.height * pixelRatio) &&
       this.dpr === dpr
     )
       return;
     const oldW = this.W,
       oldH = this.H;
-    this.W = r.width;
-    this.H = r.height;
+    this.W = r.width / presentation;
+    this.H = r.height / presentation;
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
     this.dpr = dpr;

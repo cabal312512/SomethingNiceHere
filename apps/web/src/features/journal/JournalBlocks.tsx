@@ -6,6 +6,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { Physics, type Body, type World } from '../game/core/physics.js';
+import { elementPoint, elementSize } from '../../lib/element-space';
 import type { JournalData } from '@snh/contracts/journal';
 export type JournalBlocks = NonNullable<JournalData['blocks']>;
 function BlockExpression({ mood }: { mood: JournalData['mood'] }) {
@@ -210,7 +211,7 @@ export function JournalBlockLayer({
   spec.current = blocks;
   activeRef.current = active && !disabled;
   function capture() {
-    const r = layer.current?.getBoundingClientRect();
+    const r = layer.current ? elementSize(layer.current) : undefined;
     if (!r?.width || !r.height) return spec.current;
     return spec.current.map((s) => {
       const b = bodies.current.get(s.id);
@@ -274,7 +275,7 @@ export function JournalBlockLayer({
       frame.current = requestAnimationFrame(tick);
   }
   function rebuild() {
-    const r = layer.current?.getBoundingClientRect();
+    const r = layer.current ? elementSize(layer.current) : undefined;
     if (!r?.width || !r.height) return;
     const w = new Physics.World(r.width, r.height);
     w.gravity = 420;
@@ -409,12 +410,10 @@ export function JournalBlockLayer({
     if (!activeRef.current || drag.current || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    const b = bodies.current.get(id),
-      r = layer.current!.getBoundingClientRect();
+    const b = bodies.current.get(id);
     if (!b) return;
     grab.current();
-    const x = e.clientX - r.left,
-      y = e.clientY - r.top;
+    const { x, y } = elementPoint(layer.current!, e);
     drag.current = {
       id,
       dx: x - b.x,
@@ -438,9 +437,10 @@ export function JournalBlockLayer({
     if (!d) return;
     e.stopPropagation();
     const b = bodies.current.get(d.id)!,
-      r = layer.current!.getBoundingClientRect(),
-      x = Math.max(25, Math.min(r.width - 25, e.clientX - r.left - d.dx)),
-      y = Math.max(45, Math.min(r.height - 25, e.clientY - r.top - d.dy)),
+      r = elementSize(layer.current!),
+      point = elementPoint(layer.current!, e),
+      x = Math.max(25, Math.min(r.width - 25, point.x - d.dx)),
+      y = Math.max(45, Math.min(r.height - 25, point.y - d.dy)),
       now = performance.now(),
       dt = Math.max(0.008, (now - d.time) / 1000);
     d.vx = Math.max(-450, Math.min(450, (x - b.x) / dt));
