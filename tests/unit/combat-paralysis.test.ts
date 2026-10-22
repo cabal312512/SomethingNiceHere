@@ -194,18 +194,16 @@ describe('shared paralysis control and interruption', () => {
     leaf.body.vx = 100;
     leaf.body.vy = -100;
     const now = world.time;
-    expect(
-      world.encounter!.combat.paralyze(
-        {
-          ...leaf.body,
-          kind: leaf.kind,
-          id: leaf.kind,
-          size: leaf.size,
-          team: 0,
-        },
-        now,
-      ),
-    ).toBe(true);
+    const sample = {
+      ...leaf.body,
+      kind: leaf.kind,
+      id: leaf.kind,
+      size: leaf.size,
+      team: 0,
+    };
+    expect(world.encounter!.combat.paralyze(sample, now)).toBe(true);
+    // Direct skill injection bypasses the session's normal sample-to-body commit.
+    Object.assign(leaf.body, { vx: sample.vx, vy: sample.vy });
     advance(800);
     expect(leaf.body.y).toBeGreaterThan(280);
     expect(leaf.expression).toBe('hurt');

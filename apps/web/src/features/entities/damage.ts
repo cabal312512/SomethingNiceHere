@@ -109,8 +109,11 @@ export class EntityDamage {
     // Disabling numerical settlement is an explicit authored-performance mode.
     if (!this.enabled) return presentationDamage;
     const entry = this.members.get(id);
-    if (!entry || entry.life.hp <= 0 || this.statuses.isInvulnerable(id, now))
+    if (!entry || entry.life.hp <= 0 || this.statuses.blocksHit(id, now))
       return blockedDamage;
+    // A scene may protect HP while preserving the shared hit/buff/impulse path.
+    // Full immunity from any other source still wins above (including real shields).
+    if (this.statuses.isInvulnerable(id, now)) return presentationDamage;
     const base =
       packet.amount ??
       skillDamage[packet.kind as keyof typeof skillDamage] ??

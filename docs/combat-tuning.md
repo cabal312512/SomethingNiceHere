@@ -19,7 +19,7 @@
 | 小电 | calculator |              6000 |          0.5 |
 
 - 修改 `companionAttributes` 即可；`companionCatalog.hp` 和原战斗模块只是读取／转导这份配置，不再保存第二套数值。
-- `sceneProtection` 定义主页、扭蛋、框外遭遇中小叶的默认无敌来源；小游戏框内不授予。无敌是角色实例的保护状态，不是超高血量或防御为零。
+- `sceneProtection` 定义主页、扭蛋、框外遭遇中小叶的默认无敌来源；小游戏框内不授予。保护状态属于角色实例，不是超高血量或防御为零。页面外小叶的 page-resident／page-encounter 使用 grantHealthProtection：保留血量，接受命中反馈、击退与 Buff；普通无敌、绿盾及棱镜仍完全阻挡，任何完整免疫来源优先。
 - 血量属实例：扭蛋保存、小游戏换场景重生、页面战斗本地死亡，互不污染。
 
 ## 动态防御与 Buff

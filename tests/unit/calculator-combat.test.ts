@@ -22,6 +22,67 @@ const actor = (
 ): Combatant => ({ kind, id, x, y: 250, size: 50, vx: 0, vy: 0, team });
 const bounds = { width: 1200, height: 800 };
 describe('calculator combat policies', () => {
+  it('keeps page leaf HP protected while ordinary and scan bullets produce real hit feedback, unless a shield blocks them', () => {
+    for (const mode of ['home', 'shared'] as const)
+      for (const attack of ['electric-burst', 'scan'] as const)
+        for (const shield of ['none', 'verdant', 'prism'] as const) {
+          const world = new PageCompanionWorld(() => 0.3, mode, 'solo-visitor');
+          world.resize(1200, 800, []);
+          if (mode === 'home') world.enterHome({ x: 400, y: 200 });
+          for (let now = 0; now < 2600; now += 16) world.step(0.016);
+          expect(world.spawnCalculator(true)).toBe(true);
+          for (let now = 0; now < 1200; now += 16) world.step(0.016);
+          const vitality = world.encounter!.vitality;
+          world.encounter!.combat.shields.clear();
+          world.encounter!.combat.prisms.clear();
+          const combat = new CompanionCombat(vitality);
+          const leaf = actor('sprout', 400, 0),
+            calc = actor('calculator', 100, 1);
+          const start = world.time;
+          const hp = vitality.get('sprout')!.hp;
+          expect(vitality.statuses.isInvulnerable('sprout', start)).toBe(true);
+          expect(vitality.statuses.blocksHit('sprout', start)).toBe(false);
+          if (shield === 'verdant') combat.shields.grant(leaf, leaf, start);
+          if (shield === 'prism') combat.prisms.grant(leaf, start);
+          const unit = combat.calculators.unit(calc);
+          unit.angle = 0;
+          if (attack === 'electric-burst')
+            combat.calculators.burst(calc, leaf, start);
+          else {
+            unit.scan = {
+              start,
+              end: start + 3000,
+              lock: 'sprout',
+              lockedAt: start,
+            };
+            unit.nextShot = start;
+          }
+          let flash = false,
+            hurt = false,
+            impact = false,
+            pushed = false;
+          for (let age = 0; age < 800; age += 8) {
+            const now = start + age;
+            combat.step(0.008, now, [leaf, calc], [], () => 0.9, bounds);
+            flash ||= combat.flashUntil('sprout') > now;
+            hurt ||= combat.feedback('sprout', now) === 'hurt';
+            impact ||= unit.bolts.impacts.some(
+              (hit) => hit.entity === 'sprout',
+            );
+            pushed ||= !!combat.takeImpulse('sprout');
+          }
+          expect(
+            vitality.get('sprout')!.hp,
+            `${mode}/${attack}/${shield}`,
+          ).toBe(hp);
+          expect(flash).toBe(shield === 'none');
+          expect(hurt).toBe(shield === 'none');
+          expect(impact).toBe(shield === 'none');
+          expect(pushed).toBe(shield === 'none' && attack === 'scan');
+          combat.stop();
+          world.dispose();
+        }
+  });
   it('keeps ordinary and rapid shots alive across a wide viewport without evicting earlier bullets', () => {
     for (const rapid of [false, true]) {
       const combat = new CompanionCombat(),

@@ -27,6 +27,45 @@ const actor = (
   team: number,
 ): Combatant => ({ kind, id: kind, x, y: 200, size: 50, vx: 0, vy: 0, team });
 describe('one entity damage authority', () => {
+  it('accepts scene-protected health hits while full immunity wins, then expires and clears each source independently', () => {
+    const d = new EntityDamage();
+    d.bind('actor', { hp: 100 }, { maxHp: 100 });
+    d.statuses.grantHealthProtection('actor', 'scene', 1000);
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 100)).toEqual({
+      accepted: true,
+      damage: 0,
+      mode: 'presentation',
+    });
+    d.statuses.grantInvulnerability('actor', 'shield', 300);
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 299).accepted).toBe(
+      false,
+    );
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 300).accepted).toBe(
+      true,
+    );
+    d.statuses.grantInvulnerability('actor', 'story');
+    d.statuses.revokeInvulnerability('actor', 'shield');
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 400).accepted).toBe(
+      false,
+    );
+    d.statuses.revokeInvulnerability('actor', 'story');
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 400).mode).toBe(
+      'presentation',
+    );
+    expect(d.get('actor')!.hp).toBe(100);
+    d.step(1000);
+    expect(d.settle('actor', { kind: 'laser', amount: 20 }, 1000).damage).toBe(
+      20,
+    );
+    d.statuses.grantHealthProtection('actor', 'scene');
+    d.forget('actor');
+    expect(d.statuses.isInvulnerable('actor', 1001)).toBe(false);
+    d.bind('actor', { hp: 0 }, { maxHp: 100 });
+    d.statuses.grantHealthProtection('actor', 'scene');
+    expect(
+      d.settle('actor', { kind: 'laser', amount: 20 }, 1001).accepted,
+    ).toBe(false);
+  });
   it('distinguishes blocked hits, accumulated fractional damage, and authored presentation', () => {
     const d = new EntityDamage();
     d.bind('integer', { hp: 100 }, { maxHp: 100, integral: true });

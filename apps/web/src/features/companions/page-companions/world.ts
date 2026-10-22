@@ -238,7 +238,7 @@ export class PageCompanionWorld {
     }));
     for (const a of this.actors) this.vitality.ensure(a.kind, a.kind);
     if (mode !== 'shared')
-      this.vitality.statuses.grantInvulnerability('sprout', 'page-resident');
+      this.vitality.statuses.grantHealthProtection('sprout', 'page-resident');
     const ensemble: readonly CompanionKind[] = pageEventCasts[event];
     this.performanceActors = this.actors.filter((a) =>
       ensemble.includes(a.kind),
@@ -500,7 +500,7 @@ export class PageCompanionWorld {
     this.encounter?.resetCohort(this.actors);
     this.contacts.clear();
     for (const a of this.actors) this.vitality.ensure(a.kind, a.kind);
-    this.vitality.statuses.grantInvulnerability('sprout', 'page-resident');
+    this.vitality.statuses.grantHealthProtection('sprout', 'page-resident');
     this.particles.length = 0;
     this.locateInside = locateInside;
     this.transferFollowers = [];

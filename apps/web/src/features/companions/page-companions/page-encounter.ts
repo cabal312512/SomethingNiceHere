@@ -307,7 +307,7 @@ export class PageEncounter {
       )
         this.groundActors.add(a.kind);
     const samples = present.map((a) => this.sample(a));
-    this.vitality.statuses.grantInvulnerability('sprout', 'page-encounter');
+    this.vitality.statuses.grantHealthProtection('sprout', 'page-encounter');
     this.session.step(
       samples,
       f.time,
