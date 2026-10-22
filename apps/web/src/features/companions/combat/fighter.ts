@@ -2,12 +2,18 @@ import type { CompanionCombat } from '../companion-combat';
 import type { CompanionParticle } from '../companion-particle';
 import { advanceCombatMotion, viewportContact } from './movement';
 import { SproutEvasion } from './sprout-evasion';
+import { advanceParalyzedMotion, paralysisAngle } from './paralysis-motion';
 import { canCompanionAttack } from './battle-attributes';
+import {
+  starNetAttributes,
+  calculatorPulseAttributes,
+} from '@snh/contracts/entity-attributes';
 import {
   clamp,
   combatId,
   canAcquire,
   combatKnockback,
+  combatCooldowns,
   type Combatant,
   type CombatKind,
   type CombatPoint,
@@ -59,6 +65,8 @@ export class CombatFighter {
   private dodge: CombatPoint = { x: 0, y: 0 };
   private side = 1;
   private nextCometUltimate: 'nova' | 'crossfire';
+  private netNext = false;
+  private nextSproutUltimate: 'meteorstorm' | 'starstorm' = 'meteorstorm';
   private impulse: CombatPoint = { x: 0, y: 0 };
   private evasion?: SproutEvasion;
   private departure?: {
@@ -96,20 +104,38 @@ export class CombatFighter {
     space: BattleSpace,
     particles?: CompanionParticle[],
   ) {
-    if (
-      space.held === combatId(self) ||
-      space.externallyMoved?.has(combatId(self))
-    )
+    if (space.held === combatId(self)) return;
+    const id = combatId(self);
+    if (combat.isParalyzed(id, now)) {
+      this.mode = 'casting';
+      this.impulse.x = this.impulse.y = 0;
+      this.departure = undefined;
+      const received = combat.takeImpulse(id);
+      if (received) {
+        self.vx += received.x;
+        self.vy += received.y;
+      }
+      advanceParalyzedMotion(self, dt, space);
       return;
+    }
+    if (space.externallyMoved?.has(id)) return;
     const target = this.enemy(self, actors);
     if (!target) return;
-    const id = combatId(self),
-      received = combat.takeImpulse(id);
+    const received = combat.takeImpulse(id);
     if (received) {
       this.impulse.x += received.x;
       this.impulse.y += received.y;
     }
     if (combat.isProtected(id, now)) this.impulse.x = this.impulse.y = 0;
+    if (combat.meteors.charging(id, now) || combat.starNets.placing(id, now)) {
+      this.mode = 'casting';
+      self.vx = self.vy = this.impulse.x = this.impulse.y = 0;
+      return;
+    }
+    if (combat.infernos.move(self, actors, now, dt, space, this.impulse)) {
+      this.mode = 'striking';
+      return;
+    }
     if (combat.calculators.units.get(id)?.fault.active(now)) {
       self.vy += 680 * dt;
       advanceCombatMotion(self, this.impulse, dt, space);
@@ -126,7 +152,12 @@ export class CombatFighter {
       }
       return;
     }
-    this.mode = combat.isCasting(id, now) ? 'casting' : 'pursue';
+    this.mode =
+      combat.isCasting(id, now) &&
+      !combat.meteors.released(id, now) &&
+      !combat.starNets.has(id, now)
+        ? 'casting'
+        : 'pursue';
     if (
       particles &&
       this.mode !== 'casting' &&
@@ -250,6 +281,7 @@ export class CombatFighter {
     combat: CompanionCombat,
     now: number,
   ) {
+    if (combat.isParalyzed(combatId(self), now)) return;
     if (!canCompanionAttack(this.kind)) return;
     if (now < this.nextThink) return;
     const profile = this.profile;
@@ -260,10 +292,21 @@ export class CombatFighter {
     if (this.kind === 'calculator') {
       const unit = combat.calculators.unit(self);
       if (unit.fault.active(now)) return;
+      const pulse =
+        !self.decoyOf &&
+        now >= this.nextMajor &&
+        combat.ready('pulse', now, combatId(self)) &&
+        this.random() < calculatorPulseAttributes.chance;
       if (
         !self.decoyOf &&
         now >= this.nextMajor &&
-        combat.request('replicas', self, self, now, this.random)
+        combat.request(
+          pulse ? 'pulse' : 'replicas',
+          self,
+          pulse ? target : self,
+          now,
+          this.random,
+        )
       ) {
         this.nextMajor = now + 21000 + this.random() * 5000;
         return;
@@ -275,13 +318,33 @@ export class CombatFighter {
       combat.request('electric-burst', self, target, now);
       return;
     }
+    if (
+      this.kind === 'ember' &&
+      now >= this.nextMajor &&
+      combat.request('inferno', self, target, now)
+    ) {
+      this.nextMajor = now + combatCooldowns.inferno + this.random() * 4500;
+      return;
+    }
     if (now >= this.nextMajor && this.kind !== 'ember') {
       const action =
-        this.kind === 'sprout' ? 'starstorm' : this.nextCometUltimate;
+        this.kind === 'sprout'
+          ? this.nextSproutUltimate
+          : this.netNext &&
+              combat.ready('starnet', now, combatId(self)) &&
+              this.random() < starNetAttributes.chance
+            ? 'starnet'
+            : this.nextCometUltimate;
       if (combat.request(action, self, target, now, this.random)) {
         this.nextMajor = now + 11500 + this.random() * 6500;
-        if (this.kind === 'comet')
-          this.nextCometUltimate = action === 'nova' ? 'crossfire' : 'nova';
+        if (this.kind === 'comet') {
+          this.netNext = true;
+          if (action !== 'starnet')
+            this.nextCometUltimate = action === 'nova' ? 'crossfire' : 'nova';
+        }
+        if (this.kind === 'sprout')
+          this.nextSproutUltimate =
+            action === 'meteorstorm' ? 'starstorm' : 'meteorstorm';
         return;
       }
     }
@@ -325,11 +388,14 @@ export class CombatFighter {
       combat.request('laser', self, target, now, this.random);
     } else if (
       Math.hypot(target.x - self.x, target.y - self.y) <
-      self.size * 5.5
+      self.size * 6.2
     )
       combat.request('flame', self, target, now, this.random);
   }
   angle(self: Combatant, combat: CompanionCombat, now: number) {
+    const paralysis = combat.buffs.get(combatId(self), 'paralyzed', now);
+    if (paralysis) return paralysisAngle(paralysis, now, combatId(self));
+    if (combat.infernos.has(combatId(self), now)) return 0;
     const cast = combat.shields.casting(combatId(self), now);
     return cast
       ? -Math.sin(((now - cast.start) / (cast.end - cast.start)) * Math.PI) *

@@ -13,6 +13,9 @@ export class CalculatorAmbush implements AuthoredPageEvent {
   readonly offscreen = new Set<CompanionKind>();
   readonly session = new CombatSession();
   readonly combat = this.session.combat;
+  isParalyzed(kind: CompanionKind, now: number) {
+    return this.combat.isParalyzed(kind, now);
+  }
   finished = false;
   cometDash = false;
   private frame?: Frame;
@@ -24,6 +27,12 @@ export class CalculatorAmbush implements AuthoredPageEvent {
   get activeSkills() {
     return [
       ...this.combat.auras.map((a) => a.kind),
+      ...(this.combat.meteors.circles.length ? ['meteorstorm'] : []),
+      ...(this.combat.starNets.active.length ? ['starnet'] : []),
+      ...(this.combat.pulses.casts.length ? ['pulse'] : []),
+      ...(this.combat.infernos.active.some((a) => a.phase !== 'ending')
+        ? ['inferno']
+        : []),
       ...(this.combat.prisms.active.length ? ['prism'] : []),
       ...(this.replicas.length ? ['replicas'] : []),
       ...[...this.combat.calculators.units.values()].flatMap((u) =>
@@ -153,8 +162,7 @@ export class CalculatorAmbush implements AuthoredPageEvent {
         vx: sample.vx,
         vy: sample.vy,
       });
-      const angle = this.session.angle(sample, f.time);
-      a.body.angle += (angle - a.body.angle) * (1 - Math.exp(-f.dt * 9));
+      a.body.angle = this.session.orient(sample, a.body.angle, f.time, f.dt);
       a.body.sync();
       a.expression = this.combat.feedback(combatId(sample), f.time);
       a.hitUntil = this.combat.flashUntil(combatId(sample));

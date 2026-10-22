@@ -44,6 +44,12 @@ export const skillDamage = {
   starstorm: 15,
   laser: 100,
   flame: 70,
+  inferno: 180,
+  meteor: 80,
+  'net-laser': 24,
+  'net-burst': 45,
+  pulse: 55,
+  'pulse-final': 180,
   dash: 150,
   'dash-finish': 500,
   wave: 1000,
@@ -135,8 +141,52 @@ export function impactDamage(
     : Math.min(physicalDamage.maximum, raw);
 }
 
+export const infernoAttributes = {
+  approach: 900,
+  duration: 4000,
+  fade: 300,
+  cooldown: 15500,
+  defense: 0.2,
+  speed: 55,
+  followGap: 0.9,
+  range: 4.2,
+} as const;
+
+export const meteorAttributes = {
+  charge: 2000,
+  duration: 10000,
+  cooldown: 29000,
+  interval: 55,
+  volley: 8,
+  maximum: 320,
+  knockback: 4.5,
+} as const;
+
+export const starNetAttributes = {
+  nodes: 5,
+  chance: 0.22,
+  interval: 170,
+  hold: 9000,
+  burst: 900,
+  burstInterval: 320,
+  beamRadius: 0.14,
+  cooldown: 24000,
+} as const;
+
+export const calculatorPulseAttributes = {
+  charge: 640,
+  chance: 0.7,
+  interval: 1120,
+  acceleration: 0.825,
+  minimumInterval: 280,
+  ranges: [3.4, 5.1, 7.5, 10.6, 14.6, 19.5, Infinity],
+  fade: 480,
+  cooldown: 26000,
+} as const;
+
 /** Same buff refreshes, never multiplies into unbounded stacks. Times are milliseconds. */
 export const buffAttributes = {
+  paralyzed: { duration: 3000, defense: 1 },
   burning: {
     duration: 4500,
     defense: 1.1,
@@ -144,6 +194,10 @@ export const buffAttributes = {
     chancePerSecond: 0.15,
   },
   verdant: { duration: 3500, defense: 0.5 },
+  'inferno-guard': {
+    duration: infernoAttributes.approach + infernoAttributes.duration,
+    defense: infernoAttributes.defense,
+  },
   electrified: {
     duration: 18000,
     defense: 1.2,

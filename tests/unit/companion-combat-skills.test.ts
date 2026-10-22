@@ -210,7 +210,8 @@ describe('composed dash skills and shared defense', () => {
     const brains = actors.map((a) => new CombatFighter(a.kind, 0, () => 0.7));
     for (const [i, brain] of brains.entries())
       brain.decide(actors[i]!, actors, combat, 9000);
-    expect(combat.auras.some((a) => a.kind === 'starstorm')).toBe(true);
+    expect(combat.meteors.circles.map((a) => a.owner)).toEqual(['sprout']);
+    expect(combat.infernos.active.map((a) => a.owner)).toEqual(['ember']);
     expect(combat.dashes.active.some((a) => a.combo)).toBe(true);
     expect(combat.isCasting('sprout', 9000)).toBe(true);
     expect(combat.isCasting('comet', 9000)).toBe(true);
@@ -222,5 +223,8 @@ describe('composed dash skills and shared defense', () => {
     expect(combat.shields.casts).toHaveLength(0);
     expect(combat.auras).toHaveLength(0);
     expect(combat.waves).toHaveLength(0);
+    expect(combat.meteors.circles).toHaveLength(0);
+    expect(combat.meteors.meteors).toHaveLength(0);
+    expect(combat.infernos.active).toHaveLength(0);
   });
 });

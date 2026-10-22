@@ -1,3 +1,7 @@
+import { paintSproutMagicCircle } from './combat/sprout-circle-paint';
+export { paintSproutMagicCircle } from './combat/sprout-circle-paint';
+import { paintSeekerProjectile } from './combat/seeker-paint';
+export { paintSeekerProjectile } from './combat/seeker-paint';
 import {
   combatRayLength,
   laserTiming,
@@ -8,12 +12,17 @@ import {
   type CombatRay,
   type CombatBlast,
   type NovaAura,
-  type StarstormAura,
   type CombatWave,
 } from './companion-combat';
 import { paintCometDashes, paintDashImpact } from './combat/dash-paint';
 import { paintVerdantShields } from './combat/defense-paint';
 import { paintFlameBreath } from './combat/flame-paint';
+import { paintEmberInfernos } from './combat/ember-inferno-paint';
+import { paintMeteorStorms } from './combat/meteor-storm-paint';
+import { paintStarNets } from './combat/star-net-paint';
+import { paintCometLaserBeam } from './combat/laser-beam-paint';
+import { paintCalculatorPulses } from './combat/calculator-pulse-paint';
+import { paintSkillInterruptions } from './combat/skill-interruptions-paint';
 import { paintCalculatorDeathWave } from './combat/death-wave-paint';
 import { paintEntityBuffs } from '../entities/buff-paint';
 import { combatId } from './combat/model';
@@ -23,15 +32,7 @@ import {
   paintPrismBeam,
   paintReplicaTransitions,
 } from './combat/calculator-paint';
-import {
-  tau,
-  clamp,
-  tint,
-  dot,
-  star,
-  drop,
-  ribbon,
-} from './combat/paint-primitives';
+import { tau, clamp, dot, star, drop, ribbon } from './combat/paint-primitives';
 export function paintCompanionLaser(
   ctx: CanvasRenderingContext2D,
   shot: Pick<CombatRay, 'x' | 'y' | 'angle' | 'size' | 'start' | 'duration'> & {
@@ -67,35 +68,7 @@ export function paintCompanionLaser(
     ctx.setLineDash([]);
   } else {
     const power = (firing ? 1 : fade) * (1 + powerUp * 0.28);
-    const prism = ctx.createLinearGradient(0, 0, Math.max(1, length), 0);
-    prism.addColorStop(0, tint([216, 186, 255], [178, 255, 244], powerUp));
-    prism.addColorStop(0.35, tint([175, 186, 255], [135, 231, 245], powerUp));
-    prism.addColorStop(0.7, tint([231, 220, 255], [222, 255, 246], powerUp));
-    prism.addColorStop(1, '#fff0dc');
-    for (const [lineWidth, color, alpha] of [
-      [32, tint([187, 167, 255], [159, 239, 233], powerUp), 0.17],
-      [14, '#c6ccff', 0.78],
-      [4.5, '#fffdf0', 0.98],
-    ] as const) {
-      ctx.lineWidth = lineWidth * (shot.size / 50) * power;
-      ctx.strokeStyle = lineWidth === 14 ? prism : color;
-      ctx.globalAlpha = alpha * fade;
-      ctx.beginPath();
-      ctx.moveTo(shot.size * 0.4, 0);
-      ctx.lineTo(length, 0);
-      ctx.stroke();
-    }
-    for (let n = 0; n < 16; n++) {
-      const x = (age * 2.8 + n * 79) % Math.max(1, length);
-      const side = n % 2 ? -1 : 1;
-      ctx.globalAlpha = fade * 0.55;
-      ctx.strokeStyle = n % 3 ? '#e4ddff' : '#fff0ae';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(x, side * 5);
-      ctx.lineTo(x + 16, side * 3);
-      ctx.stroke();
-    }
+    paintCometLaserBeam(ctx, length, shot.size, age, powerUp, power, fade);
   }
   ctx.translate(shot.size * 0.47, 0);
   if (age < laserTiming.charge)
@@ -183,68 +156,6 @@ function water(
   ctx.globalAlpha = fade * 0.6;
   dot(ctx, -11, -1.5, 1.1, '#baffed');
   dot(ctx, -15, 1.2, 0.7, '#c8faff');
-  ctx.restore();
-}
-export function paintSeekerProjectile(
-  ctx: CanvasRenderingContext2D,
-  shot: Pick<CombatMissile, 'x' | 'y' | 'size' | 'storm' | 'trail'>,
-  now: number,
-  opacity = 1,
-) {
-  if (!shot.storm) ribbon(ctx, shot.trail, '#91f6d3', 8, 0.13);
-  ribbon(ctx, shot.trail, '#9ef9e3', shot.storm ? 1.4 : 2.4, 0.75);
-  ribbon(ctx, shot.trail, '#fff8cf', shot.storm ? 0.65 : 0.85, 0.92);
-  const r = shot.size * (shot.storm ? 0.105 : 0.27);
-  ctx.save();
-  ctx.translate(shot.x, shot.y);
-  const glow = ctx.createRadialGradient(
-    0,
-    0,
-    0,
-    0,
-    0,
-    r * (shot.storm ? 2.6 : 3.3),
-  );
-  glow.addColorStop(0, '#e9ffe9bb');
-  glow.addColorStop(1, '#9effd900');
-  ctx.globalAlpha = opacity;
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * (shot.storm ? 2.6 : 3.3), 0, tau);
-  ctx.fill();
-  ctx.strokeStyle = '#c3ffe6';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r * 1.8, r * 0.75, now * 0.003, 0, tau);
-  ctx.stroke();
-  if (!shot.storm) {
-    ctx.globalAlpha = opacity * 0.4;
-    ctx.strokeStyle = '#fff4c0';
-    ctx.lineWidth = 0.75;
-    ctx.setLineDash([1.5, 5]);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 2.15, r * 0.95, -now * 0.002, 0, tau * 0.72);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.globalAlpha = opacity;
-  ctx.fillStyle = '#fff4ba';
-  ctx.strokeStyle = '#f3fff1';
-  ctx.lineWidth = 1;
-  star(ctx, r, now * 0.005);
-  ctx.fill();
-  ctx.stroke();
-  dot(ctx, -r * 0.15, -r * 0.25, r * 0.19, '#fffef0');
-  if (!shot.storm)
-    for (let n = 0; n < 3; n++) {
-      const a = now * 0.006 + (n * tau) / 3;
-      ctx.save();
-      ctx.translate(Math.cos(a) * r * 1.8, Math.sin(a) * r * 1.2);
-      ctx.fillStyle = n % 2 ? '#fff1b2' : '#c7ffe7';
-      star(ctx, 1.8, -a);
-      ctx.fill();
-      ctx.restore();
-    }
   ctx.restore();
 }
 function smallImpact(
@@ -401,135 +312,6 @@ export function paintSeekerImpact(
       ctx.fill();
       ctx.restore();
     }
-  }
-  ctx.restore();
-}
-export function paintSproutMagicCircle(
-  ctx: CanvasRenderingContext2D,
-  aura: StarstormAura,
-  now: number,
-) {
-  const age = now - aura.start,
-    fade = Math.min(clamp(age / 280), clamp((aura.end - now) / 350));
-  const radius = aura.size * 1.05;
-  const pulse = 0.88 + Math.sin(age * 0.0055) * 0.08;
-  ctx.save();
-  ctx.translate(aura.x, aura.y);
-  const expand = 0.85 + clamp(age / 300) * 0.15;
-  ctx.scale(expand, expand);
-  const haloPulse = 0.72 + Math.sin(age * 0.004) * 0.2;
-  const haloRadius = radius * (1.25 + Math.sin(age * 0.004) * 0.035);
-  const halo = ctx.createRadialGradient(0, 0, radius * 0.78, 0, 0, haloRadius);
-  halo.addColorStop(0, '#8affda00');
-  halo.addColorStop(0.42, '#9fffe1a0');
-  halo.addColorStop(0.63, '#79f8cf50');
-  halo.addColorStop(1, '#8affda00');
-  ctx.globalAlpha = fade * haloPulse * 0.58;
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(0, 0, haloRadius, 0, tau);
-  ctx.fill();
-  ctx.globalAlpha = fade * haloPulse * 0.2;
-  ctx.strokeStyle = '#a5ffe1';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, tau);
-  ctx.stroke();
-  ctx.rotate(age * 0.00028);
-  const enamel = ctx.createLinearGradient(-radius, -radius, radius, radius);
-  enamel.addColorStop(0, '#f6ffe8');
-  enamel.addColorStop(0.27, '#a8ffe1');
-  enamel.addColorStop(0.48, '#fafff0');
-  enamel.addColorStop(0.72, '#68dcbf');
-  enamel.addColorStop(1, '#e4ffdb');
-  for (const [r, color, width] of [
-    [1, enamel, 2.1],
-    [0.89, '#9df5d9', 1],
-    [0.7, '#fff2bf', 1.35],
-  ] as const) {
-    ctx.globalAlpha = fade * pulse;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * r, 0, tau);
-    ctx.stroke();
-  }
-  // A hollow hexagonal seal keeps the character's face clear.
-  ctx.globalAlpha = fade * 0.72;
-  ctx.strokeStyle = '#c3ffdf';
-  ctx.lineWidth = 1.05;
-  ctx.beginPath();
-  for (let n = 0; n <= 6; n++) {
-    const a = (n * tau) / 6,
-      r = radius * 0.81;
-    if (!n) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.stroke();
-  for (let n = 0; n < 48; n++) {
-    const major = n % 8 === 0;
-    const a = (n * tau) / 48,
-      inner = radius * (major ? 0.91 : n % 2 ? 0.975 : 0.95);
-    ctx.globalAlpha = fade * (major ? 0.95 : 0.62);
-    ctx.strokeStyle = major ? '#fff3c4' : '#c1fff0';
-    ctx.lineWidth = major ? 1.4 : 0.85;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
-    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
-    ctx.stroke();
-  }
-  for (let n = 0; n < 6; n++) {
-    const a = (n * tau) / 6;
-    // Six separated polished arcs make the rim readable without filling its centre.
-    ctx.globalAlpha = fade * (0.55 + Math.sin(age * 0.004 + n) * 0.2);
-    ctx.strokeStyle = '#f4fff0';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.035, a + 0.13, a + 0.36);
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(Math.cos(a) * radius * 1.025, Math.sin(a) * radius * 1.025);
-    ctx.rotate(a);
-    const glint = 0.65 + Math.sin(age * 0.006 + n) * 0.25;
-    ctx.globalAlpha = fade * glint * 0.13;
-    ctx.fillStyle = '#b6ffe1';
-    ctx.beginPath();
-    ctx.arc(0, 0, aura.size * 0.12, 0, tau);
-    ctx.fill();
-    ctx.globalAlpha = fade * glint;
-    ctx.fillStyle = '#fff0b8';
-    ctx.strokeStyle = '#edfff0';
-    ctx.lineWidth = 0.9;
-    star(ctx, aura.size * 0.075, -a);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    ctx.rotate(a + Math.PI / 6);
-    ctx.translate(radius * 0.8, 0);
-    ctx.globalAlpha = fade * 0.9;
-    ctx.strokeStyle = '#e4ffe8';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const unit = radius * 0.025;
-    ctx.moveTo(-unit * 2, 0);
-    ctx.lineTo(0, -unit * 2.3);
-    ctx.lineTo(unit * 2, 0);
-    ctx.lineTo(0, unit * 2.3);
-    ctx.closePath();
-    ctx.moveTo(-unit * 3, 0);
-    ctx.lineTo(unit * 3, 0);
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (age < 380) {
-    ctx.globalAlpha = (1 - age / 380) * fade;
-    ctx.strokeStyle = '#fff9da';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * (0.8 + age / 600), 0, tau);
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -697,6 +479,11 @@ export function paintCompanionCombat(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   paintCometDashes(ctx, combat.dashes, now, foreground);
+  paintEmberInfernos(ctx, combat.infernos, now, foreground);
+  paintMeteorStorms(ctx, combat.meteors, now, foreground);
+  paintStarNets(ctx, combat.starNets, now);
+  paintCalculatorPulses(ctx, combat.pulses, now);
+  paintSkillInterruptions(foreground, combat.interruptions, now);
   for (const aura of combat.auras) {
     if (aura.kind === 'starstorm') paintSproutMagicCircle(ctx, aura, now);
     else nova(ctx, aura, now, width, height);

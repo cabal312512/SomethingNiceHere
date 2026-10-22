@@ -7,8 +7,10 @@ import { WorkshopIcon } from './WorkshopIcon';
 import type { Game } from './core/game';
 import { WorkshopActors, type WorkshopActorView } from './WorkshopActors';
 import './game-entry.css';
+import './entry-powers.css';
 import { LoadingState } from '../../components/LoadingState';
-/** A working miniature of the workshop: a stage on the left and two control cards. */
+import { EntryPowerControls, type EntryPowerState } from './EntryPowerControls';
+/** A working miniature of the workshop with shared tools and a responsive control rail. */
 export function GameEntry({
   locale,
   onOpen,
@@ -27,6 +29,10 @@ export function GameEntry({
     [tool, setTool] = useState<'hand' | 'bomb'>('hand'),
     [actors, setActors] = useState<WorkshopActorView[]>([]),
     [ready, setReady] = useState(false),
+    [activePowers, setActivePowers] = useState<EntryPowerState>({
+      megabomb: false,
+      storm: false,
+    }),
     t = gameCopy[locale];
   useEffect(() => {
     let alive = true;
@@ -38,7 +44,10 @@ export function GameEntry({
         onActors: setActors,
       });
       world.current = game;
-      game.onChange = () => setTool(game.tool as 'hand' | 'bomb');
+      game.onChange = () => {
+        setTool(game.tool as 'hand' | 'bomb');
+        setActivePowers(game.entryEffects);
+      };
       if (paused.current) game.pause('overlay');
       game.renderOnce();
       setReady(true);
@@ -81,6 +90,12 @@ export function GameEntry({
         </button>
       </header>
       <div className="game-entry-workshop">
+        <EntryPowerControls
+          locale={locale}
+          active={activePowers}
+          ready={ready && !suspended}
+          onTrigger={(id) => world.current?.triggerEntryEffect(id)}
+        />
         <div className="game-entry-stage">
           {!ready && (
             <LoadingState

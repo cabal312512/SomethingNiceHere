@@ -615,6 +615,15 @@ export class RaftDirector {
       }
     }
     this.moveAttachments();
+    if (
+      this.finishedAt === undefined &&
+      t >= timing.arrival &&
+      t < timing.shelter + 700
+    )
+      for (const actor of this.cast) {
+        h.expression(actor, 'surprised');
+        actor.until = t + 350;
+      }
   }
   physics() {
     const h = this.host,

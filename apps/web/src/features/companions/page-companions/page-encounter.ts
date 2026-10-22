@@ -18,6 +18,11 @@ import { clearCalculatorWeapon } from '../calculator-weapon';
 import type { PageActor } from './world';
 import { canCompanionAttack } from '../combat/battle-attributes';
 import { GroundCompanionMotion } from '../ground-behavior';
+import { easeCombatAngle } from '../combat/movement';
+import {
+  advanceParalyzedMotion,
+  paralysisAngle,
+} from '../combat/paralysis-motion';
 export const pageEncounterTiming = {
   interval: 120000,
   chance: 0.12,
@@ -76,6 +81,9 @@ export class PageEncounter {
   }
   get enabled() {
     return this.armed && !this.suppressed;
+  }
+  get permitted() {
+    return !this.suppressed;
   }
   get cardPassThrough(): ReadonlySet<CompanionKind> {
     return this.lifted;
@@ -137,6 +145,12 @@ export class PageEncounter {
   get activeSkills() {
     return [
       ...this.combat.auras.map((a) => a.kind),
+      ...(this.combat.meteors.circles.length ? ['meteorstorm'] : []),
+      ...(this.combat.starNets.active.length ? ['starnet'] : []),
+      ...(this.combat.pulses.casts.length ? ['pulse'] : []),
+      ...(this.combat.infernos.active.some((a) => a.phase !== 'ending')
+        ? ['inferno']
+        : []),
       ...(this.battling ? ['encounter'] : []),
     ];
   }
@@ -212,6 +226,32 @@ export class PageEncounter {
       }
     }
     this.controlled.clear();
+    if (!this.fighting) {
+      this.groundActors.clear();
+      for (const a of f.actors)
+        if (a.visible && this.combat.isParalyzed(a.kind, f.time)) {
+          this.controlled.add(a);
+          a.expression = 'hurt';
+          if (a.body !== f.held) {
+            const sample = this.sample(a);
+            advanceParalyzedMotion(sample, f.dt, {
+              width: f.width,
+              height: f.height,
+              project: f.project,
+            });
+            Object.assign(a.body, {
+              x: sample.x,
+              y: sample.y,
+              vx: sample.vx,
+              vy: sample.vy,
+            });
+            const buff = this.combat.buffs.get(a.kind, 'paralyzed', f.time)!;
+            const angle = paralysisAngle(buff, f.time, a.kind);
+            a.body.angle = easeCombatAngle(a.body.angle, angle, f.dt, true);
+            a.body.sync();
+          }
+        }
+    }
     if (!this.suppressed && f.time >= this.nextCheck) {
       this.nextCheck = f.time + pageEncounterTiming.interval;
       if (f.random() < pageEncounterTiming.chance) this.spawn(f);
@@ -251,9 +291,13 @@ export class PageEncounter {
     this.fighting = true;
     this.groundActors.clear();
     this.lifted.clear();
-    this.caster = present.find((a) => a.kind === 'sprout');
+    this.caster = present.find(
+      (a) => a.kind === 'sprout' && !this.combat.isParalyzed(a.kind, f.time),
+    );
     this.passenger = this.caster
-      ? present.find((a) => a.kind === 'ember')
+      ? present.find(
+          (a) => a.kind === 'ember' && !this.combat.isParalyzed(a.kind, f.time),
+        )
       : undefined;
     if (this.passenger) this.lifted.add('ember');
     for (const a of present)
@@ -282,6 +326,11 @@ export class PageEncounter {
     );
     for (const sample of samples) {
       const a = present.find((a) => a.kind === sample.kind)!;
+      const paralyzed = this.combat.isParalyzed(a.kind, f.time);
+      if (paralyzed) {
+        this.groundActors.delete(a.kind);
+        this.groundMotion.reset(a.body);
+      }
       this.controlled.add(a);
       if (!this.vitality.alive(a.kind)) {
         Object.assign(a.body, { x: sample.x, y: sample.y });
@@ -312,14 +361,19 @@ export class PageEncounter {
             vx: sample.vx,
             vy: sample.vy,
           });
-          const angle = this.session.angle(sample, f.time);
-          a.body.angle += (angle - a.body.angle) * (1 - Math.exp(-f.dt * 9));
+          a.body.angle = this.session.orient(
+            sample,
+            a.body.angle,
+            f.time,
+            f.dt,
+          );
           a.body.sync();
         }
       }
       a.hitUntil = Math.max(a.hitUntil ?? 0, this.combat.flashUntil(a.kind));
-      a.expression =
-        a.expression === 'hurt' && f.time < a.reactionUntil
+      a.expression = paralyzed
+        ? 'hurt'
+        : a.expression === 'hurt' && f.time < a.reactionUntil
           ? 'hurt'
           : !canCompanionAttack(a.kind) &&
               this.combat.feedback(a.kind, f.time) !== 'hurt'
@@ -331,7 +385,12 @@ export class PageEncounter {
             : this.combat.feedback(a.kind, f.time);
       if (a.cloud) a.cloud.mode = 'float';
     }
-    if (!this.caster?.visible || !this.passenger?.visible) {
+    if (
+      !this.caster?.visible ||
+      !this.passenger?.visible ||
+      this.combat.isParalyzed('sprout', f.time) ||
+      this.combat.isParalyzed('ember', f.time)
+    ) {
       this.caster = this.passenger = undefined;
       this.lifted.clear();
     }

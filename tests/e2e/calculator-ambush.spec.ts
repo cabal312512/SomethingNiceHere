@@ -65,6 +65,10 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: `.cache/previews/calculator-shield-${width}.png`,
     });
+    // Select the replica branch explicitly; the new pulse now has higher priority on a low roll.
+    await page.evaluate(() => {
+      (window as unknown as { encounterRoll: number }).encounterRoll = 0.8;
+    });
     for (
       let n = 0;
       n < 30 &&

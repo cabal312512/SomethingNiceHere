@@ -16,6 +16,16 @@ import { aftermathTiming } from './combat/aftermath-timing';
 import { clearCalculatorWeapon } from './calculator-weapon';
 import { EntityBuffs } from '../entities/buffs';
 import { CombatHitResponse } from './combat/hit-response';
+import { EmberInfernos } from './combat/ember-inferno';
+import { MeteorStorms } from './combat/meteor-storm';
+import { StarNets } from './combat/star-net';
+import { CalculatorPulses } from './combat/calculator-pulse';
+import { touchesFlame } from './combat/flame-contact';
+import { SkillInterruptions } from './combat/skill-interruptions';
+import {
+  meteorAttributes,
+  skillDamage,
+} from '@snh/contracts/entity-attributes';
 export * from './combat/model';
 import {
   combatCooldowns,
@@ -45,11 +55,17 @@ export class CompanionCombat {
   readonly calculators: CalculatorWeapons;
   readonly shields: VerdantShields;
   readonly prisms: PrismShields;
+  readonly infernos: EmberInfernos;
+  readonly meteors = new MeteorStorms();
+  readonly starNets = new StarNets();
+  readonly pulses = new CalculatorPulses();
+  readonly interruptions = new SkillInterruptions();
   constructor(private readonly vitality?: CombatVitality) {
     this.buffs = vitality?.buffs ?? new EntityBuffs();
     this.calculators = new CalculatorWeapons(this.buffs);
     this.shields = new VerdantShields(vitality?.statuses);
     this.prisms = new PrismShields(vitality?.statuses);
+    this.infernos = new EmberInfernos(this.buffs);
   }
   actors: readonly Combatant[] = [];
   targets: readonly CombatTarget[] = [];
@@ -68,11 +84,47 @@ export class CompanionCombat {
     return (
       this.auras.some((aura) => aura.owner === kind && now < aura.end) ||
       this.dashes.has(kind) ||
+      this.infernos.has(kind, now) ||
+      this.meteors.has(kind, now) ||
+      this.starNets.has(kind, now) ||
+      this.pulses.has(kind, now) ||
       !!this.shields.casting(kind, now)
     );
   }
   isProtected(kind: CombatId, now: number) {
     return this.shields.protects(kind, now) || this.prisms.protects(kind, now);
+  }
+  isParalyzed(kind: CombatId, now: number) {
+    return this.buffs.has(kind, 'paralyzed', now);
+  }
+  paralyze(target: CombatTarget, now: number, source?: CombatPoint) {
+    const id = combatId(target);
+    if (
+      !target.kind ||
+      target.intangible ||
+      this.isProtected(id, now) ||
+      (this.vitality && !this.vitality.alive(id))
+    )
+      return false;
+    this.buffs.add(id, 'paralyzed', now);
+    this.interruptions.interrupt(this, id, now);
+    this.hits.takeImpulse(id);
+    // This control effect explicitly includes its launch, even when HP immunity rejects damage.
+    // Consume the ordinary strike impulse once so the next frame cannot apply it a second time.
+    if (source) {
+      const dx = target.x - source.x,
+        dy = target.y - source.y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      target.vx = (Math.abs(dx) < 1 ? 0.65 : dx / distance) * target.size * 21;
+      target.vy = Math.min(
+        -target.size * 8,
+        (dy / distance) * target.size * 8 - target.size * 12,
+      );
+    } else {
+      target.vx = 0;
+      target.vy = Math.max(0, target.vy);
+    }
+    return true;
   }
   takeImpulse(kind: CombatId) {
     return this.hits.takeImpulse(kind);
@@ -80,11 +132,16 @@ export class CompanionCombat {
   ready(action: CombatAction, now: number, owner: CombatId = ownerOf[action]) {
     return (
       this.active &&
+      !this.isParalyzed(owner, now) &&
       !this.isCasting(owner, now) &&
       now >= (this.cooldowns.get(`${owner}:${action}`) ?? 0)
     );
   }
   retireEntity(id: CombatId) {
+    this.infernos.retire(id);
+    this.meteors.retire(id);
+    this.starNets.retire(id);
+    this.pulses.retire(id);
     this.dashes.retire(id);
     this.buffs.forget(id);
     for (const key of this.cooldowns.keys())
@@ -103,7 +160,12 @@ export class CompanionCombat {
     now: number,
     launchAngle?: number,
   ) {
-    if (!this.active || from.kind !== 'sprout' || from.team === target.team)
+    if (
+      !this.active ||
+      this.isParalyzed(combatId(from), now) ||
+      from.kind !== 'sprout' ||
+      from.team === target.team
+    )
       return false;
     this.attacks.push(createSeeker(from, target, now, launchAngle));
     if (this.attacks.length > combatLimits.attacks) this.attacks.shift();
@@ -143,6 +205,10 @@ export class CompanionCombat {
       now + combatCooldowns[action],
     );
     if (action === 'electric-burst' || action === 'scan') return true;
+    if (action === 'inferno') return this.infernos.start(from, target, now);
+    if (action === 'meteorstorm') return this.meteors.start(from, now);
+    if (action === 'starnet') return this.starNets.start(from, now);
+    if (action === 'pulse') return this.pulses.start(from, now);
     if (action === 'prism') return this.prisms.grant(from, now);
     if (action === 'replicas') return this.replicas.start(from, now);
     if (action === 'seeker') return this.launchSeeker(from, target, now);
@@ -214,7 +280,7 @@ export class CompanionCombat {
           action === 'laser'
             ? laserTiming.charge + laserTiming.sustain + laserTiming.fade
             : 1000,
-        range: action === 'laser' ? Infinity : from.size * 5.4,
+        range: action === 'laser' ? Infinity : from.size * 6.2,
       });
     } else {
       const volleys = action === 'water' ? 4 : 1;
@@ -253,13 +319,17 @@ export class CompanionCombat {
     return true;
   }
   feedback(kind: CombatId, now: number) {
-    return this.calculators.units.get(kind)?.fault.active(now)
-      ? ('crying' as const)
-      : now < (this.hits.hurt.get(kind) ?? 0)
-        ? ('hurt' as const)
-        : this.shields.casting(kind, now)
-          ? ('determined' as const)
-          : ('excited' as const);
+    return this.isParalyzed(kind, now)
+      ? ('hurt' as const)
+      : this.calculators.units.get(kind)?.fault.active(now)
+        ? ('crying' as const)
+        : now < (this.hits.hurt.get(kind) ?? 0)
+          ? ('hurt' as const)
+          : this.meteors.has(kind, now)
+            ? ('happy' as const)
+            : this.shields.casting(kind, now) || this.infernos.has(kind, now)
+              ? ('determined' as const)
+              : ('excited' as const);
   }
   flashUntil(kind: CombatId) {
     return this.hits.flash.get(kind) ?? 0;
@@ -284,6 +354,11 @@ export class CompanionCombat {
     );
   }
   stop() {
+    this.interruptions.clear();
+    this.infernos.clear();
+    this.meteors.clear();
+    this.starNets.clear();
+    this.pulses.clear();
     this.active = false;
     this.attacks.length = this.blasts.length = 0;
     this.auras.length = 0;
@@ -302,6 +377,10 @@ export class CompanionCombat {
   /** Stop decisions and ordinary hits immediately, retaining only a finite visual tail. */
   beginAftermath(now: number) {
     this.active = false;
+    this.infernos.cease(now);
+    this.meteors.cease(now);
+    this.starNets.cease(now);
+    this.pulses.cease(now);
     this.dashes.cease(now);
     this.shields.limitEnd(now + aftermathTiming.fade);
     this.prisms.limitEnd(now + aftermathTiming.fade);
@@ -317,6 +396,18 @@ export class CompanionCombat {
     particles: CompanionParticle[],
     random: () => number,
   ) {
+    this.interruptions.step(now);
+    this.infernos.step(
+      now,
+      actors,
+      [],
+      undefined,
+      () => true,
+      () => {},
+    );
+    this.meteors.pruneVisual(now);
+    this.starNets.pruneVisual(now);
+    this.pulses.pruneVisual(now);
     this.stepShields(actors, now);
     this.tickBuffs(now);
     this.prisms.step(actors, now);
@@ -361,7 +452,7 @@ export class CompanionCombat {
       now,
     );
     if (result && !result.accepted) return false;
-    if (kind === 'flame')
+    if (kind === 'flame' || kind === 'inferno')
       this.buffs.tryBurn(combatId(target), now, seconds, this.hitRandom);
     if (target.kind === 'calculator')
       this.calculators.unit(target).fault.hit(now, this.hitRandom);
@@ -620,6 +711,7 @@ export class CompanionCombat {
     },
   ) {
     dt = clamp(dt, 0, 0.04);
+    this.interruptions.step(now);
     this.blasts.splice(
       0,
       this.blasts.length,
@@ -684,6 +776,103 @@ export class CompanionCombat {
           this.releaseWave(owner, now, actors, viewport);
           this.burst('dash', owner, owner.size * 3, now, particles, random);
         },
+      },
+    );
+    this.infernos.step(
+      now,
+      actors,
+      this.targets,
+      viewport?.held,
+      (id) => !this.vitality || this.vitality.alive(id),
+      (target, state, seconds) =>
+        this.strike(target, now, state, 0, 'inferno', seconds),
+    );
+    this.pulses.step(
+      now,
+      actors,
+      this.targets,
+      viewport ?? {
+        width: Math.max(1, ...actors.map((a) => a.x + a.size)),
+        height: Math.max(1, ...actors.map((a) => a.y + a.size)),
+      },
+      (id) => !this.vitality || this.vitality.alive(id),
+      (target, wave) => {
+        this.strike(
+          target,
+          now,
+          wave,
+          target.size * (wave.final ? 12 : 2.5 + wave.index * 0.8),
+          wave.final ? 'pulse-final' : 'pulse',
+          1,
+          wave.final
+            ? skillDamage['pulse-final']
+            : skillDamage.pulse * (1 + wave.index * 0.18),
+        );
+        // Final-wave paralysis is an explicit control effect: shields block it; HP immunity does not.
+        if (wave.final) this.paralyze(target, now, wave);
+      },
+    );
+    this.starNets.step(
+      now,
+      actors,
+      this.targets,
+      {
+        width:
+          viewport?.width ?? Math.max(1, ...actors.map((a) => a.x + a.size)),
+        height:
+          viewport?.height ?? Math.max(1, ...actors.map((a) => a.y + a.size)),
+        held: viewport?.held,
+        project: viewport?.project ?? ((p) => p),
+      },
+      (id) => !this.vitality || this.vitality.alive(id),
+      random,
+      particles,
+      (target, source, explosion, seconds, strength) => {
+        this.strike(
+          target,
+          now,
+          source,
+          explosion ? target.size * 2.6 * strength : 0,
+          explosion ? 'net-burst' : 'net-laser',
+          explosion ? strength : seconds,
+        );
+      },
+    );
+    this.meteors.step(
+      dt,
+      now,
+      actors,
+      this.targets,
+      viewport ?? {
+        width: Math.max(1, ...actors.map((a) => a.x + a.size)),
+        height: Math.max(1, ...actors.map((a) => a.y + a.size)),
+      },
+      (id) => !this.vitality || this.vitality.alive(id),
+      random,
+      (target, meteor, impact) => {
+        const speed = Math.hypot(meteor.vx, meteor.vy),
+          source = {
+            x: target.x - (meteor.vx / speed) * target.size,
+            y: target.y - (meteor.vy / speed) * target.size,
+          };
+        if (
+          this.strike(
+            target,
+            now,
+            source,
+            target.size * meteorAttributes.knockback,
+            'meteor',
+          ) &&
+          impact
+        )
+          this.burst(
+            'seeker',
+            target,
+            target.size * 1.25,
+            now,
+            particles,
+            random,
+          );
       },
     );
     this.auras.splice(
@@ -778,19 +967,7 @@ export class CompanionCombat {
         } else if (age >= 80 && age < 820) {
           for (const target of enemies) {
             if (!canHit(shot.team, target)) continue;
-            const dx = target.x - shot.x,
-              dy = target.y - shot.y,
-              along = dx * Math.cos(shot.angle) + dy * Math.sin(shot.angle),
-              across = Math.abs(
-                dx * Math.sin(shot.angle) - dy * Math.cos(shot.angle),
-              ),
-              radius = target.size * 0.4;
-            if (
-              along < -radius ||
-              Math.hypot(dx, dy) >= shot.range + radius ||
-              across >= Math.max(0, along) * 0.84 + radius
-            )
-              continue;
+            if (!touchesFlame(shot, target)) continue;
             if (
               !this.strike(
                 target,

@@ -170,7 +170,20 @@ export class CalculatorWeapons {
           self.size * (u.scan?.lock ? 1.35 : 1),
           now,
           origin,
-          { shockProbability: electricShockChance, random },
+          {
+            shockProbability: electricShockChance,
+            random,
+            travelDistance: Math.max(
+              2200,
+              Math.hypot(
+                viewport?.width ??
+                  Math.max(1, ...actors.map((a) => a.x + a.size)),
+                viewport?.height ??
+                  Math.max(1, ...actors.map((a) => a.y + a.size)),
+              ) +
+                self.size * 2,
+            ),
+          },
         );
         const bolt = u.bolts.bolts.at(-1)!;
         bolt.owner = id;

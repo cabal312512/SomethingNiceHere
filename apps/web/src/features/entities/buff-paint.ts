@@ -17,6 +17,13 @@ export function paintEntityBuffs(
   if (buffs.empty) return;
   for (const pose of poses) {
     buffs.follow(pose.id, pose.x, pose.y);
+    const paralysis = buffs.get(pose.id, 'paralyzed', now);
+    if (paralysis)
+      paintElectricShock(
+        ctx,
+        { ...pose, start: paralysis.start, until: paralysis.end },
+        now,
+      );
     const verdant = buffs.has(pose.id, 'verdant', now),
       burning = buffs.has(pose.id, 'burning', now);
     if (!verdant && !burning) continue;

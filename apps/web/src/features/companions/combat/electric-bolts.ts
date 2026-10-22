@@ -84,6 +84,7 @@ export class ElectricBolts {
     effects?: {
       shockProbability: number;
       random: () => number;
+      travelDistance?: number;
     },
   ) {
     this.hitRandom = effects?.random ?? Math.random;
@@ -105,9 +106,9 @@ export class ElectricBolts {
       vy: Math.sin(a) * 940,
       size,
       start: now,
-      end: now + 1100,
+      end: now + Math.max(1100, ((effects?.travelDistance ?? 0) / 940) * 1000),
     });
-    if (this.bolts.length > 12) this.bolts.shift();
+    if (this.bolts.length > 128) this.bolts.shift();
   }
   step(
     dt: number,

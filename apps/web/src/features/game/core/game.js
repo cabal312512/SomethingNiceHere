@@ -28,6 +28,11 @@ import { WorkshopCompanionRoster } from '../workshop-companion-roster';
 import { gameProfiles } from './profiles.js';
 import { buildEntryScene, addEntryToy, tickEntryScene } from './entry-scene.js';
 import { pinRigidBody } from './rigid-grip.js';
+import { EntryToolSequence } from './entry-tool-sequence.js';
+import {
+  bloom as triggerBloom,
+  storm as applyStorm,
+} from './workshop-powers.js';
 const { Body, World, SoftBody, area, centroid, pointIn, hull, split } = Physics;
 const { rand, pick, clamp, dist } = math;
 const TAU = Math.PI * 2;
@@ -65,6 +70,8 @@ class Game {
     this.world.ceiling = this.profile.ceiling;
     this.world.onImpact = (...args) => this.onImpact(...args);
     this.onChange = () => {};
+    this.entrySequence =
+      settings.profile === 'entry' ? new EntryToolSequence(this) : null;
     this.generator = {
       material: 'candy',
       shape: 'square',
@@ -479,6 +486,8 @@ class Game {
     if (e.workshopActor) this.actorWorld?.publish(true);
   }
   clear() {
+    this.entrySequence?.clear();
+    this.stormEmission = 0;
     this.actorWorld?.dispose();
     this.actorWorld = null;
     this.settings.onActors?.([]);
@@ -893,7 +902,7 @@ class Game {
   hammer(p, power = 1) {
     if (this.time - this.lastHammer < 0.17) return;
     this.lastHammer = this.time;
-    this.hammerPoint = { ...p, t: this.time };
+    this.hammerPoint = { ...p, t: this.time, heavy: power > 1 };
     this.fx.ring(p.x, p.y, '#FFD674', 65);
     this.fx.burst(p.x, p.y, '#FFE4A1', 'spark', 9, 0.7);
     this.fx.kick(3);
@@ -946,6 +955,15 @@ class Game {
       e.body.vx = rand(-30, 30);
       this.audio.play('spawn');
     }
+  }
+  bloom(p) {
+    triggerBloom(this, p);
+  }
+  get entryEffects() {
+    return this.entrySequence?.active ?? { megabomb: false, storm: false };
+  }
+  triggerEntryEffect(tool) {
+    return this.entrySequence?.start(tool) ?? false;
   }
   explode(x, y, power = this.profile.bomb.power) {
     const r = 160 * power;
@@ -1045,7 +1063,10 @@ class Game {
       const e = this.entities.get(Number(id));
       if (e && e.hp <= 0) this.shatter(e, this.position(e), 'burning');
     }
-    if (this.preset === 'entry') tickEntryScene(this);
+    if (this.preset === 'entry') {
+      tickEntryScene(this);
+      this.entrySequence?.step(dt);
+    }
     this.updateGravity();
     if (this.autoSpawn && this.time >= this.nextAuto) {
       this.nextAuto = this.time + 1.1;
@@ -1107,20 +1128,7 @@ class Game {
       if (this.tool === 'hammer') this.hammer(p);
       if (this.tool === 'crusher') this.hammer(p, 2.5);
       if (this.tool === 'storm') {
-        for (const b of this.world.bodies) {
-          const dx = b.x - p.x,
-            dy = b.y - p.y,
-            d = Math.max(25, Math.hypot(dx, dy));
-          if (d < 270)
-            b.force(
-              ((-dy / d) * 2600 - dx * 5 - b.vx * 0.8) * b.mass,
-              ((dx / d) * 2600 - dy * 5 - b.vy * 0.8 - 500) * b.mass,
-            );
-        }
-        if (this.time - this.lastVortex > 0.12) {
-          this.lastVortex = this.time;
-          this.fx.ring(p.x, p.y, '#B3FAEA', rand(45, 110));
-        }
+        applyStorm(this, p, dt);
       }
       if (this.tool === 'laser') {
         if (this.time - this.lastLaser > 0.115) {

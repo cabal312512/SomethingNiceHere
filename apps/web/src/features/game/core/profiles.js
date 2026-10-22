@@ -23,7 +23,7 @@ export const gameProfiles = {
     gravity: 480,
     ceiling: 5,
     maxPixelRatio: 3,
-    limits: { entities: 18, bodies: 50, softBodies: 0, particles: 60 },
+    limits: { entities: 18, bodies: 50, softBodies: 0, particles: 180 },
     tools: ['hand', 'bomb'],
     bomb: { radius: 9, fuse: 0.8, power: 0.55, count: 3 },
   },

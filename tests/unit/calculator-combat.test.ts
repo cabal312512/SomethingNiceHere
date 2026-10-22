@@ -22,6 +22,46 @@ const actor = (
 ): Combatant => ({ kind, id, x, y: 250, size: 50, vx: 0, vy: 0, team });
 const bounds = { width: 1200, height: 800 };
 describe('calculator combat policies', () => {
+  it('keeps ordinary and rapid shots alive across a wide viewport without evicting earlier bullets', () => {
+    for (const rapid of [false, true]) {
+      const combat = new CompanionCombat(),
+        calc = actor('calculator', 80, 0),
+        target = actor('comet', 3000, 1);
+      const unit = combat.calculators.unit(calc);
+      unit.angle = 0;
+      if (rapid) {
+        unit.scan = { start: 0, end: 5000, lock: 'comet', lockedAt: 0 };
+        unit.nextShot = 0;
+      } else combat.calculators.burst(calc, target, 0);
+      let first: (typeof unit.bolts.bolts)[number] | undefined;
+      for (let now = 0; now <= 2200; now += 16) {
+        combat.calculators.step(
+          0.016,
+          now,
+          [calc, target],
+          () => true,
+          undefined,
+          { width: 3400, height: 1400 },
+        );
+        first ??= unit.bolts.bolts[0];
+      }
+      expect(first).toBeDefined();
+      expect(unit.bolts.bolts).toContain(first);
+      expect(first!.x).toBeGreaterThan(2000);
+      if (rapid) expect(unit.bolts.bolts.length).toBeGreaterThan(12);
+      for (let now = 2224; now < 11000; now += 16)
+        combat.calculators.step(
+          0.016,
+          now,
+          [calc, target],
+          () => true,
+          undefined,
+          { width: 3400, height: 1400 },
+        );
+      expect(unit.bolts.bolts).toHaveLength(0);
+      combat.stop();
+    }
+  });
   it('orbits along the shortest arc without teleporting across a target change or angle wrap', () => {
     let angle = 0;
     for (let n = 0; n < 60; n++) {

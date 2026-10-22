@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from 'react';
 import './companion-art.css';
 import { CalculatorArt } from './CalculatorArt';
+import { emberShape } from './companion-shapes';
 import type { CompanionExpression } from './companion-expressions';
 export type { CompanionExpression } from './companion-expressions';
 import {
@@ -227,8 +228,7 @@ export function CompanionArt({
       'M52 21C47 35 28 43 23 59C16 79 28 94 50 95C73 96 86 81 79 61C75 48 61 35 58 24Q56 17 52 21Z',
     pudding:
       'M31 30Q32 23 43 23H61Q70 23 72 33L84 76Q87 91 70 94H29Q14 91 18 77Z',
-    ember:
-      'M50 12Q54 30 68 36Q64 28 69 24Q74 45 83 58C94 81 75 95 50 95C26 95 11 82 18 63Q22 47 35 38Q31 50 37 50Q38 29 50 12Z',
+    ember: emberShape,
     cloud:
       'M26 42C14 39 9 49 12 59C1 66 7 83 21 84C26 97 43 96 50 89C64 99 78 92 80 85C98 83 98 65 87 59C90 45 77 37 66 42C61 24 36 23 30 41Z',
     pebble:

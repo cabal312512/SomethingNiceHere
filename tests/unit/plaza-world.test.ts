@@ -266,6 +266,18 @@ describe('homepage physical scenes', () => {
         .every((i) => i.homeY < world.height * 0.3),
     ).toBe(true);
   });
+  it('raft: every living companion shares the surprised reaction while the rescue clouds arrive', () => {
+    world = make('raft');
+    advance(18000);
+    for (let n = 0; n < 5; n++) {
+      const cast = world.capture().items.filter((i) => i.actor && !i.away);
+      expect(cast).toHaveLength(5);
+      expect(cast.every((i) => i.expression === 'surprised')).toBe(true);
+      advance(1000);
+    }
+    advance(5000);
+    expect(item('actor-ember').expression).not.toBe('surprised');
+  });
   it('raft: destroying every initial entity cannot cancel weather, rescue timing or the second ending, and dead actors never return', () => {
     world = make('raft');
     for (const resident of [...world.items.values()])
@@ -1216,13 +1228,33 @@ describe('homepage physical scenes', () => {
     expect(item('actor-pebble').bubble).not.toBe('谢谢你！');
     expect(world.capture().lines).toBe(5);
   });
+  it('accepts help as soon as the final jump attempts begin, including after the resulting interaction interrupts the scene', () => {
+    world = make('beach');
+    advance(26900);
+    expect(world.capture().activity).toBe('playing');
+    expect(world.capture().cues).toContain(25);
+    placeLeftOnRoof();
+    expect(world.capture().activity).toBe('interrupted');
+    for (let n = 0; n < 150 && item('actor-pebble').bubble !== '谢谢你！'; n++)
+      advance(16);
+    expect(item('actor-pebble').bubble).toBe('谢谢你！');
+    expect(item('actor-pebble').expression).toBe('happy');
+    expect(world.capture().cues).toContain(40);
+  });
+  it('does not arm the beach thank-you response before the final jump attempts', () => {
+    world = make('beach');
+    advance(18000);
+    placeLeftOnRoof();
+    advance(1400);
+    expect(world.capture().cues).not.toContain(40);
+  });
   it('remembers that the castle was moved even after it is put back and the scene resumes', () => {
     world = make('beach');
     advance(33500);
     const castle = item('castle');
     world.down(castle.id, castle.x, castle.y);
     clock += 2000;
-    world.move(castle.x + 10, castle.y);
+    world.move(castle.x + castle.w * 0.2, castle.y);
     clock += 2000;
     world.move(castle.x, castle.y);
     world.up(true);
@@ -1235,7 +1267,21 @@ describe('homepage physical scenes', () => {
     expect(world.capture().cues).not.toContain(40);
     expect(item('actor-pebble').bubble).not.toBe('谢谢你！');
   });
-  it('does not trigger the roof response for a damaged castle or an unassisted arrival', () => {
+  it('does not permanently disqualify a castle for a tiny adjustment', () => {
+    world = make('beach');
+    advance(33500);
+    const castle = item('castle');
+    world.down(castle.id, castle.x, castle.y);
+    clock += 2000;
+    world.move(castle.x + 3, castle.y);
+    world.up(true);
+    advance(200);
+    expect(item('castle').displaced).not.toBe(true);
+    placeLeftOnRoof();
+    advance(1400);
+    expect(world.capture().cues).toContain(40);
+  });
+  it('allows a surviving damaged castle, but still requires an assisted arrival', () => {
     world = make('beach');
     advance(33500);
     const snapshot = world.capture();
@@ -1246,7 +1292,7 @@ describe('homepage physical scenes', () => {
     world = make('beach', snapshot);
     placeLeftOnRoof();
     advance(1400);
-    expect(world.capture().cues).not.toContain(40);
+    expect(world.capture().cues).toContain(40);
     world.dispose();
     world = make('beach');
     advance(33500);

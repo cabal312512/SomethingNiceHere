@@ -1,6 +1,7 @@
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math, config } from './config.js';
 import { compactLivingParticles } from '../../../lib/particle-buffer';
+import { paintWorkshopPowers } from './power-paint.js';
 const { rand, pick, clamp } = math;
 class Effects {
   constructor(maxParticles = config.maxParticles) {
@@ -10,6 +11,8 @@ class Effects {
     this.texts = [];
     this.lines = [];
     this.smears = [];
+    this.blooms = [];
+    this.winds = [];
     this.low = false;
     this.shake = 0;
   }
@@ -49,6 +52,21 @@ class Effects {
   ring(x, y, color, r = 90) {
     this.rings.push({ x, y, color, r, t: 0, life: 0.44 });
     if (this.rings.length > 35) this.rings.shift();
+  }
+  bloom(x, y, radius) {
+    this.blooms.push({
+      x,
+      y,
+      radius,
+      phase: rand(0, Math.PI * 2),
+      life: 1.15,
+      max: 1.15,
+    });
+    if (this.blooms.length > 12) this.blooms.shift();
+  }
+  wind(x, y, radius, phase) {
+    this.winds.push({ x, y, radius, phase: phase * 3, life: 0.6, max: 0.6 });
+    if (this.winds.length > 24) this.winds.shift();
   }
   line(a, b, color = '#B7E9FF', width = 7, life = 0.25) {
     this.lines.push({
@@ -94,6 +112,10 @@ class Effects {
     compactLivingParticles(this.lines);
     for (const s of this.smears) s.life -= dt;
     compactLivingParticles(this.smears, 25);
+    for (const bloom of this.blooms) bloom.life -= dt;
+    for (const wind of this.winds) wind.life -= dt;
+    compactLivingParticles(this.blooms);
+    compactLivingParticles(this.winds);
     this.shake *= Math.exp(-14 * dt);
   }
   clear() {
@@ -102,10 +124,13 @@ class Effects {
     this.texts = [];
     this.lines = [];
     this.smears = [];
+    this.blooms = [];
+    this.winds = [];
     this.shake = 0;
   }
   draw(ctx) {
     ctx.save();
+    paintWorkshopPowers(ctx, this.blooms, this.winds);
     for (const s of this.smears) {
       ctx.globalAlpha = clamp(s.life / 1.5, 0, 1) * 0.12;
       ctx.fillStyle = s.color;

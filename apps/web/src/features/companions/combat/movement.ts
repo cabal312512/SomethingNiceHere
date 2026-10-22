@@ -11,6 +11,21 @@ type MovementSpace = {
 };
 const restitution = 0.78;
 
+/** Keep full turns while tumbling; recover along the nearest angle without unwinding them. */
+export function easeCombatAngle(
+  current: number,
+  target: number,
+  dt: number,
+  tumbling = false,
+) {
+  const delta = target - current;
+  return (
+    current +
+    (tumbling ? delta : Math.atan2(Math.sin(delta), Math.cos(delta))) *
+      (1 - Math.exp(-dt * 9))
+  );
+}
+
 /** React at contact, with only subpixel tolerance for a damped arrival at the edge. */
 export function viewportContact(
   self: Combatant,
@@ -75,6 +90,7 @@ export function advanceCombatMotion(
   impulse: CombatPoint,
   dt: number,
   space: MovementSpace,
+  bounce = restitution,
 ) {
   return advanceProjectedMotion(
     self,
@@ -100,7 +116,7 @@ export function advanceCombatMotion(
         self.kind,
       );
     },
-    restitution,
+    bounce,
     (speed) => space.onBoundaryImpact?.(self, speed),
   );
 }

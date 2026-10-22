@@ -99,6 +99,7 @@ function PageCompanionLayer({
   const configured = useRef<WorkshopPageConfig | undefined>(undefined);
   workshopRef.current = workshop;
   const host = useRef<HTMLDivElement>(null),
+    cornerSummon = useRef<HTMLButtonElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     foreground = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -177,6 +178,12 @@ function PageCompanionLayer({
         const dt = Math.min(elapsed, 0.04);
         travel?.step(world, homeRef.current?.current ?? null);
         world.step(elapsed);
+        const summon = cornerSummon.current;
+        if (summon) {
+          const available = world.canSummonCalculator;
+          if (summon.disabled === available) summon.disabled = !available;
+          paintData(root, 'calculatorReady', String(available));
+        }
         if (homeRef.current)
           paintData(
             root,
@@ -219,6 +226,7 @@ function PageCompanionLayer({
         for (const [i, actor] of world.actors.entries()) {
           const node = nodes[i]!,
             b = actor.body;
+          paintData(node, 'paralyzed', String(world.isParalyzed(actor.kind)));
           paintClass(node, 'is-hit', world.time < (actor.hitUntil ?? 0));
           paintStyle(
             node,
@@ -276,6 +284,7 @@ function PageCompanionLayer({
           if (
             leaf?.visible &&
             !world.controllingSprout &&
+            !world.isParalyzed('sprout') &&
             world.time >= (leaf.appearAt ?? 0)
           )
             paintSproutOrbit(
@@ -354,6 +363,9 @@ function PageCompanionLayer({
         world.pointerNear({ x: event.clientX, y: event.clientY });
     };
     root.addEventListener('pointerdown', down);
+    const summonButton = cornerSummon.current;
+    const summonCalculator = () => world.spawnCalculator(true);
+    summonButton?.addEventListener('click', summonCalculator);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
@@ -380,6 +392,7 @@ function PageCompanionLayer({
       simulation.current = null;
       if (worldRef) worldRef.current = null;
       root.removeEventListener('pointerdown', down);
+      summonButton?.removeEventListener('click', summonCalculator);
       root.removeEventListener('pointermove', move);
       root.removeEventListener('pointerup', up);
       root.removeEventListener('pointercancel', up);
@@ -411,6 +424,16 @@ function PageCompanionLayer({
       ref={host}
     >
       <canvas ref={canvas} aria-hidden="true" />
+      {supportsEncounter && (
+        <button
+          ref={cornerSummon}
+          className="page-corner-summon"
+          type="button"
+          aria-label="召来小电"
+          tabIndex={-1}
+          disabled
+        />
+      )}
       {(home ||
         workshop ||
         supportsEncounter ||

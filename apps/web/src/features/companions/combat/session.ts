@@ -3,6 +3,7 @@ import type { CompanionParticle } from '../companion-effects';
 import { CombatFighter, type BattleSpace } from './fighter';
 import { combatId, type Combatant } from './model';
 import type { CombatVitality } from './vitality';
+import { easeCombatAngle } from './movement';
 /** A reusable opt-in encounter: entity roster, independent brains, shared skill/hit policies. */
 export class CombatSession {
   readonly combat: CompanionCombat;
@@ -61,5 +62,13 @@ export class CombatSession {
   stop() {
     this.combat.stop();
     this.fighters.clear();
+  }
+  orient(actor: Combatant, current: number, now: number, dt: number) {
+    return easeCombatAngle(
+      current,
+      this.angle(actor, now),
+      dt,
+      this.combat.isParalyzed(combatId(actor), now),
+    );
   }
 }

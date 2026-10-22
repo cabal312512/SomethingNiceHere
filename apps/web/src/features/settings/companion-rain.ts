@@ -1,4 +1,5 @@
 import { StatementActivities } from './statement-activities';
+import { desktopLayout } from '../../lib/desktop-layout';
 import {
   collectibleCompanionKinds,
   companionSize,
@@ -114,7 +115,8 @@ export class CompanionRain {
     this.frame = frame;
     this.world.resize(width, height);
     this.cards.resize(width, height, [frame]);
-    const baseSize = clamp(width * 0.052, 44, 76);
+    const baseSize =
+      clamp(width * 0.052, 44, 76) * desktopLayout(width, height).scale;
     for (const actor of this.actors) {
       const size = companionSize(actor.kind, baseSize);
       actor.body.scale(size / actor.size);

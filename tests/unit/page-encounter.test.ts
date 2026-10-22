@@ -117,12 +117,15 @@ describe('ambient page encounter lifecycle', () => {
   it('hands the three-way performance over to a manually summoned intruder without a second battle controller', () => {
     const w = new PageCompanionWorld(() => 0.3, 'shared', 'companion-battle');
     w.resize(1200, 800, []);
+    expect(w.canSummonCalculator).toBe(false);
     expect(w.spawnCalculator(true)).toBe(false);
     advance(w, 2600);
     expect(w.phase).toBe('intro');
+    expect(w.canSummonCalculator).toBe(true);
     expect(w.actors.find((a) => a.kind === 'calculator')!.visible).toBe(false);
     expect(w.spawnCalculator(true)).toBe(true);
     expect(w.phase).toBe('interrupted');
+    expect(w.canSummonCalculator).toBe(false);
     expect(w.spawnCalculator(true)).toBe(false);
     advance(w, 1800);
     expect(w.encounter!.battling).toBe(true);
@@ -132,6 +135,30 @@ describe('ambient page encounter lifecycle', () => {
     expect(
       w.encounter!.controls(w.actors.find((a) => a.kind === 'ember')!),
     ).toBe(true);
+    w.dispose();
+  });
+  it('keeps the hidden shortcut unavailable in unsupported stories and during peaceful coexistence', () => {
+    for (const event of [
+      'quiet-pair',
+      'brothers-tug',
+      'catch-a-star',
+    ] as const) {
+      const w = new PageCompanionWorld(() => 0.3, 'shared', event);
+      w.resize(1200, 800, []);
+      advance(w, 3000);
+      expect(w.canSummonCalculator).toBe(false);
+      expect(w.spawnCalculator(true)).toBe(false);
+      expect(w.actors.some((a) => a.kind === 'calculator' && a.visible)).toBe(
+        false,
+      );
+      w.dispose();
+    }
+    const w = new PageCompanionWorld(() => 0.3, 'shared', 'companion-battle');
+    w.resize(1200, 800, []);
+    advance(w, 2600);
+    w.setPeaceful(true);
+    expect(w.canSummonCalculator).toBe(false);
+    expect(w.spawnCalculator(true)).toBe(false);
     w.dispose();
   });
   const create = (random = () => 0.1, mode: 'home' | 'workshop' = 'home') => {

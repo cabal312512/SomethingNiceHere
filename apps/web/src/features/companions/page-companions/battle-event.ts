@@ -20,6 +20,9 @@ export class CompanionBattle implements AuthoredPageEvent {
   readonly offscreen = new Set<CompanionKind>();
   private session = new CombatSession();
   readonly combat = this.session.combat;
+  isParalyzed(kind: CompanionKind, now: number) {
+    return this.combat.isParalyzed(kind, now);
+  }
   finished = false;
   cometDash = false;
   private peaceAt?: number;
@@ -29,6 +32,12 @@ export class CompanionBattle implements AuthoredPageEvent {
     return [
       ...new Set([
         ...this.combat.auras.map((a) => a.kind),
+        ...(this.combat.meteors.circles.length ? ['meteorstorm'] : []),
+        ...(this.combat.starNets.active.length ? ['starnet'] : []),
+        ...(this.combat.pulses.casts.length ? ['pulse'] : []),
+        ...(this.combat.infernos.active.some((a) => a.phase !== 'ending')
+          ? ['inferno']
+          : []),
         ...this.combat.attacks
           .filter((a) => a.start <= (this.frame?.time ?? 0))
           .map((a) => a.kind),
@@ -124,7 +133,11 @@ export class CompanionBattle implements AuthoredPageEvent {
     };
     this.session.step(samples, f.time, f.dt, space, f.particles, f.random);
     // Export state for presentation; simultaneous skills are never an exclusive stage.
-    const storm = this.combat.auras.some((a) => a.kind === 'starstorm');
+    const storm =
+      this.combat.auras.some((a) => a.kind === 'starstorm') ||
+      this.combat.meteors.circles.some(
+        (c) => f.time >= c.release && f.time < c.end,
+      );
     const nova = this.combat.auras.some((a) => a.kind === 'nova');
     const crossfire = this.combat.dashes.active.some((a) => a.combo);
     this.stage =
@@ -145,8 +158,7 @@ export class CompanionBattle implements AuthoredPageEvent {
         vx: sample.vx,
         vy: sample.vy,
       });
-      const angle = this.session.angle(sample, f.time);
-      a.body.angle += (angle - a.body.angle) * (1 - Math.exp(-f.dt * 9));
+      a.body.angle = this.session.orient(sample, a.body.angle, f.time, f.dt);
       a.body.sync();
       a.expression = this.combat.feedback(sample.kind, f.time);
       a.hitUntil = this.combat.flashUntil(sample.kind);
@@ -162,7 +174,12 @@ export class CompanionBattle implements AuthoredPageEvent {
     paintCompanionCombat(ctx, this.combat, time, f.width, f.height, foreground);
     const leaf = f.actors.find((a) => a.kind === 'sprout')!;
     const fire = f.actors.find((a) => a.kind === 'ember')!;
-    if (fire.visible && leaf.visible)
+    if (
+      fire.visible &&
+      leaf.visible &&
+      !this.combat.isParalyzed('sprout', time) &&
+      !this.combat.isParalyzed('ember', time)
+    )
       paintSproutLift(
         ctx,
         { ...leaf.body, w: leaf.size, h: leaf.size },

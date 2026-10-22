@@ -13,6 +13,7 @@ export type CalculatorReplica = Combatant & {
   intangible: true;
 };
 export type ReplicaFlash = CombatPoint & {
+  owner?: CombatId;
   to: CombatPoint;
   size: number;
   start: number;
@@ -39,6 +40,7 @@ export class CalculatorReplicas {
       end: now + 11200,
     });
     this.flashes.push({
+      owner: combatId(owner),
       ...owner,
       to: { ...owner },
       size: owner.size,
@@ -94,6 +96,7 @@ export class CalculatorReplicas {
         vy: 0,
       });
       this.flashes.push({
+        owner: split.owner,
         x: owner.x,
         y: owner.y,
         to,
@@ -120,5 +123,15 @@ export class CalculatorReplicas {
   }
   clear() {
     this.actors.length = this.flashes.length = this.splits.length = 0;
+  }
+  interrupt(owner: CombatId) {
+    const removed = this.actors.filter((a) => a.decoyOf === owner);
+    for (let n = this.actors.length - 1; n >= 0; n--)
+      if (this.actors[n]!.decoyOf === owner) this.actors.splice(n, 1);
+    for (let n = this.splits.length - 1; n >= 0; n--)
+      if (this.splits[n]!.owner === owner) this.splits.splice(n, 1);
+    for (let n = this.flashes.length - 1; n >= 0; n--)
+      if (this.flashes[n]!.owner === owner) this.flashes.splice(n, 1);
+    return removed;
   }
 }

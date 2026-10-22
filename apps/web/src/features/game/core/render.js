@@ -1,3 +1,4 @@
+import { paintWorkshopHammer } from './hammer-paint.js';
 import { paintEntityBuffs } from '../../entities/buff-paint';
 import * as toyArt from './toy-art.js';
 import { paintSceneBackdrop, paintRoller } from './scene-art.js';
@@ -275,24 +276,7 @@ class Renderer {
     if (g.hammerPoint && g.time - g.lastHammer < 0.22) {
       const p = g.hammerPoint,
         t = (g.time - g.lastHammer) / 0.22;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(-0.65 + Math.sin(t * Math.PI) * 0.45);
-      ctx.fillStyle = '#EFAD74';
-      roundRect(ctx, -5, -12, 10, 43, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#683D46';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#FFE79A';
-      roundRect(ctx, -28, -29, 54, 24, 7);
-      ctx.fill();
-      ctx.strokeStyle = '#B48A56';
-      ctx.stroke();
-      ctx.fillStyle = '#FFFFFF5C';
-      roundRect(ctx, -22, -25, 39, 5, 2);
-      ctx.fill();
-      ctx.restore();
+      paintWorkshopHammer(ctx, p, t);
     }
     if (p && g.tool === 'laser') {
       const origin = { x: g.W / 2, y: g.H - 23 },

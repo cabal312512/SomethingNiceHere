@@ -1,4 +1,5 @@
 import type { Tool } from './core/game';
+import { useId } from 'react';
 export type WorkshopIconName =
   | Tool
   | 'tilt'
@@ -48,6 +49,7 @@ export function WorkshopIcon({
   name: WorkshopIconName;
   size?: number;
 }) {
+  if (name === 'crusher') return <IronHammerIcon size={size} />;
   return (
     <svg
       width={size}
@@ -61,6 +63,72 @@ export function WorkshopIcon({
       aria-hidden="true"
     >
       <path d={paths[name]} />
+      {name === 'megabomb' && (
+        <>
+          <path
+            d="M4 4l2 2m12 12 2 2M5 10l-2 1m16 3 2-1M10 4l1-2m3 18 1 2"
+            strokeWidth=".8"
+            opacity=".65"
+          />
+          <circle cx="4" cy="16" r=".65" fill="currentColor" stroke="none" />
+          <circle cx="20" cy="8" r=".65" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {name === 'storm' && (
+        <>
+          <path d="M4 5h3m-5 9h2m14 7h3" strokeWidth=".75" opacity=".6" />
+          <path
+            d="m19 4 .5-1 .5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+function IronHammerIcon({ size }: { size: number }) {
+  const id = `iron-${useId().replaceAll(':', '')}`;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2=".5" y2="1">
+          <stop stopColor="#eaf4f5" />
+          <stop offset=".3" stopColor="#adbec7" />
+          <stop offset=".5" stopColor="#f0f6f4" />
+          <stop offset="1" stopColor="#6b8698" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-32 12 12)">
+        <path
+          d="M10.7 9h3v12h-3z"
+          fill="#67818d"
+          stroke="#4d687a"
+          strokeWidth=".8"
+        />
+        <path d="M10.5 15h3.4v6h-3.4z" fill="#405e72" />
+        <path d="m11 17 2-.7m-2 2.7 2-.7" stroke="#a4b9be" strokeWidth=".65" />
+        <path
+          d="m4 3 1.6-1h13L20 3v7l-1.4 1h-13L4 10V3Z"
+          fill={`url(#${id})`}
+          stroke="#607c8e"
+          strokeWidth=".9"
+        />
+        <path
+          d="M6 3.5h11.5m-11 1v4.5m11-4.5v4.5"
+          stroke="#f3fbf9"
+          strokeWidth=".8"
+        />
+        <path d="M8 4.5v4m8-4v4" stroke="#6d8796" strokeWidth=".8" />
+      </g>
     </svg>
   );
 }

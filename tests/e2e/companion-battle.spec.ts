@@ -27,7 +27,7 @@ async function seedBattle(page: Page) {
 }
 
 for (const width of [1440, 390]) {
-  test(`independent nova and starstorm overlap and release a screen wave at ${width}`, async ({
+  test(`independent nova and meteor rain overlap and release a screen wave at ${width}`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -46,7 +46,7 @@ for (const width of [1440, 390]) {
     });
     await waitForStage(page, cast, 'clashing');
     await expect(cast).toHaveAttribute('data-active-skills', /nova/);
-    await expect(cast).toHaveAttribute('data-active-skills', /starstorm/);
+    await expect(cast).toHaveAttribute('data-active-skills', /meteorstorm/);
     await page.clock.runFor(650);
     await page.screenshot({
       path: `.cache/previews/companion-battle-nova-ring-${width}.png`,
@@ -81,7 +81,7 @@ for (const width of [1440, 390]) {
     });
     await page.clock.runFor(2600);
     await expect(cast).toHaveAttribute('data-event-stage', 'battling');
-    await expect(cast.locator('.page-companion')).toHaveCount(3);
+    await expect(cast.locator('.page-companion:visible')).toHaveCount(3);
     await page.screenshot({
       path: `.cache/previews/companion-battle-opening-${width}.png`,
     });
@@ -95,7 +95,7 @@ for (const width of [1440, 390]) {
     });
     await waitForStage(page, cast, 'clashing');
     await expect(cast).toHaveAttribute('data-active-skills', /crossfire/);
-    await expect(cast).toHaveAttribute('data-active-skills', /starstorm/);
+    await expect(cast).toHaveAttribute('data-active-skills', /meteorstorm/);
     await page.clock.runFor(650);
     await page.screenshot({
       path: `.cache/previews/companion-battle-starstorm-${width}.png`,

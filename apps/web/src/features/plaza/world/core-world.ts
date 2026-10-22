@@ -1733,7 +1733,7 @@ export class CoreWorld {
     g.contact = contact;
     const distance = Math.hypot(b.x - previous.x, b.y - previous.y),
       force = Math.hypot(g.vx, g.vy);
-    if (i.prop === 'castle' && distance > 0.5) i.displaced = true;
+    this.beach?.moved(i);
     if (force > 290 && distance > 2) {
       i.thrownUntil = this.time + 2000;
       // Swept contacts make a held object hit things along its path, too.
@@ -1843,29 +1843,7 @@ export class CoreWorld {
       i.bubble = undefined;
       i.bubbleUntil = 0;
     }
-    if (
-      !cancel &&
-      g.moved &&
-      i.actor === 'pebble' &&
-      this.scene === 'beach' &&
-      this.activity === 'done' &&
-      !this.cues.has(40)
-    ) {
-      const castle = this.items.get('castle');
-      if (castle && !castle.displaced && castle.lastHit < 0) {
-        const roof = castle.body.y - castle.h * 0.43,
-          feet = b.y + i.h * 0.38;
-        if (
-          Math.abs(b.x - castle.body.x) < castle.w * 0.19 &&
-          feet < roof + 12 * this.size &&
-          feet > roof - i.h
-        ) {
-          i.placedAt = this.time;
-          i.restingAt = undefined;
-          i.next = Math.max(i.next, this.time + 4000);
-        }
-      }
-    }
+    if (!cancel && g.moved) this.beach?.dropped(i);
     this.dirty = true;
     this.paint(i);
   }

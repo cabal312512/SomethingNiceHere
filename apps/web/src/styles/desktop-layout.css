@@ -27,6 +27,20 @@
 :root[data-desktop-layout='expanded'] .plaza-grid {
   gap: 20px;
 }
+/* Reserve a real label row; viewport-height rules must not overfill this slot. */
+:root[data-desktop-layout='expanded'] .j-orb {
+  container-type: size;
+  gap: 4px;
+}
+:root[data-desktop-layout='expanded'] .j-orb > .j-mood-face {
+  width: min(90px, calc(100cqh - 25px));
+  height: min(90px, calc(100cqh - 25px));
+}
+:root[data-desktop-layout='expanded'] .j-mood-name {
+  flex: none;
+  margin-top: 0;
+  line-height: 1.4;
+}
 /* One navigation footprint; each arrow retains its original glass material. */
 :root[data-desktop-layout='expanded']
   .plaza-stage

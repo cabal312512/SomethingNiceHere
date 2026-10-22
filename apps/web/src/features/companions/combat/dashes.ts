@@ -39,6 +39,7 @@ export type DashStrike = CombatPoint & {
   hit: Set<CombatId>;
 };
 export type DashTrace = {
+  owner?: CombatId;
   from: CombatPoint;
   to: CombatPoint;
   size: number;
@@ -258,6 +259,7 @@ export class CometDashes {
       Object.assign(dash, { x: owner.x, y: owner.y });
       if (p < 1 && !blocked) continue;
       this.traces.push({
+        owner: dash.owner,
         from: dash.from,
         to: { x: owner.x, y: owner.y },
         size: owner.size,
@@ -283,6 +285,12 @@ export class CometDashes {
     for (let n = this.active.length - 1; n >= 0; n--)
       if (this.active[n]!.owner === id || this.active[n]!.target === id)
         this.active.splice(n, 1);
+  }
+  interrupt(owner: CombatId) {
+    for (let n = this.active.length - 1; n >= 0; n--)
+      if (this.active[n]!.owner === owner) this.active.splice(n, 1);
+    for (let n = this.traces.length - 1; n >= 0; n--)
+      if (this.traces[n]!.owner === owner) this.traces.splice(n, 1);
   }
   cease(now: number) {
     for (const dash of this.active) {

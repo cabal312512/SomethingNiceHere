@@ -20,7 +20,7 @@ for (const width of [1440, 390]) {
     await page.clock.runFor(2000);
     await expect(
       page.getByRole('button', { name: '召来小电', exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCSS('opacity', '0');
     expect(await summonCalculator(page, true)).toBe(true);
     await page.clock.runFor(650);
     await expect(layer).toHaveAttribute('data-encounter', 'battling');

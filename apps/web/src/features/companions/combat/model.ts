@@ -1,5 +1,11 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { CompanionContact } from '../companion-contact';
+import {
+  infernoAttributes,
+  meteorAttributes,
+  starNetAttributes,
+  calculatorPulseAttributes,
+} from '@snh/contracts/entity-attributes';
 export type CombatKind = CompanionKind;
 export type CombatId = string;
 export type CombatAction =
@@ -7,6 +13,10 @@ export type CombatAction =
   | 'water'
   | 'seeker'
   | 'flame'
+  | 'inferno'
+  | 'meteorstorm'
+  | 'starnet'
+  | 'pulse'
   | 'starstorm'
   | 'nova'
   | 'dash'
@@ -151,6 +161,10 @@ export const combatCooldowns: Record<CombatAction, number> = {
   water: 1120,
   seeker: 6200,
   flame: 1650,
+  inferno: infernoAttributes.cooldown,
+  meteorstorm: meteorAttributes.cooldown,
+  starnet: starNetAttributes.cooldown,
+  pulse: calculatorPulseAttributes.cooldown,
   starstorm: 20000,
   nova: 26000,
   dash: 4800,
@@ -167,6 +181,10 @@ export const ownerOf: Record<CombatAction, CombatKind> = {
   water: 'sprout',
   seeker: 'sprout',
   flame: 'ember',
+  inferno: 'ember',
+  meteorstorm: 'sprout',
+  starnet: 'comet',
+  pulse: 'calculator',
   starstorm: 'sprout',
   nova: 'comet',
   dash: 'comet',

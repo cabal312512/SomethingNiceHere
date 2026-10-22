@@ -63,6 +63,8 @@ export class Game {
   loadPreset(preset: Preset | 'entry'): void;
   addEntryToy(): void;
   setEntryMushroom(visible: boolean): void;
+  readonly entryEffects: { megabomb: boolean; storm: boolean };
+  triggerEntryEffect(tool: 'megabomb' | 'storm'): boolean;
   setGravity(x: number, y: number): void;
   queueSpawn(options: {
     material: Material;

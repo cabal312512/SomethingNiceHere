@@ -66,6 +66,7 @@ export interface AuthoredPageEvent {
   readonly controllingSprout?: boolean;
   readonly ownsCometTrail?: boolean;
   readonly activeSkills?: readonly string[];
+  isParalyzed?(kind: CompanionKind, now: number): boolean;
   readonly replicas?: readonly Combatant[];
   readonly cardPassThrough?: ReadonlySet<CompanionKind>;
   readonly passesGacha?: ReadonlySet<CompanionKind>;

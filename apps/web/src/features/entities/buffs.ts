@@ -35,8 +35,16 @@ export class EntityBuffs {
     });
   }
   has(id: string, kind: BuffKind, now: number) {
+    return !!this.get(id, kind, now);
+  }
+  get(id: string, kind: BuffKind, now: number) {
     const buff = this.members.get(id)?.get(kind);
-    return !!buff && now >= buff.start && now < buff.end;
+    return buff && now >= buff.start && now < buff.end ? buff : undefined;
+  }
+  remove(id: string, kind: BuffKind) {
+    const buffs = this.members.get(id);
+    buffs?.delete(kind);
+    if (!buffs?.size) this.members.delete(id);
   }
   active(id: string, now: number): readonly BuffState[] {
     return [...(this.members.get(id)?.values() ?? [])].filter(

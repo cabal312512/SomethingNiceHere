@@ -1,7 +1,6 @@
 import { paintCompanionLink } from '../../companions/companion-effects';
 import type { CoreItem as Item } from './core-types';
 import type { ActivityHost } from './activity-host';
-import { sceneProps } from './scenes';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Sandcastle choreography and the later player-assisted thank-you response. */
@@ -210,25 +209,45 @@ export class BeachDirector {
       });
   }
 
+  moved(item: Item) {
+    if (item.prop !== 'castle' || item.fixed || item.displaced) return;
+    if (
+      Math.hypot(item.body.x - item.homeX, item.body.y - item.homeY) >
+        Math.max(18 * this.host.size, item.w * 0.1) ||
+      Math.abs(item.body.angle) > 0.18
+    )
+      item.displaced = true;
+  }
+  dropped(item: Item) {
+    if (
+      item.actor !== 'pebble' ||
+      !this.host.cues.has(25) ||
+      this.host.cues.has(40)
+    )
+      return;
+    const castle = this.host.items.get('castle');
+    if (!castle || castle.displaced) return;
+    const roof = castle.body.y - castle.h * 0.43,
+      feet = item.body.y + item.h * 0.38;
+    if (
+      Math.abs(item.body.x - castle.body.x) < castle.w * 0.19 &&
+      feet < roof + 12 * this.host.size &&
+      feet > roof - item.h
+    ) {
+      item.placedAt = this.host.time;
+      item.restingAt = undefined;
+      item.next = Math.max(item.next, this.host.time + 4000);
+    }
+  }
   afterPhysics() {
     const castle = this.host.items.get('castle'),
       left = this.host.items.get('actor-pebble');
     if (!castle || !left) return;
-    if (
-      !castle.fixed &&
-      (Math.hypot(castle.body.x - castle.homeX, castle.body.y - castle.homeY) >
-        1 ||
-        Math.abs(castle.body.angle) > 0.015)
-    )
-      castle.displaced = true;
+    this.moved(castle);
     if (left.placedAt === undefined) return;
-    const pristine =
-      !castle.displaced &&
-      castle.lastHit < 0 &&
-      castle.hp === sceneProps.beach.find((p) => p.id === 'castle')!.hp;
     if (
-      this.host.activity !== 'done' ||
-      !pristine ||
+      !this.host.cues.has(25) ||
+      castle.displaced ||
       this.host.cues.has(40) ||
       this.host.time - left.placedAt > 3500
     ) {
@@ -266,7 +285,8 @@ export class BeachDirector {
       actor.bubbleUntil = 0;
     }
     this.host.clearReply();
-    if (this.host.speak(left, 15, true)) {
+    // Player-earned gratitude must still work if pickup chatter used the scripted line budget.
+    if (this.host.speak(left, 15, true) || this.host.speak(left, 15)) {
       this.host.cues.add(40);
       this.host.expression(left, 'happy');
       left.until = this.host.time + 3400;

@@ -2,6 +2,7 @@ import type { CombatPoint } from './model';
 type Shock = CombatPoint & {
   size: number;
   start: number;
+  until?: number;
 };
 export const electricImpactLife = 680;
 // Open, uneven paths crawl around the silhouette rather than forming a radial halo.
@@ -44,9 +45,13 @@ export function paintElectricShock(
   now: number,
 ) {
   const age = now - shock.start;
-  if (age < 0 || age >= electricImpactLife) return;
-  const p = age / electricImpactLife,
-    fade = Math.min(1, age / 45) * Math.min(1, (1 - p) * 3),
+  const duration =
+    shock.until === undefined ? electricImpactLife : shock.until - shock.start;
+  if (age < 0 || age >= duration) return;
+  const p = age / duration,
+    fade =
+      Math.min(1, age / 45) *
+      Math.min(1, (1 - p) * (shock.until === undefined ? 3 : duration / 160)),
     frame = Math.floor(age / 65),
     size = shock.size * 0.84,
     lineScale = Math.max(0.65, size / 65);

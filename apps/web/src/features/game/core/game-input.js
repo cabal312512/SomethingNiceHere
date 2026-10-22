@@ -99,7 +99,7 @@ export function bindGameInput(game) {
       else if (game.tool === 'bomb') game.dropBomb(p);
       else if (game.tool === 'megabomb' && game.time - game.lastBomb > 0.3) {
         game.lastBomb = game.time;
-        game.explode(p.x, p.y, 1.8);
+        game.bloom(p);
       } else if (game.tool === 'crusher') game.hammer(p, 2.5);
       else if (game.tool === 'spawn') game.queueSpawn({ count: 1 }, p);
       updatePress();

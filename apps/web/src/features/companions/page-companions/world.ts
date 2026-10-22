@@ -29,6 +29,7 @@ import {
   type PageSurface,
 } from './card-geometry';
 import { GroundCompanionMotion } from '../ground-behavior';
+import { desktopLayout } from '../../../lib/desktop-layout';
 export type { PageSurface } from './card-geometry';
 import type { CompanionExpression } from '../CompanionArt';
 import { CometFlight } from '../comet-behavior';
@@ -154,6 +155,11 @@ export class PageCompanionWorld {
     return this.phase === 'intro'
       ? (this.script?.controllingSprout ?? false)
       : (this.encounter?.controllingSprout ?? false);
+  }
+  isParalyzed(kind: CompanionKind) {
+    return this.phase === 'intro'
+      ? (this.script?.isParalyzed?.(kind, this.time) ?? false)
+      : (this.encounter?.combat.isParalyzed(kind, this.time) ?? false);
   }
   paintEvent(
     ctx: CanvasRenderingContext2D,
@@ -285,7 +291,9 @@ export class PageCompanionWorld {
       width: width * 0.6,
       height: height * 0.4,
     };
-    const baseSize = width < 700 ? 31 : clamp(width * 0.035, 43, 58);
+    const baseSize =
+      (width < 700 ? 31 : clamp(width * 0.035, 43, 58)) *
+      desktopLayout(width, height).scale;
     for (const actor of this.actors) {
       const size = companionSize(actor.kind, baseSize);
       if (size !== actor.size) actor.body.scale(size / actor.size);
@@ -964,6 +972,7 @@ export class PageCompanionWorld {
     }
     for (const actor of this.actors) {
       if (!actor.visible) continue;
+      if (this.isParalyzed(actor.kind)) continue;
       if (actor.cloud?.mode === 'sleep') continue;
       const b = actor.body,
         sample = {
@@ -1167,7 +1176,16 @@ export class PageCompanionWorld {
       this.script?.interact?.(this.time);
     }
   }
+  get canSummonCalculator() {
+    return (
+      !!this.encounter?.permitted &&
+      this.script?.allowsEncounter !== false &&
+      !(this.phase === 'intro' && this.script?.stage === 'arriving') &&
+      this.actors.some((a) => a.kind === 'calculator' && !a.visible)
+    );
+  }
   spawnCalculator(interruptPerformance = false) {
+    if (interruptPerformance && !this.canSummonCalculator) return false;
     if (interruptPerformance && this.encounter && this.phase === 'intro') {
       if (this.script?.stage === 'arriving') return false;
       this.script?.interact?.(this.time);
