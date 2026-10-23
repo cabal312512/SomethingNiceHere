@@ -9,7 +9,11 @@ export type PowerHost = {
   explode(x: number, y: number, power: number): void;
   stormEmission?: number;
 };
-export function bloom(game: PowerHost, point: { x: number; y: number }): void;
+export function bloom(
+  game: PowerHost,
+  point: { x: number; y: number },
+  effectLimit?: number,
+): void;
 export function storm(
   game: PowerHost,
   point: { x: number; y: number },

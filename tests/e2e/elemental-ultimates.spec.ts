@@ -182,7 +182,7 @@ test('paralysis cancels a live meteor storm, shows sustained pain and electricit
   await page.clock.runFor(2000);
   await expect(leaf.locator('svg')).toHaveAttribute('data-expression', 'hurt');
   await page.screenshot({ path: '.cache/elemental-skills/paralysis-page.png' });
-  await page.clock.runFor(900);
+  await page.clock.runFor(3900);
   await expect(leaf).toHaveAttribute('data-paralyzed', 'false');
   expect(errors).toEqual([]);
 });

@@ -8,6 +8,7 @@ import { math } from './config.js';
 const { clamp, pick, rand } = math;
 const TAU = Math.PI * 2;
 import { isHeld as held } from './entity-budget.js';
+import { stepCurio } from './curio-toys.js';
 
 export function updatePlanetExpression(game, e, dt, heldIDs, nearby) {
   const b = e.body,
@@ -145,6 +146,7 @@ export function tickEggs(game, dt) {
     gy = game.world.gravity;
   for (const e of snapshot) {
     if (!game.entities.has(e.id)) continue;
+    if (e.curio) stepCurio(game, e, dt, heldIDs.has(e.id));
     if (e.rain && game.time < e.rain.until) {
       for (const b of game.bodies(e)) {
         b.vx *= Math.exp(-8 * dt);

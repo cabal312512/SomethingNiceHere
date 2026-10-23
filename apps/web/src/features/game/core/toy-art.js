@@ -544,36 +544,6 @@ export function flyingSaucer(renderer, c, e, time) {
 export function eggBackdrop(renderer, c, time) {
   const g = renderer.game;
   for (const e of g.entities.values()) {
-    if (e.sceneMotor && e.body.group === e.sceneMotor.group) {
-      const b = e.body,
-        m = e.sceneMotor;
-      c.save();
-      c.translate(b.x, b.y);
-      c.strokeStyle = '#B9CDD9';
-      c.lineWidth = 5 * m.unit;
-      c.beginPath();
-      c.arc(0, 0, m.radius, 0, TAU);
-      c.stroke();
-      c.strokeStyle = '#F8FCFF';
-      c.lineWidth = 1.7 * m.unit;
-      c.beginPath();
-      c.arc(0, 0, m.radius - 2 * m.unit, 0, TAU);
-      c.stroke();
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * TAU + b.angle;
-        c.fillStyle = i % 3 ? '#EFD8AA' : '#F3BCD1';
-        c.beginPath();
-        c.arc(
-          Math.cos(a) * m.radius,
-          Math.sin(a) * m.radius,
-          2.5 * m.unit,
-          0,
-          TAU,
-        );
-        c.fill();
-      }
-      c.restore();
-    }
     if (e.rain && !e.abduction) {
       const p = g.position(e);
       if (g.averageVelocity(e).y > 300) {

@@ -2,6 +2,7 @@ import type { CompanionParticle } from './companion-particle';
 import { paintCometLight } from './comet-paint';
 import { paintElectricSpark } from './combat/electric-paint';
 import { paintCompanionFlourish } from './companion-flourishes';
+import { paintLeafTransfer } from './leaf-transfer-paint';
 type ParticlePainter = (
   ctx: CanvasRenderingContext2D,
   particle: Readonly<CompanionParticle>,
@@ -188,7 +189,8 @@ export function drawCompanionParticles(
     ctx.globalAlpha = alpha;
     ctx.fillStyle = p.color;
     ctx.translate(p.x, p.y);
-    if (p.portal || (p.comet && p.beam)) drawComet(ctx, p);
+    if (p.leafTrail) paintLeafTransfer(ctx, p);
+    else if (p.portal || (p.comet && p.beam)) drawComet(ctx, p);
     else if (p.flare) drawFlare(ctx, p);
     else if (p.beam) drawBeam(ctx, p);
     else if (p.electric) drawElectric(ctx, p);

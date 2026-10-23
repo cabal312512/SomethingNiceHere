@@ -12,7 +12,7 @@ export const companionAttributes: Readonly<
   tide: { hp: 3600, defense: 0.2 },
   moss: { hp: 2800, defense: 1 },
   plum: { hp: 2500, defense: 1 },
-  comet: { hp: 2000, defense: 0.9 },
+  comet: { hp: 2800, defense: 0.9 },
   lantern: { hp: 2900, defense: 0.9 },
   calculator: { hp: 6000, defense: 0.5 },
 };
@@ -97,6 +97,8 @@ export const objectHealth = {
   ufo: 5200,
   balloon: 400,
   clayToy: 550,
+  snowglobe: 650,
+  jellyfish: 750,
 } as const;
 export const toolDamage = {
   hammer: 180,
@@ -179,14 +181,14 @@ export const calculatorPulseAttributes = {
   interval: 1120,
   acceleration: 0.825,
   minimumInterval: 280,
-  ranges: [3.4, 5.1, 7.5, 10.6, 14.6, 19.5, Infinity],
+  ranges: [3.4, 5.1, 7.5, 10.6, 14.6, 19.5, 25, 32, Infinity],
   fade: 480,
   cooldown: 26000,
 } as const;
 
 /** Same buff refreshes, never multiplies into unbounded stacks. Times are milliseconds. */
 export const buffAttributes = {
-  paralyzed: { duration: 3000, defense: 1 },
+  paralyzed: { duration: 6000, defense: 1 },
   burning: {
     duration: 4500,
     defense: 1.1,

@@ -1,5 +1,73 @@
 import { test, expect } from './fixtures';
 
+test('garden and fairground fixtures have room around neighbouring structures across aspect ratios', async ({
+  page,
+}) => {
+  await page.goto('/?place=play');
+  const reports = await page.evaluate(async () => {
+    const gamePath = '/src/features/game/core/game.js',
+      physicsPath = '/src/features/game/core/physics.js';
+    const { Game } = await import(gamePath);
+    const { Physics } = await import(physicsPath);
+    const reports = [];
+    for (const [width, height] of [
+      [1014, 526],
+      [346, 552],
+      [650, 220],
+    ]) {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText =
+        'position:fixed;visibility:hidden;width:' +
+        width +
+        'px;height:' +
+        height +
+        'px';
+      document.body.append(canvas);
+      const game = new Game(canvas);
+      game.pause('test');
+      try {
+        for (const scene of ['welcome', 'carnival']) {
+          game.loadPreset(scene);
+          game.pauseReasons.clear();
+          let contacts = 0;
+          for (let n = 0; n <= 2400; n++) {
+            if (n % 240 === 0) {
+              const fixtures = [...game.entities.values()].filter(
+                (e) => e.sceneAnchored,
+              );
+              for (let a = 0; a < fixtures.length; a++)
+                for (let b = a + 1; b < fixtures.length; b++) {
+                  const first = fixtures[a],
+                    second = fixtures[b];
+                  if (
+                    first.structure === second.structure ||
+                    game.villageConnections?.get(first.structure) ===
+                      second.structure
+                  )
+                    continue;
+                  if (
+                    (Physics.contact(first.body, second.body)?.depth ?? 0) > 1
+                  )
+                    contacts++;
+                }
+            }
+            if (n < 2400) game.step(1 / 120);
+          }
+          reports.push({ width, scene, contacts });
+        }
+      } finally {
+        game.dispose();
+        canvas.remove();
+      }
+    }
+    return reports;
+  });
+  for (const report of reports)
+    expect(report.contacts, report.scene + ' at ' + report.width + 'px').toBe(
+      0,
+    );
+});
+
 test('the opening breaks only the balloon, furniture stays intact and releases on touch', async ({
   page,
 }) => {
@@ -102,7 +170,7 @@ test('switching from floating sets gravity before constructing the fairground', 
   );
   await page.goto('/?place=play');
   const modulePath = (await request).url();
-  await page.locator('.workshop canvas').waitFor();
+  await page.locator('.workshop-stage canvas').waitFor();
   await page.evaluate(async (modulePath) => {
     const { Game } = await import(modulePath);
     const load = Game.prototype.loadPreset;
@@ -153,12 +221,36 @@ test('carnival assemblies survive a full wheel turn in desktop, portrait and lan
         game.setGravity(0, 850);
         game.loadPreset('carnival');
         const count = game.entities.size;
+        const swings = new Map(
+          [...game.entities.values()]
+            .filter((e) => e.buildDetail?.role === 'swing-seat')
+            .map((e) => [e.id, { x: e.body.x, y: e.body.y }]),
+        );
         game.pauseReasons.clear();
         for (let i = 0; i < 2400; i++) game.step(1 / 120);
         const entities = [...game.entities.values()];
         reports.push({
           width,
           count,
+          swings: swings.size,
+          swingsMoved: entities.filter(
+            (e) =>
+              swings.has(e.id) &&
+              Math.hypot(
+                e.body.x - swings.get(e.id)!.x,
+                e.body.y - swings.get(e.id)!.y,
+              ) > 5,
+          ).length,
+          swingTilt: Math.max(
+            0,
+            ...entities
+              .filter((e) => swings.has(e.id))
+              .map((e) => Math.abs(e.body.angle)),
+          ),
+          floatingFlowerOrMushroom: entities.some(
+            (e) =>
+              e.eggPart?.type === 'flower' || e.eggPart?.type === 'mushroom',
+          ),
           after: game.entities.size,
           fragments: entities.filter((e) => e.gen > 0).length,
           looseAssemblyParts: entities.filter(
@@ -186,6 +278,10 @@ test('carnival assemblies survive a full wheel turn in desktop, portrait and lan
     expect(report.fragments).toBe(0);
     expect(report.looseAssemblyParts).toBe(0);
     expect(report.finite).toBe(true);
+    expect(report.swings).toBe(3);
+    expect(report.swingsMoved).toBeGreaterThan(0);
+    expect(report.swingTilt).toBeLessThan(0.001);
+    expect(report.floatingFlowerOrMushroom).toBe(false);
   }
 });
 
@@ -271,7 +367,7 @@ test('castle stays built and the floating opening tears one jelly into two playa
   page,
 }) => {
   await page.goto('/?place=play');
-  await page.locator('.workshop canvas').waitFor();
+  await page.locator('.workshop-stage canvas').waitFor();
   const reports = await page.evaluate(async (path) => {
     const { Game } = await import(path),
       reports = [];
@@ -395,7 +491,7 @@ test('all nine scenes continue simulating and rendering after their opening cues
   page,
 }) => {
   await page.goto('/?place=play');
-  await page.locator('.workshop canvas').waitFor();
+  await page.locator('.workshop-stage canvas').waitFor();
   const reports = await page.evaluate(async (path) => {
     const { Game } = await import(path);
     const canvas = document.createElement('canvas');

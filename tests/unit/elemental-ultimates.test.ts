@@ -43,6 +43,31 @@ function setup() {
   return { life, combat, fire, enemy, actors, step };
 }
 describe('elemental ultimates', () => {
+  it('allows knockback during meteor charging without cancelling its seal, while paralysis interrupts it', () => {
+    const leaf = actor('sprout', 'leaf', 400, 0),
+      enemy = actor('comet', 'enemy', 800, 1),
+      combat = new CompanionCombat(),
+      brain = new CombatFighter('sprout', 0, () => 0.9);
+    expect(combat.request('meteorstorm', leaf, enemy, 0)).toBe(true);
+    expect(
+      combat.receiveImpact(
+        leaf,
+        { kind: 'laser', amount: 100, source: { x: 200, y: 300 }, force: 1000 },
+        100,
+      ),
+    ).toBe(true);
+    brain.move(leaf, [leaf, enemy], combat, 116, 0.016, space);
+    expect(leaf.x).toBeGreaterThan(400);
+    combat.step(0.016, 116, [leaf, enemy], [], () => 0.9, space);
+    expect(combat.meteors.charging('leaf', 116)).toBe(true);
+    expect(combat.meteors.circles[0]!.x).toBe(leaf.x);
+    combat.step(0.016, 2100, [leaf, enemy], [], () => 0.9, space);
+    expect(combat.meteors.meteors.length).toBeGreaterThan(0);
+    expect(combat.paralyze(leaf, 2200)).toBe(true);
+    expect(combat.meteors.circles).toHaveLength(0);
+    expect(combat.meteors.meteors).toHaveLength(0);
+    combat.stop();
+  });
   it('rapidly closes to a clear gap, follows a moving enemy and applies sustained focused damage with revocable defense', () => {
     const { life, combat, fire, enemy, step } = setup();
     expect(combat.request('inferno', fire, enemy, 0)).toBe(true);

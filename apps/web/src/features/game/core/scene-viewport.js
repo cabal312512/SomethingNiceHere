@@ -22,6 +22,7 @@ export function resizeScene(game, oldW, oldH) {
       entity.kind === 'rigid' &&
       (entity.planet ||
         entity.ufo ||
+        entity.curio ||
         entity.eggPart ||
         entity.buildDetail ||
         entity.sceneToy ||
@@ -37,6 +38,10 @@ export function resizeScene(game, oldW, oldH) {
       entity.body.scale(factor);
       game.world.contain(entity.body);
       if (entity.ufo) entity.ufo.radius *= factor;
+      if (entity.curio) {
+        entity.curio.radius *= factor;
+        entity.curio.hoverY = entity.body.y;
+      }
       if (entity.sceneMotor) {
         entity.sceneMotor.radius *= factor;
         entity.sceneMotor.unit *= factor;
@@ -52,7 +57,12 @@ export function resizeScene(game, oldW, oldH) {
       }
       body.radius *= factor;
       body.restArea *= factor ** 2;
-      for (const link of body.links) link.rest *= factor;
+      body.referenceArea *= factor ** 2;
+      body.referenceReach *= factor;
+      for (const link of body.links) {
+        link.rest *= factor;
+        if (link.reference !== undefined) link.reference *= factor;
+      }
     }
   }
   for (const assembly of game.eggAssemblies || []) {

@@ -127,7 +127,15 @@ export class CombatFighter {
       this.impulse.y += received.y;
     }
     if (combat.isProtected(id, now)) this.impulse.x = this.impulse.y = 0;
-    if (combat.meteors.charging(id, now) || combat.starNets.placing(id, now)) {
+    if (combat.meteors.charging(id, now)) {
+      this.mode = 'casting';
+      self.vx = self.vy = 0;
+      advanceCombatMotion(self, this.impulse, dt, space);
+      this.impulse.x *= Math.exp(-dt * combatKnockback.decay);
+      this.impulse.y *= Math.exp(-dt * combatKnockback.decay);
+      return;
+    }
+    if (combat.starNets.placing(id, now)) {
       this.mode = 'casting';
       self.vx = self.vy = this.impulse.x = this.impulse.y = 0;
       return;

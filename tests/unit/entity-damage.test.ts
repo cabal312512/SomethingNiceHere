@@ -425,7 +425,7 @@ describe('versioned shared-health persistence', () => {
     ]);
     expect(next.objects[0]!.hp).toBe(objectHealth.house / 2);
     expect(next.machine!.hp).toBe(objectHealth.machine / 2);
-    expect(next.vitalityVersion).toBe(5);
+    expect(next.vitalityVersion).toBe(6);
     expect(habitatStateSchema.safeParse(next).success).toBe(true);
     expect(normalizeHabitatState(next)).toEqual(next);
     old.members[0]!.hp = 0;
@@ -448,7 +448,7 @@ describe('versioned shared-health persistence', () => {
     old.draws = 4;
     expect(habitatStateSchema.safeParse(old).success).toBe(true);
     const next = normalizeHabitatState(old);
-    expect(next.members.map((m) => m.hp)).toEqual([12000, 3500, 1000, 0]);
+    expect(next.members.map((m) => m.hp)).toEqual([12000, 3500, 1400, 0]);
     expect(next.objects).toEqual(old.objects);
     expect(next.machine).toEqual(old.machine);
     expect(habitatStateSchema.safeParse(next).success).toBe(true);
@@ -461,6 +461,27 @@ describe('versioned shared-health persistence', () => {
         state: next,
       }),
     ).toEqual(next);
+  });
+  it('rebases v5 comet HP proportionally without restoring already destroyed fragments', () => {
+    const old = normalizeHabitatState(legacy());
+    old.vitalityVersion = 5;
+    old.members[0] = { ...old.members[0]!, kind: 'comet', hp: 1000 };
+    old.objects.push({
+      id: 'destroyed-piece',
+      kind: 'piece',
+      source: 'house',
+      part: 0,
+      hp: 0,
+      x: 500,
+      y: 800,
+      angle: 0,
+    });
+    const next = normalizeHabitatState(old);
+    expect(next.members[0]!.hp).toBe(1400);
+    expect(next.objects.at(-1)!.hp).toBe(0);
+    expect(normalizeHabitatState(next)).toEqual(next);
+    old.members[0]!.hp = 0;
+    expect(normalizeHabitatState(old).members[0]!.hp).toBe(0);
   });
   it('compares synchronized data in the same version and still rejects healing or a forged health scale', () => {
     const old = legacy(),

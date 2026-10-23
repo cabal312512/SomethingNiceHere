@@ -1,9 +1,9 @@
 import { materialAttributes } from '@snh/contracts/entity-attributes';
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 export const config = {
-  maxEntities: 180,
-  maxPhysicsBodies: 420,
-  maxSoftBodies: 16,
+  maxEntities: 360,
+  maxPhysicsBodies: 900,
+  maxSoftBodies: 30,
   maxParticles: 400,
   maxFragmentsPerEvent: 9,
   fragmentLife: 14,
@@ -62,7 +62,7 @@ export const config = {
     },
     clay: {
       density: 0.7,
-      bounce: 0.08,
+      bounce: 0,
       friction: 0.65,
       toughness: materialAttributes.clay.hp,
       impact: materialAttributes.clay.threshold,

@@ -12,6 +12,8 @@ import { oval, rotateParts, fitParts } from './assembly-geometry.js';
 import { isHeld as held } from './entity-budget.js';
 import { toyPartCounts as kits } from './toy-kits.js';
 import { toyPalettes as palettes } from './toy-palettes.js';
+import { buildDecoratedAssembly } from './assembly-recipes.js';
+import { findSpawnPosition } from './spawn-placement.js';
 export function releaseKit(game, group) {
   if (!group) return;
   const connected = game.villageConnections?.get(group);
@@ -59,6 +61,7 @@ export function buildToy(game, type, x, y, width = 100) {
       e.structure = group;
       list.push(e);
     }
+    return e;
   };
   const tri = (dx, dy, w, h, color) => {
     const e = game.addRigid(
@@ -74,19 +77,24 @@ export function buildToy(game, type, x, y, width = 100) {
       e.structure = group;
       list.push(e);
     }
+    return e;
   };
-  if (type === 'robot') {
-    add('candy', 0, -33, 42, 29, '#B8AFE8');
-    add('candy', 0, 2, 48, 34, '#A0DCE3');
-    add('wood', -34, 0, 18, 13, '#F3CDA0');
-    add('wood', 34, 0, 18, 13, '#F3CDA0');
-    add('candy', -13, 31, 17, 22, '#AFCCE8');
-    add('candy', 13, 31, 17, 22, '#AFCCE8');
-    disk(-9, -35, 4, '#7096B0');
-    disk(9, -35, 4, '#7096B0');
-    add('wood', 0, -53, 5, 10, '#A9CFC8');
-    disk(0, -61, 4, '#F1B0C8');
-    add('glass', 0, 2, 16, 14, '#D0F4F4');
+  const petal = (dx, dy, rx, ry, color, angle = 0) => {
+    const e = game.addRigid(
+      oval(x0 + dx * s, y0 + dy * s, rx * s, ry * s),
+      'rubber',
+      { color, detail: 'kit', face: false },
+    );
+    if (e) {
+      e.structure = group;
+      e.body.angle = angle;
+      e.body.sync();
+      list.push(e);
+    }
+    return e;
+  };
+  if (buildDecoratedAssembly(type, { add, disk, tri, petal })) {
+    // The recipe supplies parts; common assembly linking stays below.
   } else if (type === 'rocket') {
     tri(0, -41, 36, 30, '#C4B1E8');
     for (let i = 0; i < 3; i++)
@@ -96,16 +104,6 @@ export function buildToy(game, type, x, y, width = 100) {
     tri(26, 25, 20, 28, '#F1AEC4');
     tri(0, 49, 20, 25, '#F5D084');
     add('wood', 0, 30, 38, 9, '#B6BFDC');
-  } else if (type === 'flower') {
-    add('wood', 0, 28, 8, 54, '#94CDB2');
-    tri(-17, 23, 29, 18, '#B6DFC3');
-    tri(17, 12, 27, 17, '#A8D6BE');
-    add('candy', 0, 48, 37, 13, '#BECCE8');
-    for (let i = 0; i < 7; i++) {
-      const a = (i * Math.PI * 2) / 7;
-      disk(Math.cos(a) * 22, -22 + Math.sin(a) * 22, 10, '#EEB7D7');
-    }
-    disk(0, -22, 15, '#F3D892');
   } else if (type === 'bridge') {
     for (const sign of [-1, 1])
       for (let i = 0; i < 3; i++)
@@ -221,7 +219,7 @@ export function makeEggToy(
   heading = 0,
   tone = null,
 ) {
-  const petalCount = 5 + (variant % 4),
+  const petalCount = 5 + (variant % 3),
     count = type === 'flower' ? petalCount + 5 : type === 'mushroom' ? 6 : 9;
   if (!game.reserveParts(count)) return [];
   const scale = Math.min(width, game.W * 0.44, game.H * 0.32) / 100,
@@ -322,13 +320,19 @@ export function makeEggToy(
     );
     box(0, 11, 27 + variant * 2, 5, pal[2], 'stripe');
   } else if (type === 'flower') {
-    box(0, 15, 6, 49 + variant * 4, '#8DC7AE', 'stem', 'wood');
-    const leaf = disk(-13, 17, 16, 6, '#AFE0C0', 'leaf', 'candy');
+    const petals = [
+      ['#ff7ba5', '#ef5289'],
+      ['#b38af2', '#9666dc'],
+      ['#ffbe55', '#ff974a'],
+      ['#72dbc2', '#42bfa9'],
+    ][variant % 4];
+    box(0, 15, 5, 49 + variant * 4, '#3db993', 'stem', 'wood');
+    const leaf = disk(-12, 18, 15, 6, '#70d39d', 'leaf', 'candy');
     if (leaf) {
       leaf.body.angle = -0.5;
       leaf.body.sync();
     }
-    const leaf2 = disk(14, 3, 16, 6, '#97D0B4', 'leaf', 'candy');
+    const leaf2 = disk(13, 3, 15, 6, '#46bd8c', 'leaf', 'candy');
     if (leaf2) {
       leaf2.body.angle = 0.5;
       leaf2.body.sync();
@@ -336,11 +340,11 @@ export function makeEggToy(
     for (let i = 0; i < petalCount; i++) {
       const a = (i / petalCount) * TAU,
         q = disk(
-          Math.cos(a) * 21,
-          -24 + Math.sin(a) * 21,
-          variant % 2 ? 12 : 10,
-          variant % 2 ? 8 : 13,
-          pal[0],
+          Math.cos(a) * 19,
+          -24 + Math.sin(a) * 19,
+          14 + (variant % 2),
+          9.5,
+          petals[i % 2],
           'petal',
         );
       if (q) {
@@ -348,8 +352,8 @@ export function makeEggToy(
         q.body.sync();
       }
     }
-    disk(0, -24, 13, 13, pal[2], 'pollen');
-    disk(0, 43 + variant * 2, 13, 5, pal[1], 'base', 'candy');
+    disk(0, -24, 12, 12, '#ffd25c', 'pollen');
+    disk(0, 43 + variant * 2, 17, 6, '#e9b774', 'base', 'candy');
   } else {
     box(0, 16, 17 - variant, 32 + variant * 3, '#F4E4CE', 'stem', 'wood');
     box(0, 30 + variant, 23, 8, '#EBCFB9', 'root', 'wood');
@@ -433,10 +437,17 @@ export function spawnEggBatch(game, type) {
         until: game.time + rand(0.65, 1.1),
       };
     }
-    const list = game.makeEggToy(
-      type,
+    const open = findSpawnPosition(game, {
+      material: type,
+      size: size * 0.8,
       x,
       y,
+    });
+    if (!open) continue;
+    const list = game.makeEggToy(
+      type,
+      open.x,
+      open.y,
       size,
       variant,
       heading,
@@ -471,7 +482,11 @@ export function solveEggAssemblies(game) {
         lx = link.orbitDX ?? link.dx,
         ly = link.orbitDY ?? link.dy,
         dx = root.x + lx * c - ly * s - b.x,
-        dy = root.y + lx * s + ly * c + (link.drop || 0) - b.y;
+        dy =
+          root.y +
+          (lx * s + ly * c) * (link.orbitScaleY ?? 1) +
+          (link.drop || 0) -
+          b.y;
       if (held(game, e)) {
         root.x -= dx * 0.65;
         root.y -= dy * 0.65;
@@ -516,5 +531,7 @@ export function linkAssembly(game, list, group) {
       angle: entity.body.angle - root.angle,
     };
   });
-  (game.eggAssemblies ??= []).push({ root: list[0], links, group });
+  const assembly = { root: list[0], links, group };
+  (game.eggAssemblies ??= []).push(assembly);
+  return assembly;
 }

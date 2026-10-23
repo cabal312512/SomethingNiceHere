@@ -1,3 +1,5 @@
+import { paintToyFace } from './toy-face-paint.js';
+import { paintCurio } from './curio-paint.js';
 import { paintWorkshopHammer } from './hammer-paint.js';
 import { paintEntityBuffs } from '../../entities/buff-paint';
 import * as toyArt from './toy-art.js';
@@ -128,6 +130,7 @@ class Renderer {
       );
   }
   rigid(ctx, e, time) {
+    if (e.curio) return paintCurio(ctx, e, time);
     if (e.planet) return this.ringPlanet(ctx, e, time);
     if (e.ufo) return this.flyingSaucer(ctx, e, time);
     if (e.sceneToy === 'roller') return paintRoller(this, ctx, e);
@@ -136,55 +139,16 @@ class Renderer {
   }
   face(ctx, x, y, r, strain = 0, blink = false) {
     if (this.currentEntity?.abduction) return this.cryFace(ctx, x, y, r);
-    const eyeR = clamp(r * 0.22, 2, 5.4),
-      space = r * 0.64;
-    ctx.fillStyle = '#276978';
-    for (const d of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(
-        x + d * space,
-        y,
-        eyeR,
-        blink ? 1.3 : eyeR * (1.1 + strain * 0.2),
-        0,
-        0,
-        TAU,
-      );
-      ctx.fill();
-      if (!blink && eyeR > 2.5) {
-        ctx.fillStyle = '#FFFFFFD0';
-        ctx.beginPath();
-        ctx.arc(x + d * space - 1, y - 1.5, 1, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = '#276978';
-      }
-    }
-    ctx.lineWidth = Math.max(1.4, r * 0.13);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#276978';
-    ctx.beginPath();
-    if (strain > 0.5) {
-      ctx.ellipse(x, y + r * 0.6, r * 0.18, r * 0.25, 0, 0, TAU);
-      ctx.stroke();
-    } else {
-      ctx.moveTo(x - r * 0.23, y + r * 0.42);
-      ctx.quadraticCurveTo(x, y + r * 0.68, x + r * 0.23, y + r * 0.42);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#FF70996B';
-    for (const d of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(
-        x + d * r * 1.03,
-        y + r * 0.35,
-        r * 0.32,
-        r * 0.16,
-        0,
-        0,
-        TAU,
-      );
-      ctx.fill();
-    }
+    const e = this.currentEntity,
+      b = e?.body ?? e?.soft?.bodies[0];
+    paintToyFace(ctx, x, y, r, {
+      seed: e?.seed ?? 0.5,
+      speed: Math.hypot(b?.vx ?? 0, b?.vy ?? 0),
+      time: this.game.time,
+      strain,
+      blink,
+      hurt: (e?.flash ?? 0) > 0.15,
+    });
   }
   jelly(ctx, e, time) {
     if (e.material === 'jelly') paintJelly(this, ctx, e, time);

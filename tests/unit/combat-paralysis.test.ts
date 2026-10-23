@@ -47,18 +47,18 @@ describe('shared paralysis control and interruption', () => {
     expect(leaf.y).toBeLessThan(initial.y - 80);
     expect(Math.abs(session.angle(leaf, 240))).toBeGreaterThan(Math.PI);
     expect(session.combat.attacks).toHaveLength(0);
-    for (let now = 256; now < 3000; now += 16)
+    for (let now = 256; now < 6000; now += 16)
       session.step([leaf], now, 0.016, space, [], () => 0.9);
     expect(leaf.y).toBe(775);
     expect(leaf.vy).toBe(0);
-    expect(session.combat.isParalyzed('leaf', 2999)).toBe(true);
-    const lastAngle = session.angle(leaf, 2999);
+    expect(session.combat.isParalyzed('leaf', 5999)).toBe(true);
+    const lastAngle = session.angle(leaf, 5999);
     expect(
-      Math.abs(session.orient(leaf, lastAngle, 3000, 0.016) - lastAngle),
+      Math.abs(session.orient(leaf, lastAngle, 6000, 0.016) - lastAngle),
     ).toBeLessThan(0.1);
     session.stop();
   });
-  it('stops every species for exactly 3 seconds, falls without hovering or bouncing, then permits attacks again', () => {
+  it('stops every species for exactly 6 seconds, falls without hovering or bouncing, then permits attacks again', () => {
     const session = new CombatSession(),
       enemy = actor('calculator', 'enemy', 1),
       actors = (['sprout', 'comet', 'ember', 'cloud', 'pebble'] as const).map(
@@ -70,7 +70,7 @@ describe('shared paralysis control and interruption', () => {
       expect(a.vx).toBe(0);
       expect(a.vy).toBe(0);
     }
-    for (let now = 16; now < 3000; now += 16) {
+    for (let now = 16; now < 6000; now += 16) {
       session.step([...actors, enemy], now, 0.016, space, [], () => 0.9);
       for (const a of actors) {
         expect(a.x).toBe(250);
@@ -80,9 +80,9 @@ describe('shared paralysis control and interruption', () => {
     }
     for (const a of actors) expect(a.y).toBeGreaterThan(700);
     const star = actors[1]!;
-    expect(session.combat.request('laser', star, enemy, 2999)).toBe(false);
-    expect(session.combat.isParalyzed('comet', 3000)).toBe(false);
-    expect(session.combat.request('laser', star, enemy, 3000)).toBe(true);
+    expect(session.combat.request('laser', star, enemy, 5999)).toBe(false);
+    expect(session.combat.isParalyzed('comet', 6000)).toBe(false);
+    expect(session.combat.request('laser', star, enemy, 6000)).toBe(true);
     session.stop();
   });
   it('explodes released seeker and meteor stars in place, removes both seals and leaves other casters intact', () => {
@@ -120,7 +120,7 @@ describe('shared paralysis control and interruption', () => {
     combat.step(0.016, 3000, [leaf, other, enemy], [], rng, space);
     expect(combat.interruptions.effects).toHaveLength(0);
     expect(combat.isParalyzed('leaf', 3000)).toBe(true);
-    expect(combat.launchSeeker(leaf, enemy, 5300)).toBe(true);
+    expect(combat.launchSeeker(leaf, enemy, 8300)).toBe(true);
     combat.stop();
   });
   it('cancels continuous dashes and all laser nodes, detonating the nodes together without launching attack waves', () => {
@@ -220,7 +220,7 @@ describe('shared paralysis control and interruption', () => {
     expect(world.encounter!.combat.isParalyzed('sprout', world.time)).toBe(
       true,
     );
-    advance(1800);
+    advance(4800);
     expect(world.encounter!.combat.isParalyzed('sprout', world.time)).toBe(
       false,
     );

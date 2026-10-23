@@ -53,7 +53,7 @@ class Effects {
     this.rings.push({ x, y, color, r, t: 0, life: 0.44 });
     if (this.rings.length > 35) this.rings.shift();
   }
-  bloom(x, y, radius) {
+  bloom(x, y, radius, limit = 12) {
     this.blooms.push({
       x,
       y,
@@ -62,7 +62,9 @@ class Effects {
       life: 1.15,
       max: 1.15,
     });
-    if (this.blooms.length > 12) this.blooms.shift();
+    const maximum = Math.max(1, Math.min(32, limit));
+    if (this.blooms.length > maximum)
+      this.blooms.splice(0, this.blooms.length - maximum);
   }
   wind(x, y, radius, phase) {
     this.winds.push({ x, y, radius, phase: phase * 3, life: 0.6, max: 0.6 });

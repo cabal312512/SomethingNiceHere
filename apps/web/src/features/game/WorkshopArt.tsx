@@ -1,3 +1,7 @@
+import { MaterialSample } from './MaterialSample';
+import { WorkshopIcon } from './WorkshopIcon';
+import { CurioSample } from './CurioSample';
+import type { Material } from './core/game';
 import { useId, type ReactNode } from 'react';
 
 type Paint = Record<
@@ -313,7 +317,7 @@ export function SceneArt({ name }: { name: string }) {
                 />
                 <path
                   d="M29 8v42M8 29h42m-36-15 30 30m0-30L14 44"
-                  stroke="#bdadd8"
+                  stroke="#eaf6dc"
                 />
                 <circle cx="29" cy="29" r="3" fill={p.sun} />
                 <rect
@@ -322,7 +326,7 @@ export function SceneArt({ name }: { name: string }) {
                   width="10"
                   height="9"
                   rx="2.5"
-                  fill={p.pink}
+                  fill="#fff0c9"
                 />
                 <rect
                   x="45"
@@ -338,7 +342,7 @@ export function SceneArt({ name }: { name: string }) {
                   width="10"
                   height="9"
                   rx="2.5"
-                  fill={p.lilac}
+                  fill="#78bddb"
                 />
                 <rect
                   x="3"
@@ -350,11 +354,11 @@ export function SceneArt({ name }: { name: string }) {
                 />
                 <path d="M59 45h16v9H59m4-9V34h8v11" fill={p.blue} />
                 <path d="M59 35h15" stroke="#bcacdf" strokeWidth="2.8" />
-                <circle cx="62" cy="56" r="3.3" fill={p.pink} />
-                <circle cx="72" cy="56" r="3.3" fill={p.pink} />
-                <path d="M67 25v9" stroke="#a0bca6" />
-                <circle cx="67" cy="19" r="6" fill={p.sun} />
-                <circle cx="67" cy="19" r="2" fill={p.pink} />
+                <circle cx="62" cy="56" r="3.3" fill={p.blue} />
+                <circle cx="72" cy="56" r="3.3" fill={p.blue} />
+                <path d="M65 23v10m-7-9v6m14-6v6" stroke="#a0bca6" />
+                <path d="M54 23q11-17 22 0Z" fill="#fff0c9" stroke="#8bcfbb" />
+                <path d="m62 23 3-9 3 9" fill="#8bcfbb" stroke="none" />
               </>
             );
           default:
@@ -366,7 +370,8 @@ export function SceneArt({ name }: { name: string }) {
                   fill={p.ice}
                 />
                 <circle cx="18" cy="33" r="3" fill={p.sun} />
-                <path d="M50 38h22v19H50m-5-19 16-14 16 14Z" fill={p.lilac} />
+                <path d="M50 38h22v19H50Z" fill="#fff0c9" />
+                <path d="m45 38 16-14 16 14Z" fill="#f1a18b" />
                 <path
                   d="M58 57V45h7v12m-12-15h3v5h-3m12-5h3v5h-3"
                   fill={p.ice}
@@ -392,204 +397,18 @@ export function SceneArt({ name }: { name: string }) {
 }
 
 export function MaterialArt({ name }: { name: string }) {
-  return (
-    <Art>
-      {(p) => {
-        switch (name) {
-          case 'glass':
-            return (
-              <>
-                <path d="m25 12 25 3 14 27-27 14-20-24Z" fill={p.ice} />
-                <path
-                  d="m25 12 11 14 14-11M36 26l1 30m-1-30 28 16M20 31l16-5m1 30 13-30"
-                  stroke="#f8ffff"
-                  strokeWidth="1.8"
-                />
-                <path d="m28 16 6 7" stroke="#fff" strokeWidth="3" />
-                <Spark x={64} y={17} />
-              </>
-            );
-          case 'rubber':
-            return (
-              <>
-                <circle cx="40" cy="33" r="23" fill={p.mint} stroke="#7eb6ac" />
-                <path
-                  d="M23 35a18 18 0 0 1 16-19m17 18a16 16 0 0 1-13 15"
-                  stroke="#e9fff7"
-                  strokeWidth="3"
-                />
-                <path d="M24 49q9 3 14 0" stroke="#8ac4b7" strokeWidth="2" />
-                <Spark x={68} y={19} color="#edcf94" />
-              </>
-            );
-          case 'wood':
-            return (
-              <>
-                <rect
-                  x="17"
-                  y="13"
-                  width="46"
-                  height="41"
-                  rx="8"
-                  fill={p.wood}
-                  stroke="#bc9d84"
-                />
-                <path
-                  d="M23 24q13 7 34 0M23 34q19-7 34 0m-32 11q15-5 30-1"
-                  stroke="#c6a282"
-                  strokeWidth="1.4"
-                />
-                <ellipse cx="42" cy="33" rx="5" ry="2.5" stroke="#c6a282" />
-                <path d="M23 18h17" stroke="#fff8e9" strokeWidth="2" />
-              </>
-            );
-          case 'jelly':
-            return (
-              <>
-                <path
-                  d="M17 38c-3-18 8-29 23-25 20-4 30 11 24 28-5 16-16 16-25 13-15 4-21-4-22-16Z"
-                  fill={p.pink}
-                  stroke="#c996b5"
-                />
-                <ellipse
-                  cx="31"
-                  cy="23"
-                  rx="10"
-                  ry="4"
-                  transform="rotate(-25 31 23)"
-                  fill="#fff"
-                  opacity=".66"
-                  stroke="none"
-                />
-                <Face x={41} y={33} />
-                <circle
-                  cx="55"
-                  cy="45"
-                  r="2.5"
-                  fill="#fff"
-                  opacity=".5"
-                  stroke="none"
-                />
-              </>
-            );
-          case 'clay':
-            return (
-              <>
-                <path
-                  d="M16 42c-2-13 3-20 12-19 3-14 15-17 23-8 12 0 17 10 13 18 5 14-7 23-24 19-17 5-27-1-24-10Z"
-                  fill={p.lilac}
-                  stroke="#a99dcc"
-                />
-                <path
-                  d="M26 36q14-6 28-2m-27 11q11-4 23-2"
-                  stroke="#ece5fb"
-                  strokeWidth="2"
-                />
-                <path d="M34 20q5-5 11-2" stroke="#fff" strokeWidth="2.8" />
-              </>
-            );
-          case 'foam':
-            return (
-              <>
-                <rect
-                  x="18"
-                  y="11"
-                  width="44"
-                  height="44"
-                  rx="12"
-                  fill={p.sun}
-                  stroke="#cdb781"
-                />
-                <g fill="#d5b674" stroke="none" opacity=".62">
-                  <circle cx="29" cy="24" r="3" />
-                  <circle cx="48" cy="23" r="4" />
-                  <circle cx="40" cy="38" r="3" />
-                  <circle cx="25" cy="44" r="2" />
-                  <circle cx="54" cy="44" r="2.7" />
-                </g>
-                <path d="M24 19q4-3 10-3" stroke="#fff9e6" strokeWidth="2.5" />
-              </>
-            );
-          case 'superball':
-            return (
-              <>
-                <circle cx="40" cy="33" r="22" fill={p.blue} stroke="#86b5d1" />
-                <ellipse
-                  cx="40"
-                  cy="33"
-                  rx="20"
-                  ry="8"
-                  transform="rotate(-28 40 33)"
-                  fill={p.lilac}
-                  stroke="#eaf4ff"
-                  strokeWidth="1.6"
-                />
-                <path d="M26 20q4-5 10-5" stroke="#fff" strokeWidth="3" />
-                <circle
-                  cx="51"
-                  cy="45"
-                  r="2"
-                  fill="#fff"
-                  opacity=".62"
-                  stroke="none"
-                />
-              </>
-            );
-          case 'ice':
-            return (
-              <>
-                <path d="m25 10 24 1 16 24-17 23-27-7-10-26Z" fill={p.ice} />
-                <path
-                  d="m25 10 12 23 12-22M37 33l11 25M37 33l28 2M37 33 21 51M37 33 11 25"
-                  stroke="#f4ffff"
-                  strokeWidth="1.8"
-                />
-                <path d="m26 17 7 13" stroke="#fff" strokeWidth="2.5" />
-                <Spark x={66} y={15} color="#a9cbdc" />
-              </>
-            );
-          default:
-            return (
-              <>
-                <rect
-                  x="11"
-                  y="31"
-                  width="27"
-                  height="24"
-                  rx="5"
-                  fill={p.mint}
-                />
-                <rect
-                  x="40"
-                  y="31"
-                  width="28"
-                  height="24"
-                  rx="5"
-                  fill={p.pink}
-                />
-                <rect
-                  x="25"
-                  y="10"
-                  width="28"
-                  height="24"
-                  rx="5"
-                  fill={p.sun}
-                />
-                <path
-                  d="M17 38h12m17 0h13M31 17h13"
-                  stroke="#fff"
-                  strokeWidth="2"
-                />
-                <path d="M18 52h12m17 0h13" stroke="#fff" strokeOpacity=".35" />
-              </>
-            );
-        }
-      }}
-    </Art>
-  );
+  return <MaterialSample name={name as Material} />;
 }
 
 export function SpecialArt({ name }: { name: string }) {
+  if (name === 'bloom')
+    return (
+      <span className="workshop-sample workshop-bloom-sample">
+        <WorkshopIcon name="megabomb" size={38} />
+      </span>
+    );
+  if (name === 'snowglobe' || name === 'jellyfish')
+    return <CurioSample name={name} />;
   return (
     <Art>
       {(p) => {

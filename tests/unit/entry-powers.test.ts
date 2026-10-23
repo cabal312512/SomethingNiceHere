@@ -36,6 +36,30 @@ function setup() {
 }
 
 describe('entry showcases share full workshop powers', () => {
+  it('releases a nearby authored structure before applying wind force', () => {
+    const { game } = setup(),
+      body = Physics.Body.circle(120, 100, 10);
+    body.static = true;
+    body.invMass = body.invInertia = 0;
+    game.world.add(body);
+    const entity = { id: 1, body, sceneAnchored: true };
+    const host = {
+      ...game,
+      entities: new Map([[1, entity]]),
+      position: () => body,
+      wakeStructure: vi.fn(() => {
+        body.static = false;
+        body.invMass = 1 / body.mass;
+        entity.sceneAnchored = false;
+      }),
+    };
+    storm(host, { x: 100, y: 100 }, 1 / 120);
+    expect(host.wakeStructure).toHaveBeenCalledWith(entity);
+    expect(entity.sceneAnchored).toBe(false);
+    expect(
+      Math.hypot(Reflect.get(body, 'fx'), Reflect.get(body, 'fy')),
+    ).toBeGreaterThan(0);
+  });
   it('emits exactly ten distributed blooms, rejects repeat clicks, then unlocks after the light finishes', () => {
     const { game, sequence, advance } = setup();
     expect(sequence.start('megabomb')).toBe(true);

@@ -44,6 +44,7 @@ export class Body {
   invMass: number;
   invInertia: number;
   sleeping: boolean;
+  bounce: number;
   group: number;
   externalBounds: boolean;
   aabb: { minX: number; minY: number; maxX: number; maxY: number };
@@ -82,9 +83,22 @@ export class SoftBody {
   bodies: Body[];
   center: Body;
   kinematic: boolean;
+  plastic: boolean;
+  molding: boolean;
+  grips: {
+    weights: { body: Body; w: number }[];
+    target: PhysicsPoint;
+  }[];
   radius: number;
   restArea: number;
+  referenceArea: number;
+  referenceReach: number;
   polygon(): PhysicsPoint[];
+  gripAt(point: PhysicsPoint): { body: Body; w: number }[];
+  pin(grip: {
+    weights: { body: Body; w: number }[];
+    target: PhysicsPoint;
+  }): void;
   setKinematic(value: boolean): void;
   solve(dt: number): void;
 }

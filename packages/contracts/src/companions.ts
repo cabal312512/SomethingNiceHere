@@ -204,15 +204,30 @@ const habitatV3Health: Record<CompanionKind, number> = {
   lantern: 2900,
   calculator: 4800,
 };
-export const habitatVitalityVersion = 5;
+const habitatV4Health: Record<CompanionKind, number> = {
+  sprout: 3500,
+  pudding: 2600,
+  ember: 3000,
+  cloud: 24000,
+  pebble: 3800,
+  tide: 3600,
+  moss: 2800,
+  plum: 2500,
+  comet: 2000,
+  lantern: 2900,
+  calculator: 6000,
+};
+export const habitatVitalityVersion = 6;
 function habitatMaxHP(kind: CompanionKind, version?: number) {
-  return (version ?? 0) >= 4
+  return (version ?? 0) >= 6
     ? companionAttributes[kind].hp
-    : version === 3
-      ? habitatV3Health[kind]
-      : version === 2
-        ? habitatV2Health[kind]
-        : legacyCompanionHP[kind];
+    : (version ?? 0) >= 4
+      ? habitatV4Health[kind]
+      : version === 3
+        ? habitatV3Health[kind]
+        : version === 2
+          ? habitatV2Health[kind]
+          : legacyCompanionHP[kind];
 }
 const oldObjectHealth = {
   house: 240,
@@ -278,7 +293,13 @@ export const habitatStateSchema = z
     generation: z.string().uuid(),
     draws: z.number().int().min(0).max(5),
     vitalityVersion: z
-      .union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
+      .union([
+        z.literal(2),
+        z.literal(3),
+        z.literal(4),
+        z.literal(5),
+        z.literal(6),
+      ])
       .optional(),
     members: z.array(companionSchema).max(5),
     objects: z.array(habitatObjectSchema).max(24),
@@ -451,9 +472,10 @@ export function normalizeHabitatState(value: HabitatState): HabitatState {
         );
     }
     // Older pieces used zero as an unbreakable debris marker, not a death.
-    state.objects = state.objects.map((o) =>
-      o.kind === 'piece' ? { ...o, hp: objectHealth.fragment } : o,
-    );
+    if ((state.vitalityVersion ?? 0) < 5)
+      state.objects = state.objects.map((o) =>
+        o.kind === 'piece' ? { ...o, hp: objectHealth.fragment } : o,
+      );
     state.vitalityVersion = habitatVitalityVersion;
   }
   state.machine ??= { hp: objectHealth.machine, x: 240, y: 280, angle: 0 };

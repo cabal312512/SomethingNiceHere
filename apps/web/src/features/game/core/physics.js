@@ -1,5 +1,12 @@
 // Adapted from puchi-workshop by cabal312512 (MIT). No platform integration.
 import { math } from './config.js';
+import {
+  moldClay,
+  settleClay,
+  pinClay,
+  constrainClay,
+  clayContourCrosses,
+} from './clay-plasticity.js';
 
 const { clamp } = math;
 const cross = (a, b) => a.x * b.y - a.y * b.x;
@@ -195,6 +202,7 @@ class Body {
     this.externalBounds = !!options.externalBounds;
     this.group = options.group || 0;
     this.soft = !!options.soft;
+    this.plastic = !!options.plastic;
     this.sleep = 0;
     this.sleeping = false;
     this.entity = null;
@@ -555,7 +563,7 @@ function resolve(a, b, c, first, onImpact) {
       rbN = cross(rb, n),
       den = sum + raN * raN * a.invInertia + rbN * rbN * b.invInertia;
     const e =
-      -vn > 45
+      -vn > 45 && !a.plastic && !b.plastic
         ? a.static
           ? b.bounce
           : b.static
@@ -616,6 +624,7 @@ class SoftBody {
     this.molding = false;
     this.grips = [];
     this.restArea = Math.abs(area(pts));
+    this.referenceArea = this.restArea;
     this.nodes = [];
     this.links = [];
     this.id = nextID++;
@@ -632,19 +641,36 @@ class SoftBody {
           group: this.id,
           soft: true,
           density: 0.48,
-          bounce: 0.25,
-          friction: 0.25,
+          bounce: this.plastic ? 0 : 0.25,
+          friction: this.plastic ? 0.65 : 0.25,
         }),
       );
     this.center = Body.circle(
       center.x,
       center.y,
       Math.max(5, Math.sqrt(a / Math.PI) * 0.28),
-      { ...options, group: this.id, soft: true, density: 0.38, bounce: 0.2 },
+      {
+        ...options,
+        group: this.id,
+        soft: true,
+        density: 0.38,
+        bounce: this.plastic ? 0 : 0.2,
+      },
     );
     this.bodies = [...this.nodes, this.center];
-    const add = (a, b, k) =>
-      this.links.push({ a, b, rest: Math.hypot(a.x - b.x, a.y - b.y), k });
+    this.referenceReach = Math.max(
+      ...this.nodes.map((p) => Math.hypot(p.x - center.x, p.y - center.y)),
+    );
+    const add = (a, b, k) => {
+      const rest = Math.hypot(a.x - b.x, a.y - b.y);
+      this.links.push({
+        a,
+        b,
+        rest,
+        reference: rest,
+        k: this.plastic ? k * 0.7 : k,
+      });
+    };
     for (let i = 0; i < n; i++) {
       add(this.nodes[i], this.nodes[(i + 1) % n], 0.32);
       add(this.nodes[i], this.nodes[(i + 2) % n], 0.075);
@@ -718,6 +744,11 @@ class SoftBody {
     return [{ body: b, w: 1 }];
   }
   pin(grip) {
+    if (this.plastic) {
+      pinClay(this, grip);
+      this.repairClayContour();
+      return;
+    }
     const points = grip.weights,
       anchor = points.reduce(
         (a, p) => ({ x: a.x + p.body.x * p.w, y: a.y + p.body.y * p.w }),
@@ -733,11 +764,7 @@ class SoftBody {
   solve(dt) {
     if (this.kinematic) return;
     const old = this.bodies.map((b) => ({ x: b.x, y: b.y }));
-    if (this.plastic && this.molding)
-      for (const l of this.links) {
-        const d = Math.hypot(l.a.x - l.b.x, l.a.y - l.b.y);
-        l.rest += (clamp(d, 3, this.radius * 7) - l.rest) * Math.min(1, dt * 8);
-      }
+    if (this.plastic) moldClay(this, dt);
     for (let iter = 0; iter < 5; iter++) {
       for (const l of this.links) {
         const dx = l.b.x - l.a.x,
@@ -773,11 +800,38 @@ class SoftBody {
       }
       for (const grip of this.grips) this.pin(grip);
     }
+    if (this.plastic) {
+      constrainClay(this);
+      this.repairClayContour();
+    }
     this.bodies.forEach((b, i) => {
-      b.vx += ((b.x - old[i].x) / dt) * 0.9;
-      b.vy += ((b.y - old[i].y) / dt) * 0.9;
+      const feedback = this.plastic ? 0.12 : 0.9;
+      b.vx += ((b.x - old[i].x) / dt) * feedback;
+      b.vy += ((b.y - old[i].y) / dt) * feedback;
       b.sync();
     });
+    if (this.plastic) settleClay(this, dt);
+  }
+  repairClayContour() {
+    if (!clayContourCrosses(this.nodes)) return;
+    // Rare recovery after an extreme drag: reuse the existing hull and resampler.
+    const outline = resample(hull(this.nodes), this.nodes.length),
+      origin = this.nodes[0];
+    let start = 0;
+    for (let i = 1; i < outline.length; i++)
+      if (
+        Math.hypot(outline[i].x - origin.x, outline[i].y - origin.y) <
+        Math.hypot(outline[start].x - origin.x, outline[start].y - origin.y)
+      )
+        start = i;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const point = outline[(i + start) % outline.length];
+      this.nodes[i].x = point.x;
+      this.nodes[i].y = point.y;
+    }
+    const center = centroid(outline);
+    this.center.x = center.x;
+    this.center.y = center.y;
   }
 }
 

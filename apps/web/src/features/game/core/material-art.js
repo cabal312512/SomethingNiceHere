@@ -1,3 +1,5 @@
+import { paintMaterialFinish } from './material-finish.js';
+import { paintPlayroomSurface } from './playroom-surface.js';
 import { fragmentHidesCracks } from './detail-visibility.js';
 const TAU = Math.PI * 2;
 const geometry = new WeakMap();
@@ -70,96 +72,12 @@ function sheen(c, x, y, w, h, opacity = 0.7) {
   c.fill();
   c.restore();
 }
-// The bevel follows the actual edges; it is not a second, unrelated inset shape.
-function bevel(c, b, path, width, glass = false) {
-  c.save();
-  c.clip(path);
-  if (b.circle) {
-    const edge = c.createLinearGradient(
-      -b.circle,
-      -b.circle,
-      b.circle,
-      b.circle,
-    );
-    edge.addColorStop(0, '#fffff8bb');
-    edge.addColorStop(0.4, '#f0ffff2e');
-    edge.addColorStop(1, '#3b718426');
-    c.strokeStyle = edge;
-    c.lineWidth = width * 2;
-    c.stroke(path);
-  } else
-    for (const points of b.localParts || [b.local]) {
-      for (let n = 0; n < points.length; n++) {
-        const p = points[n],
-          q = points[(n + 1) % points.length],
-          dx = q.x - p.x,
-          dy = q.y - p.y,
-          len = Math.hypot(dx, dy) || 1,
-          nx = dy / len,
-          ny = -dx / len,
-          light = nx * -0.65 + ny * -0.76;
-        c.fillStyle =
-          light > 0
-            ? 'rgba(255,255,245,' + light * (glass ? 0.48 : 0.32) + ')'
-            : 'rgba(42,79,98,' + -light * 0.085 + ')';
-        c.beginPath();
-        c.moveTo(p.x, p.y);
-        c.lineTo(q.x, q.y);
-        c.lineTo(q.x - nx * width, q.y - ny * width);
-        c.lineTo(p.x - nx * width, p.y - ny * width);
-        c.closePath();
-        c.fill();
-      }
-    }
-  c.restore();
-}
-function woodGrain(c, w, h) {
-  const vertical = h > w * 1.3,
-    length = vertical ? h : w,
-    breadth = vertical ? w : h;
-  if (breadth < 5 || length < 16) return;
-  c.save();
-  if (vertical) c.rotate(Math.PI / 2);
-  for (const offset of [-0.22, 0.18]) {
-    line(
-      c,
-      (q) => {
-        q.moveTo(-length * 0.46, breadth * offset);
-        q.bezierCurveTo(
-          -length * 0.15,
-          breadth * (offset + 0.11),
-          length * 0.13,
-          breadth * (offset - 0.1),
-          length * 0.45,
-          breadth * offset,
-        );
-      },
-      '#76543721',
-      0.65,
-    );
-    line(
-      c,
-      (q) => {
-        q.moveTo(-length * 0.42, breadth * offset - 0.9);
-        q.quadraticCurveTo(
-          0,
-          breadth * (offset + 0.08) - 0.9,
-          length * 0.42,
-          breadth * offset - 0.9,
-        );
-      },
-      '#fff8d92b',
-      0.65,
-    );
-  }
-  c.restore();
-}
 function paintBalloon(c, e, info) {
   const { path, w, h, top, bottom } = info;
   const base = c.createLinearGradient(0, top, 0, bottom);
-  base.addColorStop(0, '#cdbbf4');
-  base.addColorStop(0.5, '#b99de8');
-  base.addColorStop(1, '#ac8fd3');
+  base.addColorStop(0, mix(e.color, '#fffce6', 0.28));
+  base.addColorStop(0.5, e.color);
+  base.addColorStop(1, mix(e.color, '#5ca8a2', 0.18));
   c.fillStyle = base;
   c.fill(path);
   c.save();
@@ -192,8 +110,8 @@ function paintBalloon(c, e, info) {
     }
   };
   for (const [a, b, color] of [
-    [-0.62, -0.2, '#efd9b8'],
-    [0.2, 0.62, '#d8c6f1'],
+    [-0.62, -0.2, '#fff0c9'],
+    [0.2, 0.62, '#f3f5d8'],
   ]) {
     const panel = new Path2D();
     gore(panel, a);
@@ -229,131 +147,10 @@ function paintBalloon(c, e, info) {
   c.stroke(path);
 }
 function paintLocalMaterial(c, e, info) {
-  const b = e.body,
-    { path, w, h, top, bottom } = info,
-    small = Math.min(w, h),
-    glass = e.material === 'glass',
-    round = !!b.circle,
-    rubber = e.material === 'rubber' || e.material === 'superball',
-    role = e.buildDetail?.role;
-  if (e.villagePart === 'balloon') {
-    paintBalloon(c, e, info);
-    return;
-  }
-  const softLight = round && (rubber || glass),
-    wood = e.material === 'wood';
-  const grad = softLight
-    ? c.createRadialGradient(
-        -w * 0.23,
-        -h * 0.28,
-        0,
-        w * 0.04,
-        h * 0.1,
-        Math.max(w, h) * 0.65,
-      )
-    : c.createLinearGradient(
-        wood && h > w ? -w * 0.5 : 0,
-        top,
-        wood && h > w ? w * 0.5 : 0,
-        bottom,
-      );
-  grad.addColorStop(
-    0,
-    mix(e.color, '#fffae8', glass ? 0.6 : rubber ? 0.25 : wood ? 0.17 : 0.13),
-  );
-  grad.addColorStop(softLight ? 0.52 : 0.38, e.color);
-  grad.addColorStop(
-    1,
-    mix(
-      e.color,
-      e.material === 'wood' ? '#77593c' : '#4e6c91',
-      glass ? 0.15 : rubber ? 0.13 : wood ? 0.1 : 0.07,
-    ),
-  );
-  c.fillStyle = grad;
-  c.globalAlpha = glass ? 0.69 : 1;
-  c.fill(path);
-  c.globalAlpha = 1;
-  c.save();
-  c.clip(path);
-  if (glass) {
-    const reflection = c.createLinearGradient(-w * 0.5, top, w * 0.5, bottom);
-    reflection.addColorStop(0, '#ffffef00');
-    reflection.addColorStop(0.25, '#f9ffff00');
-    reflection.addColorStop(0.32, '#f9ffff43');
-    reflection.addColorStop(0.4, '#f9ffff43');
-    reflection.addColorStop(0.42, '#f9ffff00');
-    reflection.addColorStop(0.64, '#f9ffff00');
-    reflection.addColorStop(0.67, '#f9ffff1f');
-    reflection.addColorStop(0.7, '#f9ffff00');
-    c.fillStyle = reflection;
-    c.fill(path);
-    bevel(c, b, path, Math.max(1.5, Math.min(4.5, small * 0.085)), true);
-  } else if (e.material === 'wood') {
-    if (role !== 'roof') woodGrain(c, w, h);
-    bevel(c, b, path, Math.max(0.9, Math.min(3, small * 0.1)));
-  } else if (e.material === 'ice') {
-    const points = b.circle ? [] : b.local,
-      origin = { x: -w * 0.08, y: -h * 0.09 };
-    for (let n = 0; n < points.length; n++) {
-      c.fillStyle = n % 2 ? '#d4efff27' : '#fffff62e';
-      c.beginPath();
-      c.moveTo(origin.x, origin.y);
-      c.lineTo(points[n].x, points[n].y);
-      c.lineTo(
-        points[(n + 1) % points.length].x,
-        points[(n + 1) % points.length].y,
-      );
-      c.closePath();
-      c.fill();
-    }
-    bevel(c, b, path, Math.max(1.5, small * 0.055), true);
-  } else if (rubber) {
-    if (e.material === 'superball')
-      line(
-        c,
-        (q) => q.ellipse(0, 0, w * 0.44, h * 0.16, -0.55, 0, TAU),
-        '#efffe9a6',
-        Math.max(1.2, small * 0.065),
-      );
-    // Fine moulded rubber has a matte surface rather than a glass reflection.
-    if (small > 24)
-      for (let row = -5; row <= 5; row++)
-        for (let col = -5; col <= 5; col++) {
-          const x = (col + (row % 2) * 0.5) * small * 0.095,
-            y = row * small * 0.095;
-          c.fillStyle = '#f8ffe91c';
-          c.beginPath();
-          c.arc(x, y, 0.38, 0, TAU);
-          c.fill();
-        }
-    if (e.material === 'superball')
-      sheen(c, -w * 0.23, -h * 0.3, w * 0.12, h * 0.05, 0.55);
-    bevel(c, b, path, Math.max(0.65, small * 0.012));
-  } else {
-    bevel(c, b, path, Math.max(0.85, Math.min(2.3, small * 0.045)));
-    if (round || (!role && !e.detail))
-      sheen(c, -w * 0.2, -h * 0.3, w * 0.18, h * 0.04, 0.4);
-    if (e.detail === 'stud') {
-      c.fillStyle = '#ffffed2d';
-      c.strokeStyle = '#ffffe88c';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.roundRect(
-        -small * 0.21,
-        -small * 0.2,
-        small * 0.42,
-        small * 0.36,
-        small * 0.1,
-      );
-      c.fill();
-      c.stroke();
-    }
-  }
-  c.restore();
-  c.strokeStyle = glass ? '#e1f8faad' : mix(e.color, '#fbfff0', 0.45);
-  c.lineWidth = e.gen ? 0.65 : 0.85;
-  c.stroke(path);
+  if (e.villagePart === 'balloon') return paintBalloon(c, e, info);
+  if (e.sceneToy === 'village' || e.detail === 'carnival')
+    return paintPlayroomSurface(c, e, info);
+  paintMaterialFinish(c, e, info);
 }
 /** Cache the static material, leaving movement, faces, damage and flashes live. */
 export function paintRigidMaterial(renderer, c, e, time) {
@@ -587,8 +384,7 @@ export function paintVillageDetail(renderer, c, e, time) {
       '#f8f3ddc9',
       1,
     );
-  } else if (part === 'roof') roofTiles(c, w, h, top);
-  else if (part === 'basket') {
+  } else if (part === 'basket') {
     const wicker = c.createLinearGradient(0, top, 0, bottom);
     wicker.addColorStop(0, '#e5c397');
     wicker.addColorStop(0.5, '#d5ae7d');
@@ -707,6 +503,19 @@ export function paintSoftMaterial(renderer, c, e, time) {
     cloud = e.sceneToy === 'village-cloud',
     clay = e.material === 'clay',
     foam = e.material === 'foam';
+  if (!cloud && !e.clayShape) {
+    paintMaterialFinish(c, e, { path, w, h, left, top });
+    if (r > 13)
+      renderer.face(
+        c,
+        x,
+        y,
+        r * 0.2,
+        e.soft.molding ? 0.6 : 0,
+        Math.sin(time * 0.8 + e.seed * 10) > 0.998,
+      );
+    return;
+  }
   c.save();
   c.clip(path);
   // A stretched radial light gives a soft body volume even as it is squeezed.

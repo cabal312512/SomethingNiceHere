@@ -78,6 +78,9 @@ export class Game {
   setSlow(enabled: boolean): void;
   startToyRain(): void;
   spawnRingPlanet(): unknown;
+  spawnCurio(kind: 'snowglobe' | 'jellyfish'): unknown;
+  startBloomShow(): boolean;
+  readonly bloomShowActive: boolean;
   spawnFlyingSaucer(): unknown;
   spawnEggBatch(kind: 'rocket' | 'flower' | 'mushroom'): unknown;
   pause(reason: string): void;

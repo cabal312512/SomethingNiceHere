@@ -12,6 +12,24 @@ export function emitCompanionTransfer(
   size: number,
   kind: 'star' | 'leaf' | 'cloud',
 ) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  if (kind === 'leaf' && distance > size * 1.5)
+    particles.push({
+      ...from,
+      vx: 0,
+      vy: 0,
+      life: 1200,
+      max: 1200,
+      color: '#95f7c6',
+      size,
+      star: false,
+      gravity: 0,
+      leafTrail: {
+        dx: to.x - from.x,
+        dy: to.y - from.y,
+        bend: Math.min(70, size * 0.55),
+      },
+    });
   if (kind === 'star')
     for (const particle of particles) {
       if (!particle.cometTrail) continue;

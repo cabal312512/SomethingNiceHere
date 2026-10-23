@@ -23,7 +23,7 @@ const actor = (
 ): Combatant => ({ kind, id, team, x, y, size: 50, vx: 0, vy: 0 });
 const calculator = () => actor('calculator', 'calculator', 0, 260, 220);
 describe('calculator accelerating blue pulses', () => {
-  it('emits seven increasingly wide and fast fronts at shorter intervals, with the final wave reaching every screen corner once', () => {
+  it('emits nine increasingly wide and fast fronts at shorter intervals, with the final wave reaching every screen corner once', () => {
     const pulses = new CalculatorPulses(),
       owner = calculator(),
       waves: CalculatorPulseWave[] = [],
@@ -49,7 +49,7 @@ describe('calculator accelerating blue pulses', () => {
       for (const wave of pulses.waves)
         if (!waves.includes(wave)) waves.push(wave);
     }
-    expect(waves).toHaveLength(7);
+    expect(waves).toHaveLength(9);
     for (let n = 1; n < waves.length; n++) {
       expect(waves[n]!.radius).toBeGreaterThan(waves[n - 1]!.radius);
       expect(waves[n]!.speed).toBeGreaterThan(waves[n - 1]!.speed);

@@ -1,3 +1,4 @@
+import { materialStyles } from './core/material-style.js';
 import {
   useEffect,
   useLayoutEffect,
@@ -45,6 +46,9 @@ const specials = [
   'ufo',
   'rocket',
   'mushroom',
+  'snowglobe',
+  'bloom',
+  'jellyfish',
 ] as const;
 const tones = [
   '#70cbb8',
@@ -76,6 +80,7 @@ export default function Workshop({
     [paused, setPaused] = useState(false),
     [slow, setSlow] = useState(false),
     [automatic, setAutomatic] = useState(false),
+    [blooming, setBlooming] = useState(false),
     [tab, setTab] = useState<'spawn' | 'surprises' | 'gravity'>('spawn'),
     [mobilePanel, setMobilePanel] = useState<'scenes' | 'tools' | 'create'>(
       'scenes',
@@ -118,6 +123,7 @@ export default function Workshop({
       setTool(game.tool);
       setAutomatic(game.autoSpawn);
       setSlow(game.slow);
+      setBlooming(game.bloomShowActive);
     };
     game.renderOnce();
     return () => {
@@ -445,6 +451,29 @@ export default function Workshop({
                   focusCanvas();
                 }}
               >
+                <div className="workshop-extra-actions">
+                  <button
+                    type="button"
+                    title={t.random}
+                    aria-label={t.random}
+                    onClick={() => engine.current?.randomSpawn()}
+                  >
+                    <WorkshopIcon name="random" size={15} />
+                    {t.random}
+                  </button>
+                  <button
+                    type="button"
+                    className="workshop-auto"
+                    role="switch"
+                    aria-label={t.automatic}
+                    aria-checked={automatic}
+                    onClick={() => engine.current?.setAutoSpawn(!automatic)}
+                  >
+                    <WorkshopIcon name="automatic" size={15} />
+                    {t.automatic}
+                    <i className="automatic-light" />
+                  </button>
+                </div>
                 <fieldset className="workshop-materials">
                   <legend className="sr-only">{t.material}</legend>
                   <div className="workshop-material-grid">
@@ -456,7 +485,10 @@ export default function Workshop({
                         aria-label={label}
                         title={label}
                         aria-pressed={material === id}
-                        onClick={() => setMaterial(id as Material)}
+                        onClick={() => {
+                          setMaterial(id as Material);
+                          setShape(materialStyles[id as Material].shape);
+                        }}
                       >
                         <MaterialArt name={id} />
                         <span>{label}</span>
@@ -539,29 +571,6 @@ export default function Workshop({
                     <span>{t.add}</span>
                   </button>
                 </div>
-                <div className="workshop-extra-actions">
-                  <button
-                    type="button"
-                    title={t.random}
-                    aria-label={t.random}
-                    onClick={() => engine.current?.randomSpawn()}
-                  >
-                    <WorkshopIcon name="random" size={15} />
-                    {t.random}
-                  </button>
-                  <button
-                    type="button"
-                    className="workshop-auto"
-                    role="switch"
-                    aria-label={t.automatic}
-                    aria-checked={automatic}
-                    onClick={() => engine.current?.setAutoSpawn(!automatic)}
-                  >
-                    <WorkshopIcon name="automatic" size={15} />
-                    {t.automatic}
-                    <i className="automatic-light" />
-                  </button>
-                </div>
               </form>
             ) : tab === 'surprises' ? (
               <div className="workshop-special-grid">
@@ -570,12 +579,17 @@ export default function Workshop({
                     key={id}
                     className="workshop-object-tile"
                     aria-label={t.specials[id]}
+                    disabled={id === 'bloom' && blooming}
+                    aria-pressed={id === 'bloom' ? blooming : undefined}
                     onClick={() => {
                       const game = engine.current;
                       if (!game) return;
                       if (id === 'rain') game.startToyRain();
                       else if (id === 'planet') game.spawnRingPlanet();
                       else if (id === 'ufo') game.spawnFlyingSaucer();
+                      else if (id === 'bloom') game.startBloomShow();
+                      else if (id === 'snowglobe' || id === 'jellyfish')
+                        game.spawnCurio(id);
                       else game.spawnEggBatch(id);
                       focusCanvas();
                     }}

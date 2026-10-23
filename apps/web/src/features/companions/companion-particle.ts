@@ -20,6 +20,7 @@ export type CompanionParticle = {
   beam?: boolean;
   comet?: boolean;
   cometPath?: { x: number; y: number }[];
+  leafTrail?: { dx: number; dy: number; bend: number };
   cometTrail?: {
     x: number;
     y: number;

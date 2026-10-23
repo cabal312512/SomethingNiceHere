@@ -1,3 +1,6 @@
+import { materialColor } from './material-style.js';
+import { findSpawnPosition } from './spawn-placement.js';
+import { spawnCurio } from './curio-toys.js';
 import { bindGameInput } from './game-input.js';
 import {
   companionAttributes,
@@ -29,6 +32,7 @@ import { gameProfiles } from './profiles.js';
 import { buildEntryScene, addEntryToy, tickEntryScene } from './entry-scene.js';
 import { pinRigidBody } from './rigid-grip.js';
 import { EntryToolSequence } from './entry-tool-sequence.js';
+import { BloomShow } from './bloom-show.js';
 import {
   bloom as triggerBloom,
   storm as applyStorm,
@@ -72,6 +76,7 @@ class Game {
     this.onChange = () => {};
     this.entrySequence =
       settings.profile === 'entry' ? new EntryToolSequence(this) : null;
+    this.bloomShow = new BloomShow(this);
     this.generator = {
       material: 'candy',
       shape: 'square',
@@ -262,7 +267,7 @@ class Game {
       kind: 'rigid',
       body,
       material,
-      color: options.color || pick(config.palette),
+      color: options.color || materialColor(material),
       born: this.time,
       hp: options.hp ?? m.toughness,
       maxHp: options.maxHp ?? options.hp ?? m.toughness,
@@ -307,7 +312,7 @@ class Game {
         kind: 'soft',
         soft,
         material,
-        color: options.color || pick(config.palette),
+        color: options.color || materialColor(material),
         born: this.time,
         hp: options.hp ?? m.toughness,
         maxHp: options.maxHp ?? options.hp ?? m.toughness,
@@ -456,11 +461,7 @@ class Game {
       }
   }
   wakeStructure(e) {
-    if (
-      (['glass', 'village'].includes(e?.sceneToy) || e?.sceneCastle) &&
-      e.sceneAnchored
-    )
-      this.releaseKit(e.structure);
+    if (e?.sceneAnchored) this.releaseKit(e.structure);
     if (e?.structure)
       for (const q of this.entities.values())
         if (q.structure === e.structure)
@@ -486,6 +487,7 @@ class Game {
     if (e.workshopActor) this.actorWorld?.publish(true);
   }
   clear() {
+    this.bloomShow.clear();
     this.entrySequence?.clear();
     this.stormEmission = 0;
     this.actorWorld?.dispose();
@@ -642,7 +644,7 @@ class Game {
     const size = Math.min(size0, this.W * 0.65, (this.H - 60) * 0.65);
     for (let i = 0; i < count; i++) {
       const spacing = Math.min(
-        size * 0.86,
+        size * 1.25 + 6,
         (this.W - size - 20) / Math.max(1, columns - 1),
       );
       const x = point
@@ -652,7 +654,8 @@ class Game {
         ? point.y
         : 55 +
           size * 0.6 +
-          Math.floor(i / columns) * Math.min(size * 0.8, (this.H * 0.5) / rows);
+          Math.floor(i / columns) *
+            Math.min(size * 1.25 + 6, (this.H * 0.5) / rows);
       this.spawnQueue.push({
         material: g.material,
         x: clamp(x, size * 0.6 + 5, this.W - size * 0.6 - 5),
@@ -1058,6 +1061,7 @@ class Game {
     this.movePress(dt);
     this.tickEggs(dt);
     this.time += dt;
+    this.bloomShow.step();
     this.vitality.step(this.time * 1000);
     for (const id of this.vitality.takeChanges()) {
       const e = this.entities.get(Number(id));
@@ -1075,9 +1079,15 @@ class Game {
     if (this.spawnQueue.length) {
       for (let i = 0; i < 3 && this.spawnQueue.length; i++) {
         const q = this.spawnQueue[0];
+        if (q.retryAt > this.time) break;
+        const position = findSpawnPosition(this, q);
+        if (!position) {
+          q.retryAt = this.time + 0.15;
+          break;
+        }
         if (!this.makeRoom(q.material)) break;
         this.spawnQueue.shift();
-        this.spawn(q.material, q.x, q.y, q.size, q.shape);
+        this.spawn(q.material, position.x, position.y, q.size, q.shape);
       }
     }
     for (const s of this.world.soft) {
@@ -1387,6 +1397,15 @@ class Game {
   }
   spawnRingPlanet(...args) {
     return specialToys.spawnRingPlanet(this, ...args);
+  }
+  spawnCurio(kind) {
+    return spawnCurio(this, kind);
+  }
+  startBloomShow() {
+    return this.bloomShow.start();
+  }
+  get bloomShowActive() {
+    return this.bloomShow.active;
   }
   breakPlanetRing(...args) {
     return specialToys.breakPlanetRing(this, ...args);
