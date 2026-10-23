@@ -10,6 +10,33 @@ const defaults = {
   弹珠: '圆形',
   冰晶: '六边形',
 };
+test('workshop keeps the page gutter at normal, large and mobile viewport sizes', async ({
+  page,
+}) => {
+  await page.goto('/?place=play');
+  await expect(page.locator('.workshop-stage canvas')).toBeVisible();
+  for (const [width, height] of [
+    [1536, 760],
+    [1440, 900],
+    [2560, 1440],
+    [3840, 2160],
+    [390, 844],
+    [650, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.locator('.workshop').evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return innerHeight - box.bottom;
+        }),
+      )
+      .toBeGreaterThanOrEqual(width > 700 ? 40 : height < 500 ? 7 : 15);
+    const bounds = await page.locator('.workshop').boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(8);
+    expect(bounds!.y + bounds!.height).toBeLessThan(height);
+  }
+});
 test('desktop maker fits the established viewport and each material resets its default shape', async ({
   page,
 }) => {

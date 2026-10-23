@@ -21,9 +21,6 @@
   max-width: calc(var(--desktop-frame-width) / var(--desktop-scale));
   padding: 24px 32px 44px;
 }
-:root[data-desktop-layout='expanded'] .garden.game-stage {
-  padding: 0;
-}
 :root[data-desktop-layout='expanded'] .plaza-grid {
   gap: 20px;
 }
