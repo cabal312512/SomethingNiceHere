@@ -22,7 +22,7 @@ test('workshop keeps the page gutter at normal, large and mobile viewport sizes'
     [3840, 2160],
     [390, 844],
     [650, 390],
-  ]) {
+  ] as const) {
     await page.setViewportSize({ width, height });
     await expect
       .poll(() =>
