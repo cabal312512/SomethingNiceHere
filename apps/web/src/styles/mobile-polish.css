@@ -71,14 +71,15 @@
     margin-block: 6px;
   }
   .borrow-ticket .reading-body {
-    min-height: 64px;
+    /* Let the text scroll before it can push the action below the card. */
+    min-height: 0;
   }
   .borrow-ticket .item-facts {
-    margin-block: 4px;
+    margin-block: 2px;
     font-size: 10px;
   }
   .borrow-ticket .experience-actions {
-    margin-top: 5px;
+    margin-top: 1px;
   }
   .time-studio {
     padding-block: 4px;

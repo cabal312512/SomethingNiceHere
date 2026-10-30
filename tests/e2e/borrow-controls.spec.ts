@@ -62,6 +62,13 @@ test('borrow presets stay aligned and both footer actions receive clicks', async
             const dial = rect('.time-dial');
             const presets = rect('.time-presets');
             const panel = rect('.feature-panel');
+            const main = document
+              .querySelector('.ticket-main')
+              ?.getBoundingClientRect();
+            const action = document
+              .querySelector('.ticket-main .experience-actions')
+              ?.getBoundingClientRect();
+            if (!main || !action) return false;
             const aligned =
               innerWidth <= 600 ||
               Math.abs(
@@ -95,6 +102,8 @@ test('borrow presets stay aligned and both footer actions receive clicks', async
             return (
               aligned &&
               reachable &&
+              action.top >= main.top &&
+              action.bottom <= main.bottom + 1 &&
               document.documentElement.scrollHeight === innerHeight
             );
           }),
