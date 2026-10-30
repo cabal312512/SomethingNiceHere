@@ -144,7 +144,13 @@ describe('curated topics and shared wording', () => {
     ).toEqual({ mood: ['tired'], category: ['animals'], condition: ['any'] });
     expect(
       matches(
-        { ...seedContent[0]!, moods: ['custom:今天很疲惫'] },
+        {
+          ...seedContent[0]!,
+          moods: ['custom:今天很疲惫'],
+          minutes: 3,
+          cost: 0,
+          outdoors: false,
+        },
         query,
         Date.now(),
       ),

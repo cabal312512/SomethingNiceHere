@@ -4,6 +4,12 @@ import { seedCoreScene } from './scene-setup';
 import { solidCompanionBounds } from './companion-geometry';
 import { summonCalculator } from './page-world';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('snh:page-companions:peaceful', 'false'),
+  );
+});
+
 for (const width of [1440, 390]) {
   test(`a single test intruder battles only the outside workshop cohort at ${width}`, async ({
     page,

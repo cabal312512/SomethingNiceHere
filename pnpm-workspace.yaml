@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - '*-game'
 storeDir: .pnpm-store
 cacheDir: .cache/pnpm
 stateDir: .cache/pnpm-state

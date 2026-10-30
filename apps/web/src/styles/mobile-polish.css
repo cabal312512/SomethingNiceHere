@@ -285,3 +285,16 @@
     transform-origin: right center;
   }
 }
+
+/* Focused phone cards have no resting cards; do not reserve an empty second row. */
+@media (max-width: 600px) {
+  .small-stage .garden-grid.has-focus {
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 601px) and (max-width: 900px) and (max-height: 500px) {
+  .small-stage .garden-grid.has-focus {
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+}

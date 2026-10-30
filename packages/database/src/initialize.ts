@@ -1,7 +1,7 @@
 import type postgres from 'postgres';
 import { migrations } from './migrations.generated';
 import { content } from './schema';
-import { seedContent } from './seed';
+import { seedContent, STARTER_CONTENT_BATCH } from './seed';
 import { seedTags, legacyTags } from './tag-seeds';
 import type { Profile, ContentRecord } from '@snh/contracts';
 // Serialized across processes and serverless instances; PostgreSQL releases the lock on rollback.
@@ -30,11 +30,15 @@ export async function initializeDatabase(
       await tx`INSERT INTO drizzle.__drizzle_migrations (hash,created_at) VALUES (${migration.hash},${migration.timestamp})`;
     }
     const batch = seeds.length
-      ? await tx`INSERT INTO seed_batches (key,created_at) VALUES ('initial-v1',${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`
+      ? await tx`INSERT INTO seed_batches (key,created_at) VALUES (${STARTER_CONTENT_BATCH},${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`
       : [];
+    if (batch.length)
+      await tx`DELETE FROM content WHERE payload->>'seed' = 'true'`;
     const tagBatch =
       await tx`INSERT INTO seed_batches (key,created_at) VALUES ('shared-tags-v1',${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`;
-    if (tagBatch.length) {
+    if (tagBatch.length || batch.length) {
+      if (batch.length)
+        await tx`DELETE FROM tags WHERE provenance->>'origin' = 'seed'`;
       const sessions = await tx<
         { profile: Profile }[]
       >`SELECT profile FROM sessions`;
@@ -64,7 +68,7 @@ export async function initializeDatabase(
         version: row.version,
         provenance: JSON.stringify(row.provenance),
       }));
-      await tx`INSERT INTO tags ${tx(rows, 'id', 'scope', 'value', 'label', 'normalized', 'locale', 'translations', 'aliases', 'target', 'status', 'review_flags', 'created_at', 'updated_at', 'version', 'provenance')} ON CONFLICT DO NOTHING`;
+      await tx`INSERT INTO tags ${tx(rows, 'id', 'scope', 'value', 'label', 'normalized', 'locale', 'translations', 'aliases', 'target', 'status', 'review_flags', 'created_at', 'updated_at', 'version', 'provenance')} ON CONFLICT (scope, normalized) DO UPDATE SET translations = tags.translations || excluded.translations, target = excluded.target, status = 'published'`;
       await tx`UPDATE sessions SET profile = profile || '{"terms":{"mood":[],"category":[],"condition":[]},"termLinks":[]}'::jsonb`;
     }
     if (batch.length) {

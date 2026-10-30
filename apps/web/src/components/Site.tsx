@@ -1,3 +1,4 @@
+import { StoryComingSoonNotice } from './StoryComingSoonNotice';
 import { LoadingState } from './LoadingState';
 import { useDesktopLayout } from '../lib/use-desktop-layout';
 import {
@@ -28,6 +29,8 @@ import { Dialog } from './Dialog';
 import { ChunkBoundary } from './ChunkBoundary';
 import { GlassSurface } from './GlassSurface';
 import { BrandMark, PocketMark } from './SignatureMarks';
+import { optionalExperience } from '../lib/optional-experience';
+import { OptionalExperienceView } from './OptionalExperienceView';
 import { FeaturePanel } from '../features/garden/FeaturePanel';
 import { registerGardenTools } from '../lib/webmcp';
 import { useSiteControls, SiteSettingsContext } from '../lib/site-controls';
@@ -64,7 +67,14 @@ type ReturnView = {
   state: unknown;
 };
 type Place =
-  'plaza' | 'garden' | 'relay' | 'journal' | 'canvas' | 'play' | 'pocket';
+  | 'plaza'
+  | 'garden'
+  | 'relay'
+  | 'journal'
+  | 'canvas'
+  | 'play'
+  | 'pocket'
+  | 'experience';
 export default function Site({ locale }: { locale: Locale }) {
   useDesktopLayout();
   const t = copy[locale];
@@ -83,6 +93,11 @@ export default function Site({ locale }: { locale: Locale }) {
     turns: {},
   });
   const playReturn = useRef<ReturnView>({
+    search: '?place=plaza',
+    hash: '',
+    state: null,
+  });
+  const experienceReturn = useRef<ReturnView>({
     search: '?place=plaza',
     hash: '',
     state: null,
@@ -110,6 +125,7 @@ export default function Site({ locale }: { locale: Locale }) {
   const [dialog, setDialog] = useState<'about' | 'compose' | null>(null);
   const [composeKind, setComposeKind] = useState<Kind>('borrow');
   const [notice, setNotice] = useState('');
+  const [storyNotice, setStoryNotice] = useState(0);
   const gardenRef = useRef<HTMLHeadingElement>(null);
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
@@ -118,7 +134,18 @@ export default function Site({ locale }: { locale: Locale }) {
   useEffect(() => {
     const sync = () => {
       const params = new URLSearchParams(location.search);
-      const destination = params.get('place');
+      let requestedDestination = params.get('place');
+      if (
+        optionalExperience?.comingSoon &&
+        requestedDestination === optionalExperience.id
+      ) {
+        requestedDestination = 'plaza';
+        setStoryNotice(Date.now());
+      }
+      const destination =
+        optionalExperience && requestedDestination === optionalExperience.id
+          ? 'experience'
+          : requestedDestination;
       if (
         destination === 'plaza' &&
         !['plaza', 'pocket', 'play'].includes(currentPlace.current)
@@ -130,32 +157,22 @@ export default function Site({ locale }: { locale: Locale }) {
             coreMemory.current.selectedScene,
         };
       }
-      currentPlace.current = (destination ?? 'plaza') as Place;
       setRelayStarting(destination === 'relay' && params.get('mode') === 'new');
-      setPlace(
-        [
-          'plaza',
-          'garden',
-          'relay',
-          'journal',
-          'canvas',
-          'play',
-          'pocket',
-        ].includes(destination ?? '')
-          ? (destination as Place)
-          : 'plaza',
-      );
-      setEntered(
-        [
-          'plaza',
-          'garden',
-          'relay',
-          'journal',
-          'canvas',
-          'play',
-          'pocket',
-        ].includes(params.get('place') ?? ''),
-      );
+      const resolvedPlace = [
+        'plaza',
+        'garden',
+        'relay',
+        'journal',
+        'canvas',
+        'play',
+        'pocket',
+        ...(optionalExperience ? ['experience'] : []),
+      ].includes(destination ?? '')
+        ? (destination as Place)
+        : 'plaza';
+      currentPlace.current = resolvedPlace;
+      setPlace(resolvedPlace);
+      setEntered(Boolean(requestedDestination));
       setPlaying(params.get('place') === 'play');
       setPocketOpen(params.get('place') === 'pocket');
       if (params.get('place') === 'pocket') {
@@ -236,7 +253,16 @@ export default function Site({ locale }: { locale: Locale }) {
     const url = new URL(location.href);
     url.search = '';
     if (enter)
-      url.searchParams.set('place', pocket ? 'pocket' : play ? 'play' : target);
+      url.searchParams.set(
+        'place',
+        pocket
+          ? 'pocket'
+          : play
+            ? 'play'
+            : target === 'experience' && optionalExperience
+              ? optionalExperience.id
+              : target,
+      );
     if (corner) url.searchParams.set('corner', corner);
     history.pushState(null, '', url);
     if (enter)
@@ -334,6 +360,23 @@ export default function Site({ locale }: { locale: Locale }) {
       state: history.state,
     };
     navigate(true, null, true);
+  }
+  function showExperience() {
+    if (!optionalExperience) return;
+    if (optionalExperience.comingSoon) {
+      setStoryNotice(Date.now());
+      return;
+    }
+    if (place === 'experience') {
+      void restoreView(experienceReturn.current);
+      return;
+    }
+    experienceReturn.current = {
+      search: location.search,
+      hash: location.hash,
+      state: history.state,
+    };
+    openPlace('experience');
   }
   function restoreView(previous: ReturnView) {
     return changeScene(() => {
@@ -437,7 +480,7 @@ export default function Site({ locale }: { locale: Locale }) {
           <div
             inert={!ready}
             data-ready={ready}
-            className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''}`}
+            className={`world ${entered ? 'in-garden' : 'at-entrance'} ${playing ? 'in-play' : ''} ${pocketOpen ? 'in-pocket' : ''} ${place === 'experience' ? (optionalExperience?.worldClass ?? '') : ''}`}
             onPointerMove={(event) => {
               if (entered || event.pointerType !== 'mouse') return;
               pointerX.set((event.clientX / window.innerWidth - 0.5) * -16);
@@ -448,6 +491,13 @@ export default function Site({ locale }: { locale: Locale }) {
               pointerY.set(0);
             }}
           >
+            {storyNotice > 0 && (
+              <StoryComingSoonNotice
+                key={storyNotice}
+                locale={locale}
+                onClose={() => setStoryNotice(0)}
+              />
+            )}
             <MobileDesktopNotice locale={locale} />
             <div className="world-background" aria-hidden="true">
               <motion.img
@@ -482,6 +532,18 @@ export default function Site({ locale }: { locale: Locale }) {
                 </span>
               </a>
               <div className="header-end">
+                {optionalExperience && (
+                  <button
+                    className="icon-button header-tool experience-button"
+                    aria-label={optionalExperience.label(locale)}
+                    title={optionalExperience.label(locale)}
+                    aria-pressed={place === 'experience'}
+                    disabled={changingRoom}
+                    onClick={showExperience}
+                  >
+                    <optionalExperience.Mark />
+                  </button>
+                )}
                 <LanguageMenu
                   locale={locale}
                   label={t.language}
@@ -549,6 +611,23 @@ export default function Site({ locale }: { locale: Locale }) {
                                 ?.focus({ preventScroll: true }),
                             );
                           }}
+                        />
+                      </Suspense>
+                    </ChunkBoundary>
+                  </section>
+                ) : place === 'experience' && optionalExperience ? (
+                  <section key="experience" className="garden experience-stage">
+                    <ChunkBoundary message={t.error} retry={t.retry}>
+                      <Suspense
+                        fallback={<LoadingState kind="sky" label={t.loading} />}
+                      >
+                        <OptionalExperienceView
+                          experience={optionalExperience}
+                          locale={locale}
+                          suspended={dialog !== null || changingRoom}
+                          onClose={() =>
+                            void restoreView(experienceReturn.current)
+                          }
                         />
                       </Suspense>
                     </ChunkBoundary>
@@ -767,6 +846,7 @@ export default function Site({ locale }: { locale: Locale }) {
             !playing &&
             place !== 'play' &&
             !changingRoom &&
+            place !== 'experience' &&
             (pocketOpen || (entered && place !== 'plaza')) && (
               <Suspense fallback={null}>
                 <PageCompanions

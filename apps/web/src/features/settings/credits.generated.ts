@@ -95,5 +95,23 @@ export default [
     "version": "1.3.4",
     "license": "MIT",
     "url": "https://github.com/komodojp/tinyld"
+  },
+  {
+    "name": "phaser",
+    "version": "4.2.1",
+    "license": "MIT",
+    "url": "https://phaser.io"
+  },
+  {
+    "name": "simplex-noise",
+    "version": "4.0.3",
+    "license": "MIT",
+    "url": "https://github.com/jwagner/simplex-noise.js"
+  },
+  {
+    "name": "React Bits · Galaxy",
+    "version": "adapted",
+    "license": "MIT + Commons Clause",
+    "url": "https://github.com/DavidHDev/react-bits"
   }
 ];

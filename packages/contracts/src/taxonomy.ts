@@ -168,7 +168,13 @@ export function resolveTopics(
   return inferred.length === 1 ? inferred : [];
 }
 export function contentTopics(
-  input: { moods: string[]; category: string; condition: string },
+  input: {
+    moods: string[];
+    category: string;
+    condition: string;
+    categoryTags?: string[];
+    conditionTags?: string[];
+  },
   links: TermLink[] = [],
 ): ContentTopics {
   return {
@@ -177,8 +183,20 @@ export function contentTopics(
         input.moods.flatMap((value) => resolveTopics('mood', value, links)),
       ),
     ],
-    category: resolveTopics('category', input.category, links),
-    condition: resolveTopics('condition', input.condition, links),
+    category: [
+      ...new Set(
+        [input.category, ...(input.categoryTags ?? [])].flatMap((value) =>
+          resolveTopics('category', value, links),
+        ),
+      ),
+    ],
+    condition: [
+      ...new Set(
+        [input.condition, ...(input.conditionTags ?? [])].flatMap((value) =>
+          resolveTopics('condition', value, links),
+        ),
+      ),
+    ],
   };
 }
 function oneEdit(a: string, b: string): boolean {

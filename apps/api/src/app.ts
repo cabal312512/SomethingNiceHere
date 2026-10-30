@@ -22,6 +22,8 @@ import type { AppConfig } from '@snh/config';
 import { DomainError } from '@snh/domain/errors';
 import {
   GardenService,
+  deliveryTime,
+  visibleInPocket,
   reviewFlags,
   assessContribution,
   detectContentLocale,
@@ -342,13 +344,21 @@ export function createApp({
         return c.json({ ok: true });
       },
     )
-    .get('/api/mine', async (c) =>
-      c.json({
-        items: (await repo.own(c.get('session').id)).map(
-          ({ ownerId: _owner, ...row }) => row,
-        ),
-      }),
-    )
+    .get('/api/mine', async (c) => {
+      const rows = await repo.own(c.get('session').id);
+      const now = Date.now();
+      const waiting = rows.filter(
+        (row) => row.letterToSelf && row.availableAt > now,
+      );
+      return c.json({
+        items: rows
+          .filter((row) => visibleInPocket(row, now))
+          .map(({ ownerId: _owner, ...row }) => row),
+        nextDeliveryAt: waiting.length
+          ? Math.min(...waiting.map((row) => row.availableAt))
+          : null,
+      });
+    })
     .get('/api/pocket/profile', async (c) =>
       c.json(await repo.profile(c.get('session').id)),
     )
@@ -467,7 +477,7 @@ export function createApp({
         for (const contribution of contributions)
           assertApprovedTags(contribution, tags);
         const rows: ContentRecord[] = contributions.map(
-          ({ website: _trap, delayDays, ...fields }) => ({
+          ({ website: _trap, delayDays, deliverAt, ...fields }) => ({
             ...fields,
             locale: detectContentLocale(fields),
             topics: contentTopics(fields, tagLinks(tags)),
@@ -476,8 +486,7 @@ export function createApp({
             seed: false,
             ...assessContribution(fields),
             createdAt: now,
-            availableAt:
-              now + (fields.kind === 'letter' ? delayDays : 0) * 86400000,
+            availableAt: deliveryTime({ ...fields, delayDays, deliverAt }, now),
           }),
         );
         return c.json({

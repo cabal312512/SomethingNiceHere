@@ -144,7 +144,16 @@ export function PatchExperience({
     <div className="patch-experience">
       <div className="patch-choice-bar">
         <div className="patch-moods" role="group" aria-label={t.mood}>
-          {[...new Set([query.mood, 'stuck', 'anxious', 'overwhelmed'])]
+          {[
+            ...new Set([
+              query.mood,
+              'custom:觉得不顺手',
+              'custom:老忘事漏事',
+              'custom:想收拾利索',
+              'custom:心里有点烦',
+              'custom:犯懒想省事',
+            ]),
+          ]
             .slice(0, 4)
             .map((mood) => (
               <button

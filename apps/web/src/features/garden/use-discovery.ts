@@ -24,11 +24,11 @@ export function useDiscovery(
   const [query, setQuery] = useState<Discover>({
     kind,
     locale,
-    mood: 'tired',
+    mood: kind === 'patch' ? 'custom:觉得不顺手' : 'custom:闲着没事',
     minutes: 10,
     cost: 0,
     outdoors: 'no',
-    category: 'pretty',
+    category: 'custom:通勤路上',
     condition: 'any',
     localHour: 12,
     localDay: 1,

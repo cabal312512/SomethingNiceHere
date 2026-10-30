@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
 /** Persistent browser preference with a session fallback and cross-tab updates. */
-export function booleanPreference(key: string) {
+export function booleanPreference(key: string, defaultValue = false) {
   const eventName = `${key}:change`;
-  let current = false;
+  let current = defaultValue;
   let sessionOnly = false;
   const get = () => {
     if (!sessionOnly) {
       try {
-        current = localStorage.getItem(key) === 'true';
+        const stored = localStorage.getItem(key);
+        current =
+          stored === 'true' ? true : stored === 'false' ? false : defaultValue;
       } catch {
         /* Server or private storage. */
       }
@@ -37,6 +39,6 @@ export function booleanPreference(key: string) {
       }
       window.dispatchEvent(new Event(eventName));
     },
-    use: () => useSyncExternalStore(subscribe, get, () => false),
+    use: () => useSyncExternalStore(subscribe, get, () => defaultValue),
   };
 }

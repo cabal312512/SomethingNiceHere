@@ -58,5 +58,6 @@ export function useBackgroundMusic() {
     ...snapshot,
     setPreferences: controller.setPreferences.bind(controller),
     playInterlude: controller.playInterlude,
+    hold: controller.hold,
   };
 }

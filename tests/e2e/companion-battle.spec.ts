@@ -16,6 +16,7 @@ async function waitForStage(
 
 async function seedBattle(page: Page) {
   await page.addInitScript((initial) => {
+    localStorage.setItem('snh:page-companions:peaceful', 'false');
     let value = initial;
     Object.defineProperty(window, 'battleRandom', {
       set: (next: number) => {

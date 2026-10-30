@@ -1,11 +1,12 @@
 import { LoadingState } from '../../components/LoadingState';
+import { usePocketDeliveries } from './use-pocket-deliveries';
+import { letterDeliveryCopy } from '../../lib/letter-delivery-copy';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@snh/api-client';
 import {
   contributionSchema,
   profileSchema,
   type Backup,
-  type ContentRecord,
   type Geo,
   type Locale,
   type Profile,
@@ -45,9 +46,7 @@ export default function Pocket({
   const [code, setCode] = useState('');
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('all');
-  const [items, setItems] = useState<Omit<ContentRecord, 'ownerId'>[]>(
-    initialData?.mine.items ?? [],
-  );
+  const { items, setItems, applyMine } = usePocketDeliveries(initialData?.mine);
   const [profile, setProfile] = useState<Profile>(
     () => initialData?.profile.profile ?? profileSchema.parse({}),
   );
@@ -68,7 +67,7 @@ export default function Pocket({
         api.account(),
       ]);
       setContext(account);
-      setItems(mine.items);
+      applyMine(mine);
       setProfile(data.profile);
       setGeo(data.geo);
     } catch (err) {
@@ -163,12 +162,12 @@ export default function Pocket({
           energy: row.energy,
           outdoors: row.outdoors,
           condition: row.condition,
-          delayDays:
-            row.availableAt > Date.now()
-              ? ([7, 30, 90].find(
-                  (n) => n * 86400000 >= row.availableAt - Date.now(),
-                ) ?? 90)
-              : 0,
+          delayDays: 0,
+          deliverAt:
+            row.kind === 'letter' && row.availableAt > Date.now()
+              ? row.availableAt
+              : undefined,
+          letterToSelf: row.letterToSelf,
         }),
       );
       const result = await api.importData(backup.profile, contributions);
@@ -210,7 +209,13 @@ export default function Pocket({
           .toLocaleLowerCase()
           .includes(search.toLocaleLowerCase()),
     )
-    .sort((a, b) => b.createdAt - a.createdAt);
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.letterToSelf)) - Number(Boolean(a.letterToSelf)) ||
+        (a.letterToSelf && b.letterToSelf
+          ? b.availableAt - a.availableAt
+          : b.createdAt - a.createdAt),
+    );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -321,10 +326,21 @@ export default function Pocket({
       )}
       <div className="pocket-post-list">
         {visible.map((item) => (
-          <article className="pocket-post" key={item.id}>
+          <article
+            className={`pocket-post${item.letterToSelf ? ' is-self-letter' : ''}`}
+            key={item.id}
+          >
+            {item.letterToSelf && (
+              <div className="pocket-letter-arrival">
+                <Icon name="letter" size={18} />
+                {letterDeliveryCopy[locale].delivered}
+              </div>
+            )}
             <div className="pocket-post-meta">
               <span className={'pocket-post-status status-' + item.status}>
-                {t[item.status]}
+                {item.letterToSelf
+                  ? letterDeliveryCopy[locale].privacy
+                  : t[item.status]}
               </span>
               <span>{t[item.kind]}</span>
               <time dateTime={new Date(item.createdAt).toISOString()}>

@@ -37,3 +37,8 @@ export async function takePocketSnapshot() {
     pending = undefined;
   }
 }
+
+export function invalidatePocketSnapshot() {
+  pending = undefined;
+  started = 0;
+}

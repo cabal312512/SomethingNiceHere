@@ -1,3 +1,4 @@
+import { seedTags } from '../../packages/database/src/tag-seeds';
 import { expect, it } from 'vitest';
 import { MemoryRepository } from '../../packages/database/src/memory';
 import { GardenService } from '../../packages/domain/src';
@@ -64,7 +65,9 @@ it('migrates legacy names from profiles and posts into one independent pending q
   expect(
     (await repo.tags.list(tagQuerySchema.parse({ status: 'pending' }))).total,
   ).toBe(2);
-  expect(new MemoryRepository(repo.state).state.tags).toHaveLength(50);
+  expect(new MemoryRepository(repo.state).state.tags).toHaveLength(
+    seedTags().length + 2,
+  );
 });
 
 it('applies admin aliases and mapping changes to existing posts while preserving independent labels and moderation safeguards', async () => {

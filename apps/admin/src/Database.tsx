@@ -1216,8 +1216,8 @@ function RowEditor({
                       (
                         {
                           title: '标题，2–80字',
-                          body: '正文，5–600字',
-                          bug: '补丁描述的问题，2–120字；其他模块可空',
+                          body: '正文，5–1200字',
+                          bug: '补丁描述的问题，2–400字；其他模块可空',
                           moods: '心情 ID 数组，例如 ["tired"]',
                           condition: '信件条件，默认 any',
                           category: '分类，默认 little',

@@ -23,7 +23,7 @@ export const ko: Copy = {
   open: '둘러보기',
   borrow: '활동 추천',
   found: '일상 공유',
-  patch: '재미있는 이야기',
+  patch: 'Bug&Patch',
   letter: '미래 메시지',
   game: '마음을 잠깐 띄워요',
   mood: '지금의 나',

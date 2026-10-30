@@ -56,6 +56,39 @@ describe('site music timing and statement interlude', () => {
     expect(player.getSnapshot().status).toBe('off');
     expect(audio).toHaveLength(0);
   });
+  it('lets scenes hold music without changing preferences, and resumes after the last owner leaves', async () => {
+    const background = await start();
+    background.currentTime = 42;
+    const releaseFirst = player.hold(),
+      releaseSecond = player.hold();
+    expect(background.pause).toHaveBeenCalled();
+    const plays = background.play.mock.calls.length;
+    player.resume();
+    player.playInterlude();
+    await advance(30000);
+    expect(background.play).toHaveBeenCalledTimes(plays);
+    expect(audio).toHaveLength(1);
+    expect(player.getSnapshot()).toMatchObject({ enabled: true, volume: 0.4 });
+    releaseFirst();
+    await advance();
+    expect(background.play).toHaveBeenCalledTimes(plays);
+    releaseSecond();
+    await advance();
+    expect(background.play).toHaveBeenCalledTimes(plays + 1);
+    expect(background.currentTime).toBe(42);
+  });
+  it('preserves a disabled preference when a scene releases its hold', async () => {
+    player.restore(JSON.stringify({ enabled: false, volume: 0.35 }));
+    const release = player.hold();
+    await advance(30000);
+    release();
+    await advance();
+    expect(player.getSnapshot()).toMatchObject({
+      enabled: false,
+      status: 'off',
+    });
+    expect(audio).toHaveLength(0);
+  });
 
   it('defaults on but retains the initial delay and fade', async () => {
     player.restore(null);

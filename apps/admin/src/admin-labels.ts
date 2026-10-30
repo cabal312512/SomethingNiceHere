@@ -4,7 +4,7 @@ import type { AdminAction } from '@snh/contracts/admin';
 export const names = {
   borrow: '活动推荐',
   found: '日常分享',
-  patch: '趣味分享',
+  patch: 'Bug&Patch',
   letter: '未来留言',
 };
 

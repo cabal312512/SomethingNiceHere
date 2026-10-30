@@ -34,6 +34,7 @@ export function pageEventRoll(event: PageEventId) {
 }
 export async function seedPageEvent(page: Page, event: PageEventId) {
   await page.addInitScript((roll) => {
+    localStorage.setItem('snh:page-companions:peaceful', 'false');
     Math.random = () => roll;
   }, pageEventRoll(event));
 }

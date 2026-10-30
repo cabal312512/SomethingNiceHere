@@ -13,7 +13,7 @@ test('visitor tags are uploaded for manual review and remain unavailable after a
 }) => {
   await page.goto('/?place=garden&corner=borrow');
   await page
-    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .getByRole('button', { name: '现在的我: 闲着没事', exact: true })
     .click();
   await page
     .getByRole('textbox', { name: '搜索词条', exact: true })
@@ -42,11 +42,11 @@ test('visitor tags are uploaded for manual review and remain unavailable after a
   await page.screenshot({ path: '.cache/previews/tag-proposal-desktop.png' });
   await page.keyboard.press('Escape');
   await expect(
-    page.getByRole('button', { name: '现在的我: 有点累', exact: true }),
+    page.getByRole('button', { name: '现在的我: 闲着没事', exact: true }),
   ).toBeVisible();
   await page.reload();
   await page
-    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .getByRole('button', { name: '现在的我: 闲着没事', exact: true })
     .click();
   await page
     .getByRole('textbox', { name: '搜索词条', exact: true })
@@ -159,27 +159,27 @@ test('all four corners, locale switching and lazy game work on a narrow screen',
   await page.getByRole('button', { name: '去看看 · 日常分享' }).click();
   await expect(page.locator('.result-body')).not.toBeEmpty();
   await page
-    .getByRole('button', { name: '放进哪间展厅: 今天很漂亮', exact: true })
+    .getByRole('button', { name: '放进哪间展厅: 通勤路上', exact: true })
     .click();
-  await page.getByRole('textbox', { name: '搜索词条' }).fill('好吃');
+  await page.getByRole('textbox', { name: '搜索词条' }).fill('做饭');
   const findingFood = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
       url.pathname === '/api/discover' &&
       url.searchParams.get('kind') === 'found' &&
-      url.searchParams.get('category') === 'food' &&
+      url.searchParams.get('category') === 'custom:做饭吃喝' &&
       response.ok()
     );
   });
-  await page.getByRole('option', { name: '好吃的东西', exact: true }).click();
+  await page.getByRole('option', { name: '做饭吃喝', exact: true }).click();
   const food = (await (await findingFood).json()).item;
-  expect(food.category).toBe('food');
+  expect(food.categoryTags ?? [food.category]).toContain('custom:做饭吃喝');
   await expect(page.locator('.result-body')).toHaveText(food.body);
   await page.getByRole('button', { name: '下个展厅', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: '被温柔对待', exact: true }),
+    page.getByRole('button', { name: '家人长辈', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: '去看看 · 趣味分享' }).click();
+  await page.getByRole('button', { name: '去看看 · Bug&Patch' }).click();
   await expect(page.locator('.bug-line')).toBeVisible();
   await expect(page.locator('.patch-recipe')).toHaveCount(0);
   await page
@@ -295,12 +295,12 @@ test('glass choices search, page and present compact tag proposals without nativ
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?place=garden&corner=borrow');
   await page
-    .getByRole('button', { name: '现在的我: 有点累', exact: true })
+    .getByRole('button', { name: '现在的我: 闲着没事', exact: true })
     .click();
   await expect(page.getByRole('option')).toHaveCount(6);
   await page.getByRole('button', { name: '下一页', exact: true }).click();
   await expect(
-    page.getByRole('option', { name: '有点焦虑', exact: true }),
+    page.getByRole('option', { name: '心情不错', exact: true }),
   ).toBeVisible();
   await page.getByRole('textbox', { name: '搜索词条' }).fill('慢慢等风');
   await page.getByRole('button', { name: '添加标签', exact: true }).click();
@@ -413,7 +413,7 @@ test('four languages and constrained viewports keep the outer canvas fixed', asy
     await page.setViewportSize(viewport);
     await page.goto('/?place=garden');
     await expect(page.locator('.garden-grid')).toBeVisible();
-    for (const name of ['活动推荐', '趣味分享', '日常分享', '未来留言']) {
+    for (const name of ['活动推荐', 'Bug&Patch', '日常分享', '未来留言']) {
       if (
         !(await page
           .getByRole('button', { name: `去看看 · ${name}`, exact: true })

@@ -2,7 +2,7 @@ import { booleanPreference } from '../../../lib/boolean-preference';
 export const pageCompanionStorageKey = 'snh:page-companions:blocked';
 export const peacefulCompanionStorageKey = 'snh:page-companions:peaceful';
 const blocked = booleanPreference(pageCompanionStorageKey);
-const peaceful = booleanPreference(peacefulCompanionStorageKey);
+const peaceful = booleanPreference(peacefulCompanionStorageKey, true);
 export const arePageCompanionsBlocked = blocked.get;
 export const setPageCompanionsBlocked = blocked.set;
 export const usePageCompanionsBlocked = blocked.use;

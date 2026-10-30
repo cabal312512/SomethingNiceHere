@@ -767,3 +767,39 @@
     margin-top: 10px;
   }
 }
+
+.compose-delivery > div {
+  flex-wrap: wrap;
+}
+.compose-delivery input[type='datetime-local'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 12px;
+  color: inherit;
+  background: rgba(240, 255, 250, 0.24);
+  font: inherit;
+}
+
+.compose-delivery {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+}
+.compose-delivery > .field,
+.compose-delivery > .compose-private {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.compose-delivery .field {
+  display: grid;
+  gap: 7px;
+}
+
+.compose-delivery > .compose-private {
+  font-size: 0.75rem;
+  line-height: 1.65;
+}

@@ -8,6 +8,10 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
+    "*-game/src/**/*.ts",
+    "*-game/src/**/*.tsx",
+    "*-game/tests/**/*.ts",
+    "*-game/entry.tsx",
     "packages/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",

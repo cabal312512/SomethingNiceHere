@@ -56,6 +56,48 @@ beforeEach(() => {
   });
 });
 describe('anonymous API security and contribution lifecycle', () => {
+  it('hides personal letters until due, keeps them private after delivery and preserves their schedule in backups', async () => {
+    const owner = await identity(),
+      other = await identity();
+    const at = Date.now() + 60000;
+    const response = await send('/api/contributions', owner, {
+      kind: 'letter',
+      title: '给未来自己的话',
+      body: '不知道到那时候我还记不记得这件事。',
+      letterToSelf: true,
+      deliverAt: at,
+    });
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    const mine = async (who: Identity) =>
+      (
+        await app.request('/api/mine', { headers: { Cookie: who.cookie } })
+      ).json();
+    const waiting = await mine(owner);
+    expect(waiting.items.some((row: { id: string }) => row.id === id)).toBe(
+      false,
+    );
+    expect(waiting.nextDeliveryAt).toBe(at);
+    const backup = await (
+      await send('/api/pocket/export', owner, undefined)
+    ).json();
+    expect(
+      backup.contributions.find((row: { id: string }) => row.id === id),
+    ).toMatchObject({ letterToSelf: true, availableAt: at });
+    const row = (await repo.content(id))!;
+    row.availableAt = Date.now() - 1;
+    repo.state.content = [row];
+    expect((await mine(owner)).items).toHaveLength(1);
+    expect((await mine(other)).items).toHaveLength(0);
+    const publicResponse = await app.request(
+      '/api/discover?kind=letter&locale=zh',
+    );
+    expect((await publicResponse.json()).item).toBeNull();
+    expect(
+      (await send(`/api/content/${id}/report`, other, { reason: 'other' }))
+        .status,
+    ).toBe(404);
+  });
   it('detects submitted text without a language field and ignores client language claims', async () => {
     const who = await identity();
     const { locale: _locale, ...withoutLocale } = submission;

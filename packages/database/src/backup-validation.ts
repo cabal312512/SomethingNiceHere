@@ -121,11 +121,23 @@ export const contentFields: Record<string, Shape> = {
   outdoors: bool,
   condition: text,
   seed: bool,
+  seedBatch: text,
+  letterToSelf: bool,
+  categoryTags: array(text),
+  conditionTags: array(text),
   reviewFlags: array(text),
   topics: terms,
   originSnapshot: nullable(origin),
 };
-export const contentOptional = ['reviewFlags', 'topics', 'originSnapshot'];
+export const contentOptional = [
+  'reviewFlags',
+  'topics',
+  'originSnapshot',
+  'seedBatch',
+  'letterToSelf',
+  'categoryTags',
+  'conditionTags',
+];
 export const payload = object(contentFields, contentOptional);
 export const translations = object({ zh: text, en: text, ja: text, ko: text }, [
   'zh',
@@ -252,6 +264,20 @@ export function schemaFingerprints(
 ): readonly [string, ...string[]] {
   const hash = (serialized: string) =>
     createHash('sha256').update(serialized).digest('hex');
+  const deliveryKeys = ['seedBatch', 'letterToSelf', 'categoryTags', 'conditionTags'];
+  const withoutDelivery = JSON.stringify(description, (key, value) =>
+    deliveryKeys.includes(key)
+      ? undefined
+      : Array.isArray(value)
+        ? value.filter(
+            (v) => typeof v !== 'string' || !deliveryKeys.includes(v),
+          )
+        : value,
+  );
+  const priorDelivery =
+    withoutDelivery !== JSON.stringify(description)
+      ? schemaFingerprints(JSON.parse(withoutDelivery))
+      : [];
   const beforeFeatureControls = JSON.stringify(description).replaceAll(
     JSON.stringify(config),
     JSON.stringify(discoveryConfig),
@@ -362,6 +388,7 @@ export function schemaFingerprints(
       : [];
   return [
     ...existing,
+    ...priorDelivery,
     ...priorFeatureControls,
     ...priorCanvas,
     ...priorHabitats,

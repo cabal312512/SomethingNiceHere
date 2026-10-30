@@ -14,20 +14,6 @@
     "target": "tired"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000002",
-    "scope": "mood",
-    "value": "bored",
-    "label": "有点无聊",
-    "locale": "zh",
-    "translations": {
-      "zh": "有点无聊",
-      "en": "A little bored",
-      "ja": "ちょっと退屈",
-      "ko": "심심해요"
-    },
-    "target": "bored"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000003",
     "scope": "mood",
     "value": "lonely",
@@ -40,34 +26,6 @@
       "ko": "혼자 있어요"
     },
     "target": "lonely"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000004",
-    "scope": "mood",
-    "value": "stuck",
-    "label": "开始不了",
-    "locale": "zh",
-    "translations": {
-      "zh": "开始不了",
-      "en": "Hard to start",
-      "ja": "始められない",
-      "ko": "시작이 어려워요"
-    },
-    "target": "stuck"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000005",
-    "scope": "mood",
-    "value": "rain",
-    "label": "下雨了",
-    "locale": "zh",
-    "translations": {
-      "zh": "下雨了",
-      "en": "It is raining",
-      "ja": "雨の日",
-      "ko": "비가 와요"
-    },
-    "target": "rain"
   },
   {
     "id": "30000000-0000-4000-8000-000000000006",
@@ -98,34 +56,6 @@
     "target": "anxious"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000008",
-    "scope": "mood",
-    "value": "restless",
-    "label": "静不下来",
-    "locale": "zh",
-    "translations": {
-      "zh": "静不下来",
-      "en": "Restless",
-      "ja": "落ち着かない",
-      "ko": "마음이 바빠요"
-    },
-    "target": "restless"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000009",
-    "scope": "mood",
-    "value": "overwhelmed",
-    "label": "事情太多",
-    "locale": "zh",
-    "translations": {
-      "zh": "事情太多",
-      "en": "Overwhelmed",
-      "ja": "いっぱいいっぱい",
-      "ko": "벅차요"
-    },
-    "target": "overwhelmed"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000010",
     "scope": "mood",
     "value": "homesick",
@@ -140,48 +70,6 @@
     "target": "homesick"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000011",
-    "scope": "mood",
-    "value": "sleepy",
-    "label": "没睡醒",
-    "locale": "zh",
-    "translations": {
-      "zh": "没睡醒",
-      "en": "Sleepy",
-      "ja": "眠たい",
-      "ko": "졸려요"
-    },
-    "target": "sleepy"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000012",
-    "scope": "mood",
-    "value": "uncertain",
-    "label": "拿不定主意",
-    "locale": "zh",
-    "translations": {
-      "zh": "拿不定主意",
-      "en": "Unsure",
-      "ja": "迷っている",
-      "ko": "잘 모르겠어요"
-    },
-    "target": "uncertain"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000013",
-    "scope": "mood",
-    "value": "scattered",
-    "label": "注意力跑远了",
-    "locale": "zh",
-    "translations": {
-      "zh": "注意力跑远了",
-      "en": "Distracted",
-      "ja": "気が散る",
-      "ko": "집중이 안 돼요"
-    },
-    "target": "scattered"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000014",
     "scope": "mood",
     "value": "blue",
@@ -194,34 +82,6 @@
       "ko": "조금 울적해요"
     },
     "target": "blue"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000015",
-    "scope": "mood",
-    "value": "celebrating",
-    "label": "想庆祝一下",
-    "locale": "zh",
-    "translations": {
-      "zh": "想庆祝一下",
-      "en": "Celebrating",
-      "ja": "お祝いしたい",
-      "ko": "축하하고 싶어요"
-    },
-    "target": "celebrating"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000016",
-    "scope": "mood",
-    "value": "curious",
-    "label": "想找点新鲜的",
-    "locale": "zh",
-    "translations": {
-      "zh": "想找点新鲜的",
-      "en": "Curious",
-      "ja": "何か新しいこと",
-      "ko": "새로운 게 궁금해요"
-    },
-    "target": "curious"
   },
   {
     "id": "30000000-0000-4000-8000-000000000101",
@@ -264,20 +124,6 @@
       "ko": "작은 동물"
     },
     "target": "animals"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000104",
-    "scope": "category",
-    "value": "food",
-    "label": "好吃的东西",
-    "locale": "zh",
-    "translations": {
-      "zh": "好吃的东西",
-      "en": "Something delicious",
-      "ja": "おいしいもの",
-      "ko": "맛있는 것"
-    },
-    "target": "food"
   },
   {
     "id": "30000000-0000-4000-8000-000000000105",
@@ -406,20 +252,6 @@
     "target": "books"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000114",
-    "scope": "category",
-    "value": "seasons",
-    "label": "季节来信",
-    "locale": "zh",
-    "translations": {
-      "zh": "季节来信",
-      "en": "A new season",
-      "ja": "季節の便り",
-      "ko": "계절의 소식"
-    },
-    "target": "seasons"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000115",
     "scope": "category",
     "value": "light",
@@ -460,34 +292,6 @@
       "ko": "지나가는 누구에게나"
     },
     "target": "any"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000202",
-    "scope": "condition",
-    "value": "rain",
-    "label": "下雨天的人",
-    "locale": "zh",
-    "translations": {
-      "zh": "下雨天的人",
-      "en": "Someone in the rain",
-      "ja": "雨の日の人",
-      "ko": "비 오는 날의 누군가"
-    },
-    "target": "rain"
-  },
-  {
-    "id": "30000000-0000-4000-8000-000000000203",
-    "scope": "condition",
-    "value": "late",
-    "label": "深夜还醒着的人",
-    "locale": "zh",
-    "translations": {
-      "zh": "深夜还醒着的人",
-      "en": "Someone awake late",
-      "ja": "夜更けに起きている人",
-      "ko": "늦도록 깨어 있는 사람"
-    },
-    "target": "late"
   },
   {
     "id": "30000000-0000-4000-8000-000000000204",
@@ -546,20 +350,6 @@
     "target": "exam"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000208",
-    "scope": "condition",
-    "value": "newstart",
-    "label": "刚刚重新出发的人",
-    "locale": "zh",
-    "translations": {
-      "zh": "刚刚重新出发的人",
-      "en": "Starting again",
-      "ja": "新しく始める人",
-      "ko": "다시 시작하는 사람"
-    },
-    "target": "newstart"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000209",
     "scope": "condition",
     "value": "missing",
@@ -616,20 +406,6 @@
     "target": "brave"
   },
   {
-    "id": "30000000-0000-4000-8000-000000000213",
-    "scope": "condition",
-    "value": "weekend",
-    "label": "周末的自己",
-    "locale": "zh",
-    "translations": {
-      "zh": "周末的自己",
-      "en": "A quiet weekend",
-      "ja": "週末のひととき",
-      "ko": "주말의 나"
-    },
-    "target": "weekend"
-  },
-  {
     "id": "30000000-0000-4000-8000-000000000214",
     "scope": "condition",
     "value": "winter",
@@ -670,5 +446,1220 @@
       "ko": "평범한 하루를 보낸 사람"
     },
     "target": "ordinary"
+  },
+  {
+    "id": "b6210a22-aa09-438f-961b-0c9847f476a0",
+    "scope": "mood",
+    "value": "custom:精力充沛",
+    "label": "精力充沛",
+    "locale": "zh",
+    "translations": {
+      "zh": "精力充沛",
+      "en": "Full of energy",
+      "ja": "体力あり余ってる",
+      "ko": "체력 남아돌 때"
+    },
+    "target": "custom:精力充沛",
+    "aliases": []
+  },
+  {
+    "id": "db604572-7501-4b49-9bda-d1fef2d4c891",
+    "scope": "mood",
+    "value": "custom:心情不错",
+    "label": "心情不错",
+    "locale": "zh",
+    "translations": {
+      "zh": "心情不错",
+      "en": "In a good mood",
+      "ja": "機嫌がいい",
+      "ko": "기분 좋은 날"
+    },
+    "target": "celebrating",
+    "aliases": [
+      "축하하고 싶어요",
+      "Celebrating",
+      "お祝いしたい",
+      "想庆祝一下"
+    ]
+  },
+  {
+    "id": "1fb91c2d-0815-4f0c-99da-cd8410aae61c",
+    "scope": "mood",
+    "value": "custom:刚忙完松口气",
+    "label": "刚忙完松口气",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚忙完松口气",
+      "en": "Just wrapped up work",
+      "ja": "ひと仕事終えた",
+      "ko": "큰일 끝내고 한숨 돌릴 때"
+    },
+    "target": "custom:刚忙完松口气",
+    "aliases": []
+  },
+  {
+    "id": "12e681cb-1789-401d-9e70-55842f2d1175",
+    "scope": "mood",
+    "value": "custom:有空慢慢磨",
+    "label": "有空慢慢磨",
+    "locale": "zh",
+    "translations": {
+      "zh": "有空慢慢磨",
+      "en": "Plenty of time",
+      "ja": "時間がたっぷりある",
+      "ko": "시간 여유로울 때"
+    },
+    "target": "custom:有空慢慢磨",
+    "aliases": []
+  },
+  {
+    "id": "91816a0d-6f0f-43d2-8c67-6e28ae3b401d",
+    "scope": "mood",
+    "value": "custom:起了好奇心",
+    "label": "起了好奇心",
+    "locale": "zh",
+    "translations": {
+      "zh": "起了好奇心",
+      "en": "Feeling curious",
+      "ja": "なんか気になる",
+      "ko": "호기심 생길 때"
+    },
+    "target": "curious",
+    "aliases": [
+      "Curious",
+      "새로운 게 궁금해요",
+      "何か新しいこと",
+      "想找点新鲜的"
+    ]
+  },
+  {
+    "id": "69cad6f1-bb66-46e0-8d80-69aa74b12fcb",
+    "scope": "mood",
+    "value": "custom:手痒想动手",
+    "label": "手痒想动手",
+    "locale": "zh",
+    "translations": {
+      "zh": "手痒想动手",
+      "en": "Itching to make something",
+      "ja": "手を動かしたい",
+      "ko": "손으로 뭔가 만들고 싶을 때"
+    },
+    "target": "custom:手痒想动手",
+    "aliases": []
+  },
+  {
+    "id": "a565aff9-f81d-44fe-9973-8aa7e2a3098f",
+    "scope": "mood",
+    "value": "custom:想出门走走",
+    "label": "想出门走走",
+    "locale": "zh",
+    "translations": {
+      "zh": "想出门走走",
+      "en": "Want to get out",
+      "ja": "外に出たい",
+      "ko": "밖에 나가고 싶을 때"
+    },
+    "target": "custom:想出门走走",
+    "aliases": []
+  },
+  {
+    "id": "97117f8c-6a88-4c7b-baa8-9f54c5acb0d6",
+    "scope": "mood",
+    "value": "custom:想收拾利索",
+    "label": "想收拾利索",
+    "locale": "zh",
+    "translations": {
+      "zh": "想收拾利索",
+      "en": "In a tidy-up mood",
+      "ja": "片付けたい気分",
+      "ko": "정리정돈하고 싶을 때"
+    },
+    "target": "custom:想收拾利索",
+    "aliases": []
+  },
+  {
+    "id": "e8037fcf-c3b3-4dc9-8c1c-2325d8b606f1",
+    "scope": "mood",
+    "value": "custom:有点嘴馋",
+    "label": "有点嘴馋",
+    "locale": "zh",
+    "translations": {
+      "zh": "有点嘴馋",
+      "en": "Craving a snack",
+      "ja": "ちょっと口寂しい",
+      "ko": "입이 심심할 때"
+    },
+    "target": "custom:有点嘴馋",
+    "aliases": []
+  },
+  {
+    "id": "90cd6114-28d2-4933-b72e-b5e7a9b172e2",
+    "scope": "mood",
+    "value": "custom:闲着没事",
+    "label": "闲着没事",
+    "locale": "zh",
+    "translations": {
+      "zh": "闲着没事",
+      "en": "Nothing on the schedule",
+      "ja": "暇を持て余してる",
+      "ko": "할 일 없이 한가할 때"
+    },
+    "target": "bored",
+    "aliases": [
+      "심심해요",
+      "A little bored",
+      "有点无聊",
+      "ちょっと退屈"
+    ]
+  },
+  {
+    "id": "9b9f7a42-7b88-4acf-bf92-e6ba0571bc52",
+    "scope": "mood",
+    "value": "custom:零碎空档",
+    "label": "零碎空档",
+    "locale": "zh",
+    "translations": {
+      "zh": "零碎空档",
+      "en": "Got 10 spare minutes",
+      "ja": "スキマ時間",
+      "ko": "자투리 시간"
+    },
+    "target": "custom:零碎空档",
+    "aliases": []
+  },
+  {
+    "id": "acb8e678-fe74-4c88-a4e2-c5681b24b4de",
+    "scope": "mood",
+    "value": "custom:一个人待着",
+    "label": "一个人待着",
+    "locale": "zh",
+    "translations": {
+      "zh": "一个人待着",
+      "en": "By myself",
+      "ja": "ひとりで過ごす",
+      "ko": "혼자 있을 때"
+    },
+    "target": "custom:一个人待着",
+    "aliases": []
+  },
+  {
+    "id": "64a16ba8-c63a-4ba3-860d-9ccc8d078b24",
+    "scope": "mood",
+    "value": "custom:和熟人一块",
+    "label": "和熟人一块",
+    "locale": "zh",
+    "translations": {
+      "zh": "和熟人一块",
+      "en": "Hanging out with people",
+      "ja": "誰かと一緒にいる",
+      "ko": "지인이랑 같이 있을 때"
+    },
+    "target": "custom:和熟人一块",
+    "aliases": []
+  },
+  {
+    "id": "4f14f193-1b30-47a9-bf0b-2eb1f855e6f2",
+    "scope": "mood",
+    "value": "custom:想换换脑子",
+    "label": "想换换脑子",
+    "locale": "zh",
+    "translations": {
+      "zh": "想换换脑子",
+      "en": "Need a mental reset",
+      "ja": "頭を切り替えたい",
+      "ko": "머리 식히고 싶을 때"
+    },
+    "target": "custom:想换换脑子",
+    "aliases": []
+  },
+  {
+    "id": "09055b07-e7ef-4f0b-be97-9ae648ecab7a",
+    "scope": "mood",
+    "value": "custom:犯懒想省事",
+    "label": "犯懒想省事",
+    "locale": "zh",
+    "translations": {
+      "zh": "犯懒想省事",
+      "en": "Feeling lazy",
+      "ja": "ズボラしたい",
+      "ko": "귀찮아서 대충 하고 싶을 때"
+    },
+    "target": "custom:犯懒想省事",
+    "aliases": []
+  },
+  {
+    "id": "f2baa84e-f42a-4fc8-a799-2cb9b1535ae5",
+    "scope": "mood",
+    "value": "custom:拿不定主意",
+    "label": "拿不定主意",
+    "locale": "zh",
+    "translations": {
+      "zh": "拿不定主意",
+      "en": "Can't decide",
+      "ja": "決められない",
+      "ko": "결정하기 힘들 때"
+    },
+    "target": "uncertain",
+    "aliases": [
+      "拿不定主意",
+      "迷っている",
+      "잘 모르겠어요",
+      "Unsure"
+    ]
+  },
+  {
+    "id": "25f2bb6e-c2a5-414b-9041-4c43372017b4",
+    "scope": "mood",
+    "value": "custom:觉得不顺手",
+    "label": "觉得不顺手",
+    "locale": "zh",
+    "translations": {
+      "zh": "觉得不顺手",
+      "en": "Something's bugging me",
+      "ja": "地味に不便",
+      "ko": "은근히 불편할 때"
+    },
+    "target": "custom:觉得不顺手",
+    "aliases": []
+  },
+  {
+    "id": "ae06420a-01b9-4ba7-a11a-e4a5fd76e5c4",
+    "scope": "mood",
+    "value": "custom:刚睡醒迷糊",
+    "label": "刚睡醒迷糊",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚睡醒迷糊",
+      "en": "Still half asleep",
+      "ja": "寝起きでボーッとする",
+      "ko": "자고 일어나서 멍할 때"
+    },
+    "target": "sleepy",
+    "aliases": [
+      "没睡醒",
+      "졸려요",
+      "眠たい",
+      "Sleepy"
+    ]
+  },
+  {
+    "id": "e471fabe-00b9-431d-a4a9-1d3b56d09dcb",
+    "scope": "mood",
+    "value": "custom:注意力散",
+    "label": "注意力散",
+    "locale": "zh",
+    "translations": {
+      "zh": "注意力散",
+      "en": "Scattered focus",
+      "ja": "集中力が切れた",
+      "ko": "집중 안 될 때"
+    },
+    "target": "scattered",
+    "aliases": [
+      "집중이 안 돼요",
+      "注意力跑远了",
+      "Distracted",
+      "気が散る"
+    ]
+  },
+  {
+    "id": "0aa499d6-81f2-416b-b44d-daecf4165710",
+    "scope": "mood",
+    "value": "custom:老忘事漏事",
+    "label": "老忘事漏事",
+    "locale": "zh",
+    "translations": {
+      "zh": "老忘事漏事",
+      "en": "Keep forgetting things",
+      "ja": "うっかり忘れがち",
+      "ko": "자꾸 깜빡할 때"
+    },
+    "target": "custom:老忘事漏事",
+    "aliases": []
+  },
+  {
+    "id": "ee5b339f-a8ae-4227-9fda-c9ead2ada0d5",
+    "scope": "mood",
+    "value": "custom:做事卡壳",
+    "label": "做事卡壳",
+    "locale": "zh",
+    "translations": {
+      "zh": "做事卡壳",
+      "en": "Stuck in a rut",
+      "ja": "作業が詰まってる",
+      "ko": "일이 막힐 때"
+    },
+    "target": "stuck",
+    "aliases": [
+      "开始不了",
+      "시작이 어려워요",
+      "Hard to start",
+      "始められない"
+    ]
+  },
+  {
+    "id": "56471dd3-2dad-4b5b-b388-bbedb33233ae",
+    "scope": "mood",
+    "value": "custom:手忙脚乱",
+    "label": "手忙脚乱",
+    "locale": "zh",
+    "translations": {
+      "zh": "手忙脚乱",
+      "en": "In a rush",
+      "ja": "バタバタしてる",
+      "ko": "정신없이 바쁠 때"
+    },
+    "target": "overwhelmed",
+    "aliases": [
+      "Overwhelmed",
+      "벅차요",
+      "いっぱいいっぱい",
+      "事情太多"
+    ]
+  },
+  {
+    "id": "ac037fab-489f-4139-a3a9-523a223f13fa",
+    "scope": "mood",
+    "value": "custom:久坐身体僵",
+    "label": "久坐身体僵",
+    "locale": "zh",
+    "translations": {
+      "zh": "久坐身体僵",
+      "en": "Stiff from sitting",
+      "ja": "座りっぱなしで凝った",
+      "ko": "오래 앉아 몸이 뻐근할 때"
+    },
+    "target": "custom:久坐身体僵",
+    "aliases": []
+  },
+  {
+    "id": "b891f2f3-e1d3-4cf1-83da-a843537908cf",
+    "scope": "mood",
+    "value": "custom:社交小尴尬",
+    "label": "社交小尴尬",
+    "locale": "zh",
+    "translations": {
+      "zh": "社交小尴尬",
+      "en": "Socially awkward moment",
+      "ja": "気まずい空気",
+      "ko": "어색한 순간"
+    },
+    "target": "custom:社交小尴尬",
+    "aliases": []
+  },
+  {
+    "id": "b50a86ee-d981-408d-aaca-7e07b4fcceab",
+    "scope": "mood",
+    "value": "custom:心里有点烦",
+    "label": "心里有点烦",
+    "locale": "zh",
+    "translations": {
+      "zh": "心里有点烦",
+      "en": "A bit irritable",
+      "ja": "なんかモヤモヤする",
+      "ko": "괜히 짜증 날 때"
+    },
+    "target": "restless",
+    "aliases": [
+      "마음이 바빠요",
+      "Restless",
+      "落ち着かない",
+      "静不下来"
+    ]
+  },
+  {
+    "id": "13634d7a-8e66-4e1c-8d48-b2d84b019810",
+    "scope": "mood",
+    "value": "custom:睡不着觉",
+    "label": "睡不着觉",
+    "locale": "zh",
+    "translations": {
+      "zh": "睡不着觉",
+      "en": "Can't fall asleep",
+      "ja": "眠れない",
+      "ko": "잠 안 올 때"
+    },
+    "target": "custom:睡不着觉",
+    "aliases": []
+  },
+  {
+    "id": "b7ec666c-9ac9-4406-859e-343a8a0975d7",
+    "scope": "category",
+    "value": "custom:做饭吃喝",
+    "label": "做饭吃喝",
+    "locale": "zh",
+    "translations": {
+      "zh": "做饭吃喝",
+      "en": "Food & cooking",
+      "ja": "食事と自炊",
+      "ko": "먹고 요리하기"
+    },
+    "target": "food",
+    "aliases": [
+      "おいしいもの",
+      "好吃的东西",
+      "맛있는 것",
+      "Something delicious"
+    ]
+  },
+  {
+    "id": "3226e265-2bc9-4fba-be76-6f725b8b43e1",
+    "scope": "category",
+    "value": "custom:家人长辈",
+    "label": "家人长辈",
+    "locale": "zh",
+    "translations": {
+      "zh": "家人长辈",
+      "en": "Family & parents",
+      "ja": "家族と親戚",
+      "ko": "가족과 부모님"
+    },
+    "target": "custom:家人长辈",
+    "aliases": []
+  },
+  {
+    "id": "65ac5ee5-ca5e-466b-9e15-5ac106fd1a3e",
+    "scope": "category",
+    "value": "custom:朋友同事",
+    "label": "朋友同事",
+    "locale": "zh",
+    "translations": {
+      "zh": "朋友同事",
+      "en": "Friends & coworkers",
+      "ja": "友人と同僚",
+      "ko": "친구와 동료"
+    },
+    "target": "custom:朋友同事",
+    "aliases": []
+  },
+  {
+    "id": "86373121-cc90-4cdf-93bd-cc2929abb759",
+    "scope": "category",
+    "value": "custom:邻居路人",
+    "label": "邻居路人",
+    "locale": "zh",
+    "translations": {
+      "zh": "邻居路人",
+      "en": "Neighbors & strangers",
+      "ja": "ご近所と通行人",
+      "ko": "이웃과 행인"
+    },
+    "target": "custom:邻居路人",
+    "aliases": []
+  },
+  {
+    "id": "86f0572c-8f49-4b3b-a53f-219eb2dd2ab7",
+    "scope": "category",
+    "value": "custom:通勤路上",
+    "label": "通勤路上",
+    "locale": "zh",
+    "translations": {
+      "zh": "通勤路上",
+      "en": "On the commute",
+      "ja": "通勤・通学中",
+      "ko": "출퇴근길"
+    },
+    "target": "custom:通勤路上",
+    "aliases": []
+  },
+  {
+    "id": "8c311892-66ae-45bc-9b5f-2b018f984087",
+    "scope": "category",
+    "value": "custom:居家家务",
+    "label": "居家家务",
+    "locale": "zh",
+    "translations": {
+      "zh": "居家家务",
+      "en": "Chores & home",
+      "ja": "家事と暮らし",
+      "ko": "집안일"
+    },
+    "target": "custom:居家家务",
+    "aliases": []
+  },
+  {
+    "id": "aa8e6d5f-86ac-4b22-884e-cac85384d384",
+    "scope": "category",
+    "value": "custom:买东西",
+    "label": "买东西",
+    "locale": "zh",
+    "translations": {
+      "zh": "买东西",
+      "en": "Shopping",
+      "ja": "買い物",
+      "ko": "쇼핑과 장보기"
+    },
+    "target": "custom:买东西",
+    "aliases": []
+  },
+  {
+    "id": "12daf2c5-a251-47f3-816d-097161716d81",
+    "scope": "category",
+    "value": "custom:花草动物",
+    "label": "花草动物",
+    "locale": "zh",
+    "translations": {
+      "zh": "花草动物",
+      "en": "Plants & animals",
+      "ja": "植物と生き物",
+      "ko": "식물과 동물"
+    },
+    "target": "custom:花草动物",
+    "aliases": []
+  },
+  {
+    "id": "2004fb56-2ab1-46a4-82bf-b9f03b3b4ba4",
+    "scope": "category",
+    "value": "custom:工作杂事",
+    "label": "工作杂事",
+    "locale": "zh",
+    "translations": {
+      "zh": "工作杂事",
+      "en": "Work life",
+      "ja": "仕事の雑事",
+      "ko": "회사 생활"
+    },
+    "target": "custom:工作杂事",
+    "aliases": []
+  },
+  {
+    "id": "d8918621-822f-4fbe-8984-d3c420f77173",
+    "scope": "category",
+    "value": "custom:身体小事",
+    "label": "身体小事",
+    "locale": "zh",
+    "translations": {
+      "zh": "身体小事",
+      "en": "Body & health quirks",
+      "ja": "体のちょっとした事",
+      "ko": "몸 상태와 건강"
+    },
+    "target": "custom:身体小事",
+    "aliases": []
+  },
+  {
+    "id": "360fb98f-f884-49e0-8edb-fc4e84e37343",
+    "scope": "category",
+    "value": "custom:个人怪癖",
+    "label": "个人怪癖",
+    "locale": "zh",
+    "translations": {
+      "zh": "个人怪癖",
+      "en": "Personal quirks",
+      "ja": "マイルール・癖",
+      "ko": "나만의 버릇"
+    },
+    "target": "custom:个人怪癖",
+    "aliases": []
+  },
+  {
+    "id": "36460976-5320-462c-b587-dc2f875c75d1",
+    "scope": "category",
+    "value": "custom:翻出旧物",
+    "label": "翻出旧物",
+    "locale": "zh",
+    "translations": {
+      "zh": "翻出旧物",
+      "en": "Old stuff found",
+      "ja": "昔の掘り出し物",
+      "ko": "예전 물건 발견"
+    },
+    "target": "custom:翻出旧物",
+    "aliases": []
+  },
+  {
+    "id": "f383ab72-1048-4e13-be37-091f54d65824",
+    "scope": "category",
+    "value": "custom:数码软件",
+    "label": "数码软件",
+    "locale": "zh",
+    "translations": {
+      "zh": "数码软件",
+      "en": "Tech & apps",
+      "ja": "スマホとPC",
+      "ko": "디지털과 앱"
+    },
+    "target": "custom:数码软件",
+    "aliases": []
+  },
+  {
+    "id": "c647be01-7567-4f82-ba0c-09e9c39d5810",
+    "scope": "category",
+    "value": "custom:天气换季",
+    "label": "天气换季",
+    "locale": "zh",
+    "translations": {
+      "zh": "天气换季",
+      "en": "Weather & seasons",
+      "ja": "天気と季節の変わり目",
+      "ko": "날씨와 계절"
+    },
+    "target": "seasons",
+    "aliases": [
+      "季節の便り",
+      "A new season",
+      "季节来信",
+      "계절의 소식"
+    ]
+  },
+  {
+    "id": "6d6dd702-b4b2-4df6-ac9f-1baf792f87cf",
+    "scope": "category",
+    "value": "custom:住处周边",
+    "label": "住处周边",
+    "locale": "zh",
+    "translations": {
+      "zh": "住处周边",
+      "en": "Around the neighborhood",
+      "ja": "近所の風景",
+      "ko": "동네 풍경"
+    },
+    "target": "custom:住处周边",
+    "aliases": []
+  },
+  {
+    "id": "1f3914b0-cfc6-4dd2-a0bc-ddb1a77c7c95",
+    "scope": "category",
+    "value": "custom:出门办事",
+    "label": "出门办事",
+    "locale": "zh",
+    "translations": {
+      "zh": "出门办事",
+      "en": "Running errands",
+      "ja": "外出と手続き",
+      "ko": "외출과 용무"
+    },
+    "target": "custom:出门办事",
+    "aliases": []
+  },
+  {
+    "id": "35aaf824-2b24-4502-87e6-3f062e0e0b8b",
+    "scope": "category",
+    "value": "custom:以前的事",
+    "label": "以前的事",
+    "locale": "zh",
+    "translations": {
+      "zh": "以前的事",
+      "en": "Back in the day",
+      "ja": "昔のこと",
+      "ko": "예전 기억"
+    },
+    "target": "custom:以前的事",
+    "aliases": []
+  },
+  {
+    "id": "b048c9a9-e59a-425c-a352-13931d45b2e0",
+    "scope": "category",
+    "value": "custom:看书影音",
+    "label": "看书影音",
+    "locale": "zh",
+    "translations": {
+      "zh": "看书影音",
+      "en": "Books, shows & music",
+      "ja": "本・映像・音楽",
+      "ko": "책·영화·음악"
+    },
+    "target": "custom:看书影音",
+    "aliases": []
+  },
+  {
+    "id": "bbf04e0a-4d46-4e7f-89e1-7114988b1de3",
+    "scope": "category",
+    "value": "custom:睡眠做梦",
+    "label": "睡眠做梦",
+    "locale": "zh",
+    "translations": {
+      "zh": "睡眠做梦",
+      "en": "Sleep & dreams",
+      "ja": "睡眠と夢",
+      "ko": "잠과 꿈"
+    },
+    "target": "custom:睡眠做梦",
+    "aliases": []
+  },
+  {
+    "id": "0533342e-692e-4f46-96e9-1bd291279bd6",
+    "scope": "category",
+    "value": "custom:乌龙误会",
+    "label": "乌龙误会",
+    "locale": "zh",
+    "translations": {
+      "zh": "乌龙误会",
+      "en": "Mix-ups & blunders",
+      "ja": "勘違い・失敗談",
+      "ko": "착각과 해프닝"
+    },
+    "target": "custom:乌龙误会",
+    "aliases": []
+  },
+  {
+    "id": "0c8be72d-7220-4ab5-a211-2377c6f56301",
+    "scope": "category",
+    "value": "custom:器物细节",
+    "label": "器物细节",
+    "locale": "zh",
+    "translations": {
+      "zh": "器物细节",
+      "en": "Everyday objects",
+      "ja": "日用品の気づき",
+      "ko": "물건 디테일"
+    },
+    "target": "custom:器物细节",
+    "aliases": []
+  },
+  {
+    "id": "b68c695f-fb90-4786-a821-739fa8a00ecd",
+    "scope": "category",
+    "value": "custom:走神瞬间",
+    "label": "走神瞬间",
+    "locale": "zh",
+    "translations": {
+      "zh": "走神瞬间",
+      "en": "Zoning out",
+      "ja": "ぼーっとした瞬間",
+      "ko": "멍때리는 순간"
+    },
+    "target": "custom:走神瞬间",
+    "aliases": []
+  },
+  {
+    "id": "df725f27-d0db-4be9-a2d3-172d2c571a47",
+    "scope": "category",
+    "value": "custom:出差旅行",
+    "label": "出差旅行",
+    "locale": "zh",
+    "translations": {
+      "zh": "出差旅行",
+      "en": "Travel & work trips",
+      "ja": "出張と旅行",
+      "ko": "출장과 여행"
+    },
+    "target": "custom:出差旅行",
+    "aliases": []
+  },
+  {
+    "id": "fc89409f-6533-4d5c-898f-45a272c65304",
+    "scope": "category",
+    "value": "custom:花钱算账",
+    "label": "花钱算账",
+    "locale": "zh",
+    "translations": {
+      "zh": "花钱算账",
+      "en": "Money & budgets",
+      "ja": "お金と家計",
+      "ko": "돈과 가계부"
+    },
+    "target": "custom:花钱算账",
+    "aliases": []
+  },
+  {
+    "id": "7f58dd60-3f90-4c33-93b4-59335077e93b",
+    "scope": "category",
+    "value": "custom:运动散步",
+    "label": "运动散步",
+    "locale": "zh",
+    "translations": {
+      "zh": "运动散步",
+      "en": "Workouts & walks",
+      "ja": "散歩と運動",
+      "ko": "산책과 운동"
+    },
+    "target": "custom:运动散步",
+    "aliases": []
+  },
+  {
+    "id": "055bf047-babc-4350-ad75-6df941520373",
+    "scope": "condition",
+    "value": "custom:睡前躺床上",
+    "label": "睡前躺床上",
+    "locale": "zh",
+    "translations": {
+      "zh": "睡前躺床上",
+      "en": "In bed scrolling",
+      "ja": "寝る前の布団の中",
+      "ko": "자기 전 침대 위"
+    },
+    "target": "custom:睡前躺床上",
+    "aliases": []
+  },
+  {
+    "id": "0419ddda-01bc-4fae-a49d-d36684c7d8a9",
+    "scope": "condition",
+    "value": "custom:熬后半夜时",
+    "label": "熬后半夜时",
+    "locale": "zh",
+    "translations": {
+      "zh": "熬后半夜时",
+      "en": "Up past midnight",
+      "ja": "深夜・夜勤中",
+      "ko": "새벽이나 야근·야간근무 중"
+    },
+    "target": "late",
+    "aliases": [
+      "늦도록 깨어 있는 사람",
+      "夜更けに起きている人",
+      "Someone awake late",
+      "深夜还醒着的人"
+    ]
+  },
+  {
+    "id": "5100edf7-e0a4-4136-87ef-ca5be7401e2a",
+    "scope": "condition",
+    "value": "custom:刚做完决定",
+    "label": "刚做完决定",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚做完决定",
+      "en": "Just made a big call",
+      "ja": "大きな決断をした直後",
+      "ko": "큰 결정을 내린 직후"
+    },
+    "target": "custom:刚做完决定",
+    "aliases": []
+  },
+  {
+    "id": "2d09968f-cac0-45c1-9c99-873d07aa6efb",
+    "scope": "condition",
+    "value": "custom:纠结吃什么",
+    "label": "纠结吃什么",
+    "locale": "zh",
+    "translations": {
+      "zh": "纠结吃什么",
+      "en": "Can't pick what to eat",
+      "ja": "何食べるか迷い中",
+      "ko": "뭐 먹을지 고민할 때"
+    },
+    "target": "custom:纠结吃什么",
+    "aliases": []
+  },
+  {
+    "id": "5d4bf1cd-8176-4d05-a08d-85feab28ac7e",
+    "scope": "condition",
+    "value": "custom:摸鱼拖延中",
+    "label": "摸鱼拖延中",
+    "locale": "zh",
+    "translations": {
+      "zh": "摸鱼拖延中",
+      "en": "Procrastinating",
+      "ja": "サボり・先延ばし中",
+      "ko": "딴짓하며 미루는 중"
+    },
+    "target": "custom:摸鱼拖延中",
+    "aliases": []
+  },
+  {
+    "id": "fbde5bea-f44a-4c7c-8c36-2b4747bf54eb",
+    "scope": "condition",
+    "value": "custom:刚考完或交差",
+    "label": "刚考完或交差",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚考完或交差",
+      "en": "Just finished a big test",
+      "ja": "試験や本番のあと",
+      "ko": "시험이나 마감 끝난 직후"
+    },
+    "target": "custom:刚考完或交差",
+    "aliases": []
+  },
+  {
+    "id": "ac67efc8-8765-43d7-adb5-2e2176722383",
+    "scope": "condition",
+    "value": "custom:换季整衣柜",
+    "label": "换季整衣柜",
+    "locale": "zh",
+    "translations": {
+      "zh": "换季整衣柜",
+      "en": "Swapping seasonal clothes",
+      "ja": "衣替えのついでに",
+      "ko": "계절 바뀌어 옷장 정리할 때"
+    },
+    "target": "custom:换季整衣柜",
+    "aliases": []
+  },
+  {
+    "id": "6e5b21ec-5fcd-4e30-8bc8-1c15ddc4d0aa",
+    "scope": "condition",
+    "value": "custom:早起赶路时",
+    "label": "早起赶路时",
+    "locale": "zh",
+    "translations": {
+      "zh": "早起赶路时",
+      "en": "Early morning commute",
+      "ja": "早朝の移動中",
+      "ko": "이른 아침 이동 중"
+    },
+    "target": "custom:早起赶路时",
+    "aliases": []
+  },
+  {
+    "id": "7a6fe8df-9e20-4bf3-b1e6-67ec1897d680",
+    "scope": "condition",
+    "value": "custom:搬家换住处",
+    "label": "搬家换住处",
+    "locale": "zh",
+    "translations": {
+      "zh": "搬家换住处",
+      "en": "Moving apartments",
+      "ja": "引っ越し・荷造り中",
+      "ko": "이사하거나 짐 쌀 때"
+    },
+    "target": "newstart",
+    "aliases": [
+      "刚刚重新出发的人",
+      "新しく始める人",
+      "Starting again",
+      "다시 시작하는 사람"
+    ]
+  },
+  {
+    "id": "b66ddbbd-5cef-4273-8cb9-7da11e643ba7",
+    "scope": "condition",
+    "value": "custom:独自在外地",
+    "label": "独自在外地",
+    "locale": "zh",
+    "translations": {
+      "zh": "独自在外地",
+      "en": "Alone in a new city",
+      "ja": "見知らぬ土地でひとり",
+      "ko": "낯선 곳에서 혼자일 때"
+    },
+    "target": "custom:独自在外地",
+    "aliases": []
+  },
+  {
+    "id": "1ef859cc-d780-43a8-9ced-01914e33f733",
+    "scope": "condition",
+    "value": "custom:正在等结果",
+    "label": "正在等结果",
+    "locale": "zh",
+    "translations": {
+      "zh": "正在等结果",
+      "en": "Waiting on news",
+      "ja": "結果待ちのソワソワ",
+      "ko": "결과 기다리는 중"
+    },
+    "target": "custom:正在等结果",
+    "aliases": []
+  },
+  {
+    "id": "eaabdbd0-7f97-438f-93b9-e71b51426720",
+    "scope": "condition",
+    "value": "custom:下雨困屋里",
+    "label": "下雨困屋里",
+    "locale": "zh",
+    "translations": {
+      "zh": "下雨困屋里",
+      "en": "Rained in",
+      "ja": "雨で家にこもる日",
+      "ko": "비 와서 집콕할 때"
+    },
+    "target": "rain",
+    "aliases": [
+      "下雨天的人",
+      "Someone in the rain",
+      "雨の日の人",
+      "비 오는 날의 누군가"
+    ]
+  },
+  {
+    "id": "391826db-e442-4973-b595-f9644e95938d",
+    "scope": "condition",
+    "value": "custom:大扫除翻旧物",
+    "label": "大扫除翻旧物",
+    "locale": "zh",
+    "translations": {
+      "zh": "大扫除翻旧物",
+      "en": "Deep cleaning",
+      "ja": "大掃除と片付け中",
+      "ko": "대청소하다 옛날 물건 볼 때"
+    },
+    "target": "custom:大扫除翻旧物",
+    "aliases": []
+  },
+  {
+    "id": "7bb097b2-5b46-482c-a69a-214b1687dab6",
+    "scope": "condition",
+    "value": "custom:生病在家歇",
+    "label": "生病在家歇",
+    "locale": "zh",
+    "translations": {
+      "zh": "生病在家歇",
+      "en": "Home sick",
+      "ja": "体調崩して寝込み中",
+      "ko": "아파서 집에서 쉴 때"
+    },
+    "target": "custom:生病在家歇",
+    "aliases": []
+  },
+  {
+    "id": "aeb47278-e2ff-46f7-b9bb-dda53776e100",
+    "scope": "condition",
+    "value": "custom:生日或跨年",
+    "label": "生日或跨年",
+    "locale": "zh",
+    "translations": {
+      "zh": "生日或跨年",
+      "en": "Birthday or New Year's",
+      "ja": "誕生日・年末年始",
+      "ko": "생일이나 연말연시"
+    },
+    "target": "custom:生日或跨年",
+    "aliases": []
+  },
+  {
+    "id": "8259fead-ace1-4fe0-b55e-d75f34e6e209",
+    "scope": "condition",
+    "value": "custom:刚去新环境",
+    "label": "刚去新环境",
+    "locale": "zh",
+    "translations": {
+      "zh": "刚去新环境",
+      "en": "Starting somewhere new",
+      "ja": "新しい環境の初日",
+      "ko": "새로운 환경에 막 갔을 때"
+    },
+    "target": "custom:刚去新环境",
+    "aliases": []
+  },
+  {
+    "id": "69de09c2-ad05-4862-8d6b-3da35496026c",
+    "scope": "condition",
+    "value": "custom:傍晚回家路",
+    "label": "傍晚回家路",
+    "locale": "zh",
+    "translations": {
+      "zh": "傍晚回家路",
+      "en": "Heading home at dusk",
+      "ja": "夕方の帰り道",
+      "ko": "해 질 녘 퇴근길"
+    },
+    "target": "custom:傍晚回家路",
+    "aliases": []
+  },
+  {
+    "id": "ace7ddf8-f0e7-4ccf-b3f4-e4d6190780a7",
+    "scope": "condition",
+    "value": "custom:周末独处时",
+    "label": "周末独处时",
+    "locale": "zh",
+    "translations": {
+      "zh": "周末独处时",
+      "en": "Quiet weekend alone",
+      "ja": "休日のひとり時間",
+      "ko": "주말에 혼자 보낼 때"
+    },
+    "target": "weekend",
+    "aliases": [
+      "周末的自己",
+      "週末のひととき",
+      "A quiet weekend",
+      "주말의 나"
+    ]
+  },
+  {
+    "id": "edfade28-0cfa-4a90-ab99-6541e7356169",
+    "scope": "condition",
+    "value": "custom:闹别扭生闷气",
+    "label": "闹别扭生闷气",
+    "locale": "zh",
+    "translations": {
+      "zh": "闹别扭生闷气",
+      "en": "Cooling off after a fight",
+      "ja": "ケンカして頭冷やし中",
+      "ko": "다투고 마음 식히는 중"
+    },
+    "target": "custom:闹别扭生闷气",
+    "aliases": []
+  },
+  {
+    "id": "4c96c270-9f38-4644-817a-30ec145bbc51",
+    "scope": "condition",
+    "value": "custom:排队干等时",
+    "label": "排队干等时",
+    "locale": "zh",
+    "translations": {
+      "zh": "排队干等时",
+      "en": "Stuck in a waiting room",
+      "ja": "順番待ちで暇なとき",
+      "ko": "대기 번호 기다릴 때"
+    },
+    "target": "custom:排队干等时",
+    "aliases": []
+  },
+  {
+    "id": "c6eb73d8-0419-4d99-a217-f4b950899acc",
+    "scope": "condition",
+    "value": "custom:立新计划时",
+    "label": "立新计划时",
+    "locale": "zh",
+    "translations": {
+      "zh": "立新计划时",
+      "en": "Starting a new habit",
+      "ja": "新しい目標を立てた時",
+      "ko": "새로운 계획 세울 때"
+    },
+    "target": "custom:立新计划时",
+    "aliases": []
+  },
+  {
+    "id": "4cbf0fef-873a-4937-8f20-71aeaa3b2a59",
+    "scope": "condition",
+    "value": "custom:长途旅途中",
+    "label": "长途旅途中",
+    "locale": "zh",
+    "translations": {
+      "zh": "长途旅途中",
+      "en": "On a long trip",
+      "ja": "長距離移動の車内",
+      "ko": "장거리 이동 중"
+    },
+    "target": "custom:长途旅途中",
+    "aliases": []
+  },
+  {
+    "id": "b42716b6-4793-49df-82b2-182ccfa0ba88",
+    "scope": "condition",
+    "value": "custom:饭后散步时",
+    "label": "饭后散步时",
+    "locale": "zh",
+    "translations": {
+      "zh": "饭后散步时",
+      "en": "After-dinner walk",
+      "ja": "食後の散歩中",
+      "ko": "식후 산책할 때"
+    },
+    "target": "custom:饭后散步时",
+    "aliases": []
+  },
+  {
+    "id": "992b2169-5da7-463e-b1fd-dd648f847695",
+    "scope": "condition",
+    "value": "custom:年底盘算时",
+    "label": "年底盘算时",
+    "locale": "zh",
+    "translations": {
+      "zh": "年底盘算时",
+      "en": "Year-end wrap-up",
+      "ja": "年末の振り返り",
+      "ko": "연말 결산할 때"
+    },
+    "target": "custom:年底盘算时",
+    "aliases": []
+  },
+  {
+    "id": "b9a2efc3-9ff3-4b8f-90f9-9768f394fdab",
+    "scope": "condition",
+    "value": "custom:随便瞎逛时",
+    "label": "随便瞎逛时",
+    "locale": "zh",
+    "translations": {
+      "zh": "随便瞎逛时",
+      "en": "Just wandering online",
+      "ja": "なんとなくネット巡回中",
+      "ko": "그냥 웹서핑하다 우연히"
+    },
+    "target": "any",
+    "aliases": []
   }
 ]

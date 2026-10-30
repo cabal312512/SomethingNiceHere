@@ -1,3 +1,5 @@
+import { deliveryTime } from './letter-delivery';
+export { deliveryTime, visibleInPocket } from './letter-delivery';
 import type {
   BorrowRecord,
   ContentRecord,
@@ -99,7 +101,7 @@ export function toPublic(row: ContentRecord): PublicContent {
     originSnapshot: _snapshot,
     ...publicRow
   } = row;
-  return publicRow;
+  return { ...publicRow, userSubmitted: !row.seed && Boolean(row.ownerId) };
 }
 export function matches(
   row: ContentRecord,
@@ -115,6 +117,7 @@ export function matchScore(
   links: TermLink[] = [],
 ): number {
   if (
+    row.letterToSelf ||
     row.status !== 'published' ||
     row.kind !== query.kind ||
     row.availableAt > now
@@ -221,7 +224,14 @@ export class GardenService {
     return result;
   }
   async submit(input: Contribution, sessionId: string) {
-    const { website: _trap, delayDays, ...fields } = input;
+    const {
+      website: _trap,
+      delayDays: _delay,
+      deliverAt: _deliverAt,
+      ...fields
+    } = input;
+    const now = this.now();
+    const availableAt = deliveryTime(input, now);
     const tags = await this.repo.tags.published();
     assertApprovedTags(input, tags);
     const item: ContentRecord = {
@@ -232,9 +242,8 @@ export class GardenService {
       ownerId: sessionId,
       ...assessContribution(input),
       seed: false,
-      createdAt: this.now(),
-      availableAt:
-        this.now() + (input.kind === 'letter' ? delayDays : 0) * 86_400_000,
+      createdAt: now,
+      availableAt,
     };
     await this.repo.insertContent(item);
     return { id: item.id, status: item.status as Status };
@@ -243,6 +252,7 @@ export class GardenService {
     const row = await this.repo.content(id);
     if (
       !row ||
+      row.letterToSelf ||
       row.status !== 'published' ||
       row.availableAt > this.now() ||
       (!allowLetter && row.kind === 'letter')

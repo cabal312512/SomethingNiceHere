@@ -10,6 +10,7 @@ for (const width of [1440, 390]) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
     await page.addInitScript((initial) => {
+      localStorage.setItem('snh:page-companions:peaceful', 'false');
       let roll = initial;
       Object.defineProperty(window, 'encounterRoll', {
         set: (value: number) => {

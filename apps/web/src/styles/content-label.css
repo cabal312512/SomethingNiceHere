@@ -1,5 +1,4 @@
-/* The seed flag identifies the site's generated starter content. Keep the
-   disclosure beside its title without changing the title's layout or type. */
+/* Source badges share dimensions; the API identifies visitor submissions. */
 .generated-content-label {
   display: inline-block;
   margin-inline-start: 6px;
@@ -18,4 +17,11 @@
   letter-spacing: 0.025em;
   text-shadow: none;
   white-space: nowrap;
+}
+
+.user-content-label {
+  border-color: #66b78980;
+  background: linear-gradient(145deg, #e4ffe8df, #c1edcfbb);
+  box-shadow: inset 0 1px 0 #f4fff5c7;
+  color: #286947;
 }

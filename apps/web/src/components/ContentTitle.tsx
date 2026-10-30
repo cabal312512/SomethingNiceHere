@@ -6,20 +6,30 @@ const generatedLabels: Record<Locale, string> = {
   ja: 'システム生成',
   ko: '시스템 생성',
 };
+const submittedLabels: Record<Locale, string> = {
+  zh: '真人投稿',
+  en: 'User submission',
+  ja: 'ユーザー投稿',
+  ko: '사용자 투고',
+};
 
 export function ContentTitle({
   item,
   locale,
 }: {
-  item: Pick<PublicContent, 'title' | 'seed'>;
+  item: Pick<PublicContent, 'title' | 'seed' | 'userSubmitted'>;
   locale: Locale;
 }) {
   return (
     <h3 dir="auto">
       <bdi>{item.title}</bdi>
-      {item.seed && (
-        <span className="generated-content-label" lang={locale} dir="ltr">
-          {generatedLabels[locale]}
+      {(item.seed || item.userSubmitted) && (
+        <span
+          className={`generated-content-label${item.seed ? '' : ' user-content-label'}`}
+          lang={locale}
+          dir="ltr"
+        >
+          {item.seed ? generatedLabels[locale] : submittedLabels[locale]}
         </span>
       )}
     </h3>

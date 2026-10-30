@@ -49,6 +49,7 @@ export class MusicController {
   private revision = 0;
   private disposed = false;
   private listeners = new Set<() => void>();
+  private holds = new Set<symbol>();
   private snapshot: MusicSnapshot;
   constructor(
     readonly track: MusicTrack | null,
@@ -121,6 +122,7 @@ export class MusicController {
     }
   }
   resume = () => {
+    if (this.holds.size) return;
     if (this.snapshot.status === 'waiting') void this.sync();
     else if (
       this.snapshot.status === 'scheduled' &&
@@ -150,6 +152,7 @@ export class MusicController {
   };
   playInterlude = () => {
     if (
+      this.holds.size ||
       this.disposed ||
       !this.snapshot.enabled ||
       !this.options.interlude ||
@@ -262,7 +265,7 @@ export class MusicController {
       this.publish({ status: 'unavailable' });
       return;
     }
-    if (!this.snapshot.enabled) {
+    if (!this.snapshot.enabled || this.holds.size) {
       this.background?.audio.pause();
       this.interlude?.audio.pause();
       if (this.background && !this.initialFadePending) this.background.gain = 1;
@@ -284,7 +287,8 @@ export class MusicController {
         this.disposed ||
         channel !== (isInterlude ? this.interlude : this.background) ||
         isInterlude !== this.interludeActive ||
-        !this.snapshot.enabled
+        !this.snapshot.enabled ||
+        this.holds.size
       )
         audio.pause();
       else if (revision === this.revision) {
@@ -331,6 +335,16 @@ export class MusicController {
       }
     }
   }
+  /** A scene owns a temporary pause; leaving it restores the user's existing preferences. */
+  hold = () => {
+    const token = Symbol('scene-music-hold');
+    this.holds.add(token);
+    void this.sync();
+    return () => {
+      if (this.holds.delete(token) && !this.holds.size && !this.disposed)
+        void this.sync();
+    };
+  };
   dispose() {
     this.disposed = true;
     this.revision++;

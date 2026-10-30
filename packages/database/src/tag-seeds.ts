@@ -14,7 +14,7 @@ export function seedTags(): TagRecord[] {
     scope: row.scope as TagRecord['scope'],
     locale: 'zh',
     normalized: normalizeTerm(row.label),
-    aliases: [],
+    aliases: row.aliases ?? [],
     status: 'published',
     reviewFlags: [],
     createdAt: 1790396102400,

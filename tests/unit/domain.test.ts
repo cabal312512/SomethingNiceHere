@@ -17,7 +17,8 @@ describe('content safety and matching', () => {
     };
     expect(contributionSchema.safeParse(input).success).toBe(true);
     expect(
-      contributionSchema.safeParse({ ...input, body: 'a'.repeat(601) }).success,
+      contributionSchema.safeParse({ ...input, body: 'a'.repeat(1201) })
+        .success,
     ).toBe(false);
     expect(
       contributionSchema.safeParse({
@@ -40,7 +41,11 @@ describe('content safety and matching', () => {
     const row = seedContent.find(
       (item) => item.kind === 'borrow' && item.outdoors,
     )!;
-    const query = discoverSchema.parse({ kind: 'borrow', locale: row.locale });
+    const query = discoverSchema.parse({
+      kind: 'borrow',
+      locale: row.locale,
+      mood: row.moods[0],
+    });
     expect(matches(row, query, Date.now())).toBe(false);
     expect(
       matches(
@@ -52,7 +57,14 @@ describe('content safety and matching', () => {
   });
   it('allows every language while excluding pending and future content', () => {
     const row = seedContent[0]!;
-    const query = discoverSchema.parse({ kind: 'borrow', locale: 'zh' });
+    const query = discoverSchema.parse({
+      kind: 'borrow',
+      locale: 'zh',
+      mood: row.moods[0],
+      minutes: row.minutes,
+      cost: row.cost,
+      outdoors: row.outdoors ? 'yes' : 'no',
+    });
     expect(matches({ ...row, status: 'pending' }, query, Date.now())).toBe(
       false,
     );

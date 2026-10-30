@@ -254,8 +254,8 @@ export const contributionSchema = z
     kind: kindSchema,
     locale: contentLocaleSchema.default('other'),
     title: plainText(2, 80),
-    body: plainText(5, 600),
-    bug: plainText(0, 120).default(''),
+    body: plainText(5, 1200),
+    bug: plainText(0, 400).default(''),
     moods: z.array(moodSchema).min(1).max(16).default(['tired']),
     category: categorySchema.default('little'),
     minutes: z.number().int().min(3).max(60).default(10),
@@ -263,13 +263,22 @@ export const contributionSchema = z
     energy: z.enum(['low', 'medium']).default('low'),
     outdoors: z.boolean().default(false),
     condition: conditionSchema.default('any'),
-    delayDays: z
-      .union([z.literal(0), z.literal(7), z.literal(30), z.literal(90)])
-      .default(0),
+    delayDays: z.number().int().min(0).max(36600).default(0),
+    deliverAt: z.number().int().positive().safe().optional(),
+    letterToSelf: z.boolean().optional(),
     website: z.string().max(0).default(''),
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (
+      data.kind !== 'letter' &&
+      (data.letterToSelf || data.deliverAt !== undefined)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['kind'],
+        message: 'Only letters can have a recipient or delivery date',
+      });
     if (data.kind === 'patch' && data.bug.length < 2)
       ctx.addIssue({
         code: 'custom',
@@ -316,7 +325,13 @@ export type Feedback = z.infer<typeof feedbackSchema>;
 export type Status = z.infer<typeof statusSchema>;
 export type Condition = z.infer<typeof conditionSchema>;
 export type ReportReason = z.infer<typeof reportSchema>['reason'];
-export type ContentRecord = Omit<Contribution, 'website' | 'delayDays'> & {
+export type ContentRecord = Omit<
+  Contribution,
+  'website' | 'delayDays' | 'deliverAt'
+> & {
+  seedBatch?: string;
+  categoryTags?: string[];
+  conditionTags?: string[];
   originSnapshot?: Origin | null;
   id: string;
   ownerId: string | null;
@@ -331,14 +346,14 @@ export type ContentRecord = Omit<Contribution, 'website' | 'delayDays'> & {
 export type PublicContent = Omit<
   ContentRecord,
   'ownerId' | 'status' | 'reviewFlags' | 'originSnapshot'
-> & { origin?: Origin };
+> & { origin?: Origin; userSubmitted?: boolean };
 export type ContentStats = {
   borrowed: number;
   completed: number;
   receipts: { id: string; body: string; origin?: Origin }[];
 };
 export type Session = {
-  provenance?:import('./admin').RecordProvenance;
+  provenance?: import('./admin').RecordProvenance;
   mergedIntoId?: string | null;
   id: string;
   tokenHash: string;

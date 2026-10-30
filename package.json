@@ -12,7 +12,7 @@
     "build": "pnpm --filter @snh/web build && pnpm --filter @snh/admin build && node scripts/assemble-admin.mjs && pnpm --filter @snh/api build",
     "start": "node --env-file-if-exists=.env apps/api/dist/server.js",
     "typecheck": "tsc --noEmit && pnpm --filter @snh/web check",
-    "lint": "eslint apps packages scripts tests",
+    "lint": "eslint apps packages scripts tests \"*-game/**/*.{ts,tsx}\" --no-error-on-unmatched-pattern",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:e2e": "playwright test",

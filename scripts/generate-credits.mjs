@@ -23,6 +23,24 @@ const names = [
   'opencc-js',
   'tinyld',
 ];
+const optionalCredits = [];
+for (const directory of await readdir(root, { withFileTypes: true })) {
+  if (!directory.isDirectory() || !directory.name.endsWith('-game')) continue;
+  const manifestPath = join(root, directory.name, 'package.json');
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') continue;
+    throw error;
+  }
+  names.push(...(manifest.snhCredits?.packages ?? []));
+  for (const notice of manifest.snhCredits?.notices ?? [])
+    optionalCredits.push({
+      ...notice,
+      text: await readFile(join(root, directory.name, notice.file), 'utf8'),
+    });
+}
 const supplied = {
   postgres: [
     'Postgres-Unlicense.txt',
@@ -74,6 +92,10 @@ notices.push(
 notices.push(
   `puchi-workshop\nAuthor: cabal312512\n\n${await readFile(join(root, 'docs/licenses/puchi-workshop-MIT.txt'), 'utf8')}`,
 );
+for (const { name, version, license, url, text } of optionalCredits) {
+  credits.push({ name, version, license, url });
+  notices.push(`${name}\n${url}\n\n${text}`);
+}
 const metadata = join(
   root,
   'apps/web/src/features/settings/credits.generated.ts',

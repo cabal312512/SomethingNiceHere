@@ -1,3 +1,6 @@
+import { LetterDeliveryFields } from './LetterDeliveryFields';
+import { letterDeliveryCopy } from '../../lib/letter-delivery-copy';
+import { invalidatePocketSnapshot } from '../pocket/pocket-resource';
 import { useState } from 'react';
 import { api } from '@snh/api-client';
 import {
@@ -79,6 +82,7 @@ export default function Composer({
     try {
       const { locale: _locale, ...submission } = parsed.data;
       const response = await api.submit(submission);
+      invalidatePocketSnapshot();
       setAutomatic(response.status === 'published');
       setSuccess(true);
     } catch (err) {
@@ -93,13 +97,21 @@ export default function Composer({
         <span className="success-symbol">
           <Icon name="check" size={32} />
         </span>
-        <h3>{automatic ? t.autoSubmitted : t.submitted}</h3>
+        <h3>
+          {form.letterToSelf
+            ? letterDeliveryCopy[locale].saved
+            : automatic
+              ? t.autoSubmitted
+              : t.submitted}
+        </h3>
         <p>
-          {automatic
-            ? form.kind === 'letter' && form.delayDays > 0
-              ? t.autoScheduled
-              : t.autoSubmittedDetail
-            : t.submittedDetail}
+          {form.letterToSelf
+            ? letterDeliveryCopy[locale].savedHint
+            : automatic
+              ? form.kind === 'letter' && form.delayDays > 0
+                ? t.autoScheduled
+                : t.autoSubmittedDetail
+              : t.submittedDetail}
         </p>
         <button className="button primary" onClick={onClose}>
           {t.done}
@@ -161,21 +173,27 @@ export default function Composer({
       onSubmit={(event) => void submit(event)}
     >
       <div className="compose-hello">
-        <p>{c.intro[kind]}</p>
+        <p>
+          {form.letterToSelf ? letterDeliveryCopy[locale].intro : c.intro[kind]}
+        </p>
         <ComposeArt kind={kind} />
       </div>
       <div className="compose-paper">
         {kind === 'letter' && (
           <div className="compose-address">
             <span>{c.to}</span>
-            <GlassChoice
-              compact
-              locale={locale}
-              label={t.audience}
-              value={form.condition}
-              scope="condition"
-              onChange={(v) => set('condition', v)}
-            />
+            {form.letterToSelf ? (
+              <span>{letterDeliveryCopy[locale].self}</span>
+            ) : (
+              <GlassChoice
+                compact
+                locale={locale}
+                label={t.audience}
+                value={form.condition}
+                scope="condition"
+                onChange={(v) => set('condition', v)}
+              />
+            )}
             <span className="compose-postmark" aria-hidden="true">
               <Icon name="leaf" size={20} />
             </span>
@@ -204,7 +222,7 @@ export default function Composer({
               aria-label={t.bug}
               value={form.bug}
               minLength={2}
-              maxLength={120}
+              maxLength={400}
               required
               placeholder={t.bug}
               onChange={(e) => set('bug', e.target.value)}
@@ -218,9 +236,11 @@ export default function Composer({
             value={form.body}
             rows={4}
             minLength={5}
-            maxLength={600}
+            maxLength={1200}
             required
-            placeholder={c.body[kind]}
+            placeholder={
+              form.letterToSelf ? letterDeliveryCopy[locale].body : c.body[kind]
+            }
             onChange={(e) => set('body', e.target.value)}
           />
         </label>
@@ -244,7 +264,7 @@ export default function Composer({
           </span>
           <span className="compose-count">
             {form.body.length}
-            <span> / 600</span>
+            <span> / 1200</span>
           </span>
         </div>
         {kind === 'borrow' && (
@@ -359,27 +379,11 @@ export default function Composer({
         </details>
       )}
       {kind === 'letter' && (
-        <div className="compose-delivery" role="group" aria-label={t.delay}>
-          <span className="compose-caption">{c.timing}</span>
-          <div>
-            {([0, 7, 30, 90] as const).map((n, i) => (
-              <button
-                key={n}
-                type="button"
-                aria-label={
-                  t[
-                    ('delay' + n) as 'delay0' | 'delay7' | 'delay30' | 'delay90'
-                  ]
-                }
-                aria-pressed={form.delayDays === n}
-                className={form.delayDays === n ? 'is-picked' : ''}
-                onClick={() => set('delayDays', n)}
-              >
-                {c.delay[i]}
-              </button>
-            ))}
-          </div>
-        </div>
+        <LetterDeliveryFields
+          locale={locale}
+          value={form}
+          onChange={(next) => setForm((previous) => ({ ...previous, ...next }))}
+        />
       )}
       <div className="honeypot" aria-hidden="true">
         <label>
@@ -399,9 +403,16 @@ export default function Composer({
         </p>
       )}
       <div className="compose-bottom">
-        <p className="compose-private" title={t.composeIntro}>
+        <p
+          className="compose-private"
+          title={
+            form.letterToSelf ? letterDeliveryCopy[locale].hint : t.composeIntro
+          }
+        >
           <Icon name="leaf" size={13} />
-          {t.moderationNote}
+          {form.letterToSelf
+            ? letterDeliveryCopy[locale].privacy
+            : t.moderationNote}
         </p>
         <button type="button" className="compose-cancel" onClick={onClose}>
           {t.cancel}
