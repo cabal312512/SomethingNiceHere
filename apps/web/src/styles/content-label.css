@@ -1,4 +1,13 @@
 /* Source badges share dimensions; the API identifies visitor submissions. */
+.content-source-only {
+  line-height: 1;
+}
+.content-source-only .generated-content-label {
+  margin-inline-start: 0;
+}
+.reading-body:has(> .content-source-only) > .result-body {
+  margin-block-start: 10px;
+}
 .generated-content-label {
   display: inline-block;
   margin-inline-start: 6px;

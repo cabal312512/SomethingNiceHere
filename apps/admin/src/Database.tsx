@@ -47,7 +47,7 @@ function CellValue({ name, value }: { name: string; value: unknown }) {
     const payload = value as Record<string, unknown>;
     return (
       <span className="db-content-cell" title={String(payload.body ?? '')}>
-        <strong>{String(payload.title ?? '')}</strong>
+        {!!payload.title && <strong>{String(payload.title)}</strong>}
         <span>{String(payload.body ?? '')}</span>
       </span>
     );
@@ -1171,8 +1171,9 @@ function RowEditor({
             <pre>
               {table.name === 'content'
                 ? String(
-                    (row?.values.payload as Record<string, unknown>)?.title ??
-                      '',
+                    (row?.values.payload as Record<string, unknown>)?.title ||
+                      (row?.values.payload as Record<string, unknown>)?.body ||
+                      '无标题内容',
                   )
                 : String(
                     row?.values.username ??

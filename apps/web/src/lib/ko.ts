@@ -78,7 +78,7 @@ export const ko: Copy = {
   composeTitle: '좋은 일을 여기에 하나',
   composeIntro: '직접 겪은 작은 이야기를 남겨 주세요. 개인 정보는 빼 주세요.',
   type: '무엇을 남길까요?',
-  title: '작은 제목',
+  title: '제목 (선택)',
   body: '그 순간을 적어 주세요',
   bug: '어떤 작은 고민이었나요?',
   category: '어느 전시실에 둘까요?',
@@ -94,7 +94,7 @@ export const ko: Copy = {
   submittedDetail:
     '조금 더 확인이 필요해요. 주머니에서 진행 상황을 볼 수 있어요.',
   moderationNote: '확인 후 공개돼요.',
-  required: '제목은 2~80자, 본문은 5~600자예요. 패치에는 고민도 적어 주세요.',
+  required: '제목은 선택 사항이며 80자까지, 본문은 5~1200자예요. Bug&Patch에는 문제 설명도 적어 주세요.',
   cancel: '다음에 쓸게요',
   done: '알겠어요',
   report: '신고',

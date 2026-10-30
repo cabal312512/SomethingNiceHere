@@ -253,7 +253,7 @@ export const contributionSchema = z
   .object({
     kind: kindSchema,
     locale: contentLocaleSchema.default('other'),
-    title: plainText(2, 80),
+    title: plainText(0, 80).default(''),
     body: plainText(5, 1200),
     bug: plainText(0, 400).default(''),
     moods: z.array(moodSchema).min(1).max(16).default(['tired']),

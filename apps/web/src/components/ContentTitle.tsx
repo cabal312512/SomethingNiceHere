@@ -20,18 +20,21 @@ export function ContentTitle({
   item: Pick<PublicContent, 'title' | 'seed' | 'userSubmitted'>;
   locale: Locale;
 }) {
+  const label = (item.seed || item.userSubmitted) && (
+    <span
+      className={`generated-content-label${item.seed ? '' : ' user-content-label'}`}
+      lang={locale}
+      dir="ltr"
+    >
+      {item.seed ? generatedLabels[locale] : submittedLabels[locale]}
+    </span>
+  );
+  if (!item.title.trim())
+    return label ? <div className="content-source-only">{label}</div> : null;
   return (
     <h3 dir="auto">
       <bdi>{item.title}</bdi>
-      {(item.seed || item.userSubmitted) && (
-        <span
-          className={`generated-content-label${item.seed ? '' : ' user-content-label'}`}
-          lang={locale}
-          dir="ltr"
-        >
-          {item.seed ? generatedLabels[locale] : submittedLabels[locale]}
-        </span>
-      )}
+      {label}
     </h3>
   );
 }

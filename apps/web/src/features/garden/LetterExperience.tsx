@@ -195,7 +195,7 @@ function LetterScene({
             className="reading-body"
             lang={item.locale === 'other' ? 'und' : item.locale}
             tabIndex={0}
-            aria-label={item.title}
+            aria-label={item.title || state.t[item.kind]}
           >
             <ContentTitle item={item} locale={locale} />
             <p className="result-body" dir="auto">

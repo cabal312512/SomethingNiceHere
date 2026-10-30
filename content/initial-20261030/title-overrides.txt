@@ -1,0 +1,31 @@
+[borrow]
+2|去花鸟市场转一圈|A wander through the pet market|花鳥市場をのぞいてみる|화조 시장 구경하기
+3|小学同学还记得几个|Rebuild your old classroom seating chart|小学校の席順を思い出す|초등학교 자리 배치 떠올리기
+6|给水龙头除一次水垢|Get the limescale off the taps|蛇口の水あかを落とす|수도꼭지 물때 지우기
+10|自己炒一盘花生|Roast a pan of peanuts|フライパンで落花生を煎る|땅콩 한 팬 볶기
+13|把散落的笔都试一遍|Find out which pens still work|家中のペンを試し書き|흩어진 펜 전부 써 보기
+14|抛硬币选条路|Let a coin pick the turns|曲がり角はコインに任せる|동전으로 산책 방향 정하기
+15|在单杠上挂一会儿|Hang from the bar for a moment|鉄棒に少しぶら下がる|철봉에 잠깐 매달리기
+22|把快递纸箱拆平|Flatten that pile of delivery boxes|段ボールを平らにたたむ|택배 상자 납작하게 접기
+23|查查头顶的飞机去哪儿|Where is that plane going?|あの飛行機はどこへ行く？|저 비행기는 어디로 갈까
+28|冻一盘葡萄当零食|Freeze some grapes for later|ぶどうを凍らせておやつに|포도 얼려서 간식 만들기
+35|这三天吃了什么|What did you eat these past three days?|この三日、何を食べたっけ|지난 사흘 동안 뭘 먹었더라
+38|拆下手机壳擦一遍|Give your phone and case a clean|スマホケースを外して掃除|휴대폰 케이스 벗겨서 닦기
+
+[patch]
+4|试用开通后就关续费|Cancel renewal as soon as the trial starts|お試し登録したら自動更新を切る|체험 시작하자마자 자동 결제 끄기
+7|充电线别再掉桌底|Keep charging cables off the floor|充電ケーブルの落下対策|충전선이 책상 밑으로 떨어질 때
+13|用别针把抽绳穿回去|Rethread the drawstring with a safety pin|安全ピンでひもを通し直す|옷핀으로 빠진 끈 다시 끼우기
+25|停车后拍一张位置照|Take a photo of where you parked|駐車したら場所を一枚|주차한 위치 사진으로 남기기
+34|药板上写好日期|Mark the dates on the blister pack|薬のシートに日付を書く|약 포장에 날짜 적어 두기
+57|给相似的插头贴个名字|Label those identical plugs|同じようなプラグに名札を|똑같이 생긴 플러그에 이름 붙이기
+
+[found]
+9|薄荷居然又活了|The mint came back after all|ミントがまた芽を出した|민트가 다시 살아났다
+24|喜鹊把拖把拆了一点|The magpie helped itself to the mop|カササギがモップを持っていった|까치가 대걸레를 뜯어 갔다
+26|柜门修好了，手还没习惯|The cupboard is fixed, my hand isn't|戸は直ったのに手が覚えてる|문은 고쳤는데 손은 그대로
+
+[letter]
+2|辞职信发出去了|The resignation email is sent|退職のメールを送った|퇴사 메일을 보냈다
+16|票根上的字会慢慢没掉|The ink on those tickets fades|チケットの文字は薄れていく|티켓 글씨는 점점 사라지더라
+32|这些钥匙到底开什么|What do these keys even open?|この鍵、何を開けるんだろう|이 열쇠들은 뭘 여는 걸까

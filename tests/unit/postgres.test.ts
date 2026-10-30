@@ -9,6 +9,10 @@ import {
 } from '../../packages/contracts/src';
 import { GardenService } from '../../packages/domain/src';
 import { seedContent } from '../../packages/database/src/seed';
+import {
+  STARTER_TITLE_BATCH,
+  starterTitleRevisions,
+} from '../../packages/database/src/starter-titles';
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('real PostgreSQL lifecycle', () => {
   const connection = createPostgresRepository(url ?? 'postgres://unused');
@@ -40,6 +44,28 @@ describe.skipIf(!url)('real PostgreSQL lifecycle', () => {
     expect(
       (await connection.repo.published('found', 'ko')).length,
     ).toBeGreaterThan(20);
+  });
+  it('upgrades old generated titles once without reseeding or replacing admin edits', async () => {
+    const q = connection.client;
+    const [revision, edited] = starterTitleRevisions;
+    const before = await q`SELECT * FROM content WHERE id=${revision!.id}`;
+    await q`UPDATE content SET payload=jsonb_set(payload,'{title}',to_jsonb(${revision!.previous}::text)) WHERE id=${revision!.id}`;
+    await q`UPDATE content SET payload=jsonb_set(payload,'{title}',to_jsonb(${edited!.previous}::text)), provenance=jsonb_set(provenance,'{adminEdited}','true'::jsonb) WHERE id=${edited!.id}`;
+    await q`DELETE FROM seed_batches WHERE key=${STARTER_TITLE_BATCH}`;
+    await Promise.all([connection.initialize(), connection.initialize()]);
+    const after = await q`SELECT * FROM content WHERE id=${revision!.id}`;
+    expect(after[0]).toEqual({ ...before[0], version: before[0]!.version + 1 });
+    expect(
+      (
+        await q`SELECT payload->>'title' AS title FROM content WHERE id=${edited!.id}`
+      )[0]!.title,
+    ).toBe(edited!.previous);
+    await connection.initialize();
+    expect(
+      (await q`SELECT version FROM content WHERE id=${revision!.id}`)[0]!
+        .version,
+    ).toBe(after[0]!.version);
+    await q`UPDATE content SET payload=jsonb_set(payload,'{title}',to_jsonb(${edited!.title}::text)), provenance=jsonb_set(provenance,'{adminEdited}','false'::jsonb) WHERE id=${edited!.id}`;
   });
   it('preserves an old identity, uses aliases for recovery, and imports copies once', async () => {
     const person = await identity();

@@ -123,7 +123,7 @@ test('clean contributions publish automatically and can be removed by their owne
   await page.goto('/?place=garden');
   await page.getByRole('button', { name: '去看看 · 日常分享' }).click();
   await page.getByRole('button', { name: '留下一个', exact: true }).click();
-  await page.getByLabel('给它一个小标题').fill('E2E 今天的小发现');
+  await page.getByLabel('标题（选填）').fill('E2E 今天的小发现');
   await page
     .getByLabel('把那一刻写下来')
     .fill('树影刚好落在了杯子上，像一张小小的地图。');
@@ -325,7 +325,7 @@ test('pocket export recovers ownership after cookies are cleared', async ({
 }) => {
   await page.goto('/?place=garden&corner=found');
   await page.getByRole('button', { name: '留下一个', exact: true }).click();
-  await page.getByLabel('给它一个小标题').fill('E2E 可以找回的小口袋');
+  await page.getByLabel('标题（选填）').fill('E2E 可以找回的小口袋');
   await page
     .getByLabel('把那一刻写下来')
     .fill('换一个浏览器以后，这条投稿仍然应该属于原来的小口袋。');

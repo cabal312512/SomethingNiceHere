@@ -347,7 +347,7 @@ export default function Pocket({
                 {new Date(item.createdAt).toLocaleDateString(locale)}
               </time>
             </div>
-            <h4>{item.title}</h4>
+            {item.title && <h4>{item.title}</h4>}
             <p>{item.body}</p>
             {confirm === item.id ? (
               <div className="confirm-box">

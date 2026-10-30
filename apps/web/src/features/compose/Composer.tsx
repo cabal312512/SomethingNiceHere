@@ -205,10 +205,8 @@ export default function Composer({
             aria-label={t.title}
             autoComplete="off"
             value={form.title}
-            minLength={2}
             maxLength={80}
-            required
-            placeholder={c.title[kind]}
+            placeholder={t.title}
             onChange={(e) => set('title', e.target.value)}
           />
         </label>

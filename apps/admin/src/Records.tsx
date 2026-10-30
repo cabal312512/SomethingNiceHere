@@ -237,7 +237,7 @@ export function Detail({
             </button>
           )}
         </div>
-        <h2>{row.title}</h2>
+        {row.title && <h2>{row.title}</h2>}
         {row.bug && <blockquote>{row.bug}</blockquote>}
         <p className="content-body">{row.body}</p>
         {!!row.flags.length && (
@@ -683,7 +683,7 @@ export function Records({
                     <Icon name="reports" />
                   </span>
                   <div>
-                    <strong>{r.title}</strong>
+                    <strong>{r.title || '无标题内容'}</strong>
                     <p>{r.reason}</p>
                     <small>
                       {names[r.kind]} · {date(r.createdAt)} ·{' '}
@@ -727,7 +727,7 @@ export function Records({
                     <td className="selection">
                       <input
                         type="checkbox"
-                        aria-label={`选择 ${row.title}`}
+                        aria-label={`选择 ${row.title || row.id}`}
                         checked={selected.includes(row.id)}
                         onChange={(e) =>
                           setSelected((previous) =>
@@ -749,7 +749,7 @@ export function Records({
                           setReason('');
                         }}
                       >
-                        <strong>{row.title}</strong>
+                        {row.title && <strong>{row.title}</strong>}
                         <p>{row.body}</p>
                         <small>
                           {names[row.kind]} · {languageNames[row.locale]}

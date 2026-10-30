@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { MemoryRepository, type Store } from './memory';
 import { seedContent, STARTER_CONTENT_BATCH } from './seed';
 import { seedTags } from './tag-seeds';
+import { reviseStarterTitles, STARTER_TITLE_BATCH } from './starter-titles';
 export class LocalRepository extends MemoryRepository {
   private queue: Promise<void> = Promise.resolve();
   private constructor(
@@ -73,10 +74,21 @@ export class LocalRepository extends MemoryRepository {
       );
       (state.seededBatches ??= []).push(STARTER_CONTENT_BATCH);
     }
+    const initializeTitles =
+      !state.seededBatches?.includes(STARTER_TITLE_BATCH);
+    if (initializeTitles) {
+      reviseStarterTitles(state.content);
+      (state.seededBatches ??= []).push(STARTER_TITLE_BATCH);
+    }
     const initializeTags = !state.tags;
     const initializeAccounts = !state.accounts || !state.receipts;
     const repository = new LocalRepository(path, state);
-    if (initializeSeed || initializeTags || initializeAccounts)
+    if (
+      initializeSeed ||
+      initializeTitles ||
+      initializeTags ||
+      initializeAccounts
+    )
       await repository.persist();
     return repository;
   }

@@ -3,6 +3,7 @@ import { migrations } from './migrations.generated';
 import { content } from './schema';
 import { seedContent, STARTER_CONTENT_BATCH } from './seed';
 import { seedTags, legacyTags } from './tag-seeds';
+import { starterTitleRevisions, STARTER_TITLE_BATCH } from './starter-titles';
 import type { Profile, ContentRecord } from '@snh/contracts';
 // Serialized across processes and serverless instances; PostgreSQL releases the lock on rollback.
 export async function initializeDatabase(
@@ -90,6 +91,15 @@ export async function initializeDatabase(
         ),
       }));
       await tx`INSERT INTO content ${tx(rows, 'id', 'owner_id', 'kind', 'locale', 'status', 'created_at', 'available_at', 'payload', 'provenance')} ON CONFLICT DO NOTHING`;
+    }
+    if (seeds.length) {
+      const titles =
+        await tx`INSERT INTO seed_batches (key,created_at) VALUES (${STARTER_TITLE_BATCH},${Date.now()}) ON CONFLICT DO NOTHING RETURNING key`;
+      if (titles.length)
+        await tx`UPDATE content AS c SET payload = jsonb_set(c.payload, '{title}', to_jsonb(r.title)), version = c.version + 1
+          FROM jsonb_to_recordset(${JSON.stringify(starterTitleRevisions)}::text::jsonb) AS r(id text, previous text, title text)
+          WHERE c.id = r.id::uuid AND c.payload->>'seed' = 'true' AND c.payload->>'title' = r.previous
+          AND coalesce(c.provenance->>'adminEdited', 'false') <> 'true'`;
     }
   });
   return { seedCount: seedContent.length };
