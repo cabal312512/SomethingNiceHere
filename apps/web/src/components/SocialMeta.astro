@@ -10,7 +10,8 @@ const { locale, description } = Astro.props;
 const title = 'Something Nice Here';
 const origin = Astro.site ?? new URL('https://somethingnicehere.com/');
 const canonical = new URL(localePath(locale), origin).href;
-const image = new URL('/images/social-preview-v1.png', origin).href;
+// Keep the supplied screenshot at its original resolution.
+const image = new URL('/images/social-preview-v3.png', origin).href;
 const locales = {
   zh: 'zh_CN',
   en: 'en_US',
@@ -18,10 +19,10 @@ const locales = {
   ko: 'ko_KR',
 };
 const alt = {
-  zh: '蓝天、白云和绿色原野，中央写着 Something Nice Here。',
-  en: 'Something Nice Here, centered over blue skies, white clouds and green fields.',
-  ja: '青空と白い雲、緑の野原を背景に、中央に Something Nice Here の文字。',
-  ko: '푸른 하늘과 흰 구름, 초록 들판을 배경으로 중앙에 적힌 Something Nice Here.',
+  zh: 'Something Nice Here 的完整扉页：蓝天与原野背景、站点标志、标题、导航和进入按钮。',
+  en: 'The complete Something Nice Here entrance, with its sky and fields, logo, title, navigation and enter button.',
+  ja: '青空と野原を背景に、ロゴ、タイトル、ナビゲーション、入口ボタンが並ぶ Something Nice Here のトップ画面。',
+  ko: '하늘과 들판을 배경으로 로고, 제목, 탐색 버튼과 입장 버튼이 있는 Something Nice Here의 첫 화면.',
 };
 ---
 
@@ -39,8 +40,8 @@ const alt = {
   ))}
 <meta property="og:image" content={image} />
 <meta property="og:image:type" content="image/png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
+<meta property="og:image:width" content="1918" />
+<meta property="og:image:height" content="966" />
 <meta property="og:image:alt" content={alt[locale]} />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />
