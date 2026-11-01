@@ -1,0 +1,49 @@
+---
+import { localePath } from '@snh/shared';
+import type { Locale } from '@snh/contracts';
+
+interface Props {
+  locale: Locale;
+  description: string;
+}
+const { locale, description } = Astro.props;
+const title = 'Something Nice Here';
+const origin = Astro.site ?? new URL('https://somethingnicehere.com/');
+const canonical = new URL(localePath(locale), origin).href;
+const image = new URL('/images/social-preview-v1.png', origin).href;
+const locales = {
+  zh: 'zh_CN',
+  en: 'en_US',
+  ja: 'ja_JP',
+  ko: 'ko_KR',
+};
+const alt = {
+  zh: '蓝天、白云和绿色原野，中央写着 Something Nice Here。',
+  en: 'Something Nice Here, centered over blue skies, white clouds and green fields.',
+  ja: '青空と白い雲、緑の野原を背景に、中央に Something Nice Here の文字。',
+  ko: '푸른 하늘과 흰 구름, 초록 들판을 배경으로 중앙에 적힌 Something Nice Here.',
+};
+---
+
+<link rel="canonical" href={canonical} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={title} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:locale" content={locales[locale]} />
+{Object.entries(locales)
+  .filter(([key]) => key !== locale)
+  .map(([, value]) => (
+    <meta property="og:locale:alternate" content={value} />
+  ))}
+<meta property="og:image" content={image} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt[locale]} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={alt[locale]} />

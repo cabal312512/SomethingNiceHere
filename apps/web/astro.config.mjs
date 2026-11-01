@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { writeSecurityFiles } from '../../scripts/static-security.mjs';
 import { fileURLToPath } from 'node:url';
 export default defineConfig({
+  site: 'https://somethingnicehere.com',
   output: 'static',
   integrations: [
     {

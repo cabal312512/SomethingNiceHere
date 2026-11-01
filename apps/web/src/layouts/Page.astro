@@ -1,5 +1,6 @@
 ---
 import Site from '../components/Site';
+import SocialMeta from '../components/SocialMeta.astro';
 import { copy } from '../lib/i18n';
 import { localePath } from '@snh/shared';
 import type { Locale } from '@snh/contracts';
@@ -26,6 +27,10 @@ const t = copy[locale];
       content={t.coverDescription.replaceAll('\n', ' ')}
     />
     <title>Something Nice Here</title>
+    <SocialMeta
+      locale={locale}
+      description={t.coverDescription.replaceAll('\n', ' ')}
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {(['zh', 'en', 'ja', 'ko'] as const).map((lang) => (
       <link
