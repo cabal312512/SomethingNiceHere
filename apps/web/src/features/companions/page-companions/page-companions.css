@@ -57,6 +57,10 @@
 .page-companion:active {
   cursor: grabbing;
 }
+.page-companion[data-gaze='true'] .companion-eyes {
+  translate: var(--companion-look-x, 0px) var(--companion-look-y, 0px);
+  animation: companion-blink 6s infinite;
+}
 .page-companion-chat {
   z-index: 2;
 }

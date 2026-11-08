@@ -37,6 +37,8 @@ import {
   HomeSproutTravel,
   type HomeSproutPort,
 } from '../../plaza/world/home-sprout-travel';
+// Cursor input survives companion-world remounts when switching pages.
+let lastMousePosition: PagePoint | undefined;
 export type CompanionPage =
   'journal' | 'play' | 'canvas' | 'garden' | 'relay' | 'pocket';
 /** A pointer-transparent foreground, entirely outside each feature's cards. */
@@ -121,6 +123,7 @@ function PageCompanionLayer({
     );
     const speech = new PageSpeechLayer(root);
     world.setPeaceful(areCompanionsPeaceful());
+    if (lastMousePosition) world.pointerNear(lastMousePosition, false);
     simulation.current = world;
     if (worldRef) worldRef.current = world;
     const travel = homeRef.current ? new HomeSproutTravel() : undefined;
@@ -227,6 +230,11 @@ function PageCompanionLayer({
           const node = nodes[i]!,
             b = actor.body;
           paintData(node, 'paralyzed', String(world.isParalyzed(actor.kind)));
+          if (actor.gaze || node.dataset.gaze === 'true') {
+            paintData(node, 'gaze', String(!!actor.gaze));
+            paintStyle(node, '--companion-look-x', `${actor.gaze?.x ?? 0}px`);
+            paintStyle(node, '--companion-look-y', `${actor.gaze?.y ?? 0}px`);
+          }
           paintClass(node, 'is-hit', world.time < (actor.hitUntil ?? 0));
           paintStyle(
             node,
@@ -356,11 +364,12 @@ function PageCompanionLayer({
     const hover = (event: PointerEvent) => {
       if (
         event.pointerType === 'mouse' &&
-        !event.buttons &&
         !document.hidden &&
         root.style.display !== 'none'
-      )
-        world.pointerNear({ x: event.clientX, y: event.clientY });
+      ) {
+        lastMousePosition = { x: event.clientX, y: event.clientY };
+        world.pointerNear(lastMousePosition, !event.buttons);
+      }
     };
     root.addEventListener('pointerdown', down);
     const summonButton = cornerSummon.current;

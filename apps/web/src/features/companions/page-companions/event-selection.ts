@@ -12,6 +12,10 @@ export const pageEventChoices = [
   { id: 'solo-visitor' },
   { id: 'pudding-hello' },
   { id: 'catch-a-star' },
+  { id: 'sprout-follow' },
+  { id: 'mushroom-watch' },
+  { id: 'playful-bumps' },
+  { id: 'none' },
 ] as const;
 export type PageEventId = (typeof pageEventChoices)[number]['id'];
 export const pageEventCasts = {
@@ -26,6 +30,10 @@ export const pageEventCasts = {
   'solo-visitor': ['sprout', 'cloud'],
   'pudding-hello': ['pudding'],
   'catch-a-star': ['comet'],
+  'sprout-follow': ['sprout'],
+  'mushroom-watch': ['moss'],
+  'playful-bumps': ['ember', 'pebble'],
+  none: [],
 } as const satisfies Record<PageEventId, readonly CompanionKind[]>;
 
 /** Extra residents belong to the page layer, never to an authored performance's cast. */

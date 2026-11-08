@@ -33,7 +33,7 @@ function advance(world: PageCompanionWorld, ms: number) {
   for (let elapsed = 0; elapsed < ms; elapsed += 16) world.step(0.016);
 }
 describe('page-level companion event', () => {
-  it('shares the full draw equally across all events without an empty outcome', () => {
+  it('shares the full draw equally across all events, including the quiet outcome', () => {
     const count = pageEventChoices.length * 100;
     const pool = Array.from({ length: count }, (_, i) =>
       choosePageEvent(() => (i + 0.5) / count),

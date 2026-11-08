@@ -1,16 +1,17 @@
 /** Only cache styles owned by the simulation. React still owns layout and SVG content. */
 const styles = new WeakMap<HTMLElement, Record<string, string>>();
+type SimulationStyle =
+  | 'transform'
+  | 'opacity'
+  | 'visibility'
+  | 'pointerEvents'
+  | 'display'
+  | 'width'
+  | 'height';
 
 export function paintStyle(
   node: HTMLElement,
-  key:
-    | 'transform'
-    | 'opacity'
-    | 'visibility'
-    | 'pointerEvents'
-    | 'display'
-    | 'width'
-    | 'height',
+  key: SimulationStyle | `--${string}`,
   value: string,
 ) {
   let previous = styles.get(node);
@@ -19,7 +20,8 @@ export function paintStyle(
     styles.set(node, previous);
   }
   if (previous[key] === value) return;
-  node.style[key] = value;
+  if (key.startsWith('--')) node.style.setProperty(key, value);
+  else node.style[key as SimulationStyle] = value;
   previous[key] = value;
 }
 export function resetPaintStyles(node: HTMLElement) {

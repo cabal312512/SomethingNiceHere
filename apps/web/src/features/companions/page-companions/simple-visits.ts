@@ -1,6 +1,17 @@
 import type { CompanionKind } from '@snh/contracts/companions';
 import type { AuthoredPageEvent, Frame } from './authored-events';
 
+/** A deliberate quiet draw finishes immediately without introducing any actors. */
+export class NoVisit implements AuthoredPageEvent {
+  readonly stage = 'quiet';
+  readonly offscreen = new Set<CompanionKind>();
+  readonly cometDash = false;
+  readonly finished = true;
+  readonly allowsEncounter = false;
+  step() {}
+  paint() {}
+}
+
 /** These visits hand ownership straight back to the ordinary page behaviours. */
 export class SoloVisit implements AuthoredPageEvent {
   stage = 'visiting';

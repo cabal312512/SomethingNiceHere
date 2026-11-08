@@ -24,6 +24,9 @@ export type Frame = {
   landing: PageSurface;
   actors: readonly PageActor[];
   held?: Body;
+  pointer?: Readonly<PagePoint>;
+  gravity: number;
+  physicsStep(dt: number): void;
   particles: CompanionParticle[];
   random: () => number;
   randomPosition(size: number): PagePoint;
@@ -62,6 +65,7 @@ export interface AuthoredPageEvent {
   readonly cometDash: boolean;
   readonly finished: boolean;
   readonly completionPhase?: 'roam' | 'interrupted';
+  readonly preserveMomentumOnFinish?: boolean;
   readonly allowsEncounter?: boolean;
   readonly controllingSprout?: boolean;
   readonly ownsCometTrail?: boolean;
@@ -73,6 +77,12 @@ export interface AuthoredPageEvent {
   /** Actors released early resume shared behavior while the remaining cast performs. */
   readonly releasedActors?: ReadonlySet<CompanionKind>;
   interact?(time: number, kind?: CompanionKind): void;
+  impact?(
+    first: PageActor,
+    second: PageActor,
+    speed: number,
+    time: number,
+  ): void;
   /** Return true when this event evades the pointer instead of accepting a grab. */
   pointer?(point: PagePoint, time: number, pressed: boolean): boolean;
   step(frame: Frame): void;
