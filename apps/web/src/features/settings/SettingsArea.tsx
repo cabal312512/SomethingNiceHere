@@ -122,7 +122,7 @@ export function SettingsArea({
             <div className="contact-card-content">
               <img
                 className="author-avatar"
-                src="/images/author-avatar.jpg"
+                src="/images/author-avatar.jpg?v=20261111"
                 alt={t.author}
                 width="76"
                 height="76"
