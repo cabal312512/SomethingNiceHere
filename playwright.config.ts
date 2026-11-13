@@ -2,6 +2,12 @@ import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4321';
+const ciTrace =
+  process.env.PLAYWRIGHT_TRACE === 'on-first-retry' ||
+  process.env.PLAYWRIGHT_TRACE === 'retain-on-failure' ||
+  process.env.PLAYWRIGHT_TRACE === 'off'
+    ? process.env.PLAYWRIGHT_TRACE
+    : undefined;
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -12,7 +18,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // Keep traces local (or opt-in via PLAYWRIGHT_TRACE) so CI failure artifacts stay small.
+    trace: ciTrace ?? (process.env.CI ? 'off' : 'retain-on-failure'),
     screenshot: 'only-on-failure',
     launchOptions: existsSync(edge) ? { executablePath: edge } : {},
   },
